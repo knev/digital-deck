@@ -21,6 +21,20 @@ function showFolders({ pictureDirs }) {
   if (pictureDirs.length === 0) $('folders-where').append(line('hint', 'No folder is set yet.'));
 }
 
+// The kinds of picture that a browser cannot show: each with the tool that converts it on
+// this computer, or, where there is none, with what it takes. And where the copies go.
+function showConverters({ converters }) {
+  $('converters').replaceChildren(...converters.kinds.map((kind) => {
+    const kindAndEndings = [el('strong', { textContent: kind.name }), ` (${kind.endings.map((ending) => `.${ending}`).join(', ')}): `];
+    if (kind.tool !== null) return el('li', { className: 'hint' }, [...kindAndEndings, 'converted with ', el('span', { className: 'path', textContent: kind.tool })]);
+    return el('li', { className: 'hint' }, [
+      ...kindAndEndings, 'passed over: no tool that converts them was found on this computer. What it takes:',
+      el('ul', {}, kind.needs.map((need) => el('li', { textContent: need }))),
+    ]);
+  }));
+  $('copies').textContent = `The copies are kept in ${converters.directory} while the deck runs: at most ${Math.round(converters.maxBytes / (1024 * 1024))} MB of them, those longest unused going first. A tool that is installed while the deck runs is found within a minute: load this page again then.`;
+}
+
 // The time in the unit that suits it: 600 seconds are shown as 10 minutes. (It is kept in seconds.)
 function showTime({ secondsPerPicture }) {
   const { amount, unit } = asAmount(secondsPerPicture);
@@ -58,6 +72,7 @@ async function start() {
     $('version').textContent = `Version ${(await api('GET', '/api/version')).version}`;
     const settings = await api('GET', '/api/settings');
     showFolders(settings);
+    showConverters(settings);
     showTime(settings);
     showShuffle(settings);
     $('counted').textContent = `A picture is a file whose name ends in ${settings.pictureEndings.map((ending) => `.${ending}`).join(', ')}. Hidden files and folders (their names start with a dot) are left out, and links are not followed.`;

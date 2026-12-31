@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { homedir, hostname } from 'node:os';
+import { homedir, hostname, tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const inRepository = (relative) => fileURLToPath(new URL(`../${relative}`, import.meta.url));
@@ -19,6 +19,13 @@ export const config = {
     baseDir: inRepository(''),
     homeDir: homedir(),
     env: process.env,
+  },
+  // What converts the pictures that a browser cannot show (see converters.js): where the
+  // tools for it are looked for, and the temporary folder in which the deck makes a
+  // folder for the copies. (TMPDIR names another temporary folder than the computer's.)
+  converters: {
+    searchPath: process.env.PATH ?? '',
+    temporaryDir: tmpdir(),
   },
   // The deck answers on this computer only. DECK_HOST names another address to listen on
   // (0.0.0.0 for all of them), for when it runs on a server, in a container. It has no

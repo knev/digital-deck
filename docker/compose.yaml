@@ -35,8 +35,12 @@ services:
     # The deck reads the pictures and writes its settings as this user of the server
     # (id -u and id -g there; set DECK_UID and DECK_GID in .env when they are not 1000).
     user: "${DECK_UID:-1000}:${DECK_GID:-1000}"
-    # The container can write to the settings folder above and nowhere else.
+    # The container can write to the settings folder above, and to its temporary folder,
+    # which is kept in memory and gone with the container: the JPEG copies of the pictures
+    # that are converted (HEIC, RAW) are there. The deck keeps at most 256 MB of them.
     read_only: true
+    tmpfs:
+      - /tmp
     cap_drop:
       - ALL
     security_opt:

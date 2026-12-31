@@ -1,28 +1,34 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FAKES, folderOfTools } from './fake-tools.js';
 
 const main = fileURLToPath(new URL('../src/main.js', import.meta.url));
-const dir = () => mkdtempSync(join(tmpdir(), 'deck-main-'));
+const dir = () => realpathSync(mkdtempSync(join(tmpdir(), 'deck-main-')));
 
 // Every deck a test started is stopped when the test ends, also one that failed half-way:
-// none is left running.
+// none is left running. It is told to stop, and not killed, so that it can take away the
+// folder it made in the temporary folder.
 const started = [];
-afterEach(() => {
-  for (const child of started.splice(0)) if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+afterEach(async () => {
+  await Promise.all(started.splice(0).map(async ({ child, exited }) => {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    child.kill('SIGTERM');
+    await exited;
+  }));
 });
 
 // Starts the deck with a settings file of its own, on a port that is free; resolves with
 // its address once it is up, or with null when it has stopped instead.
 function start(settingsPath, env = {}) {
   const child = spawn(process.execPath, [main], { env: { ...process.env, DECK_SETTINGS: settingsPath, DECK_HOST: '', PORT: '0', ...env } });
-  started.push(child);
   let output = '';
   const exited = new Promise((resolve) => child.on('exit', (code) => resolve(code)));
+  started.push({ child, exited });
   const up = new Promise((resolve) => {
     const read = (chunk) => {
       output += chunk;
@@ -96,4 +102,41 @@ test('the deck does not start on a port that is taken, and says so', async () =>
   assert.equal(await second.exited, 1);
   assert.match(second.output(), /Deck did not start\. .*EADDRINUSE/);
   assert.doesNotMatch(second.output(), /at .*\.js:\d+/);
+});
+
+test('the copies of converted pictures are kept in a folder of the deck\'s own in the temporary folder, which is gone when the deck stops', async () => {
+  const temporary = dir();
+  const deck = start(join(dir(), 'settings.json'), { TMPDIR: temporary });
+  const { converters } = await (await fetch(`${await deck.up}/api/settings`)).json();
+  assert.deepEqual(readdirSync(temporary).map((name) => join(temporary, name)), [converters.directory]);
+  assert.match(converters.directory, /deck-\w+$/);
+  deck.child.kill('SIGTERM');
+  assert.equal(await deck.exited, 0);
+  assert.deepEqual(readdirSync(temporary), []);
+});
+
+test('the tools that convert pictures are looked for where programs are: on the PATH', async () => {
+  const tools = folderOfTools({ sips: FAKES.sips() });
+  // (The stand-in is a shell script, which needs the system's programs; its folder comes
+  // first, so that it is found before a Mac's own sips.)
+  const deck = start(join(dir(), 'settings.json'), { PATH: `${tools}:/usr/bin:/bin` });
+  const { converters } = await (await fetch(`${await deck.up}/api/settings`)).json();
+  assert.deepEqual(converters.kinds.map((kind) => kind.tool), [join(tools, 'sips'), join(tools, 'sips')]);
+});
+
+test('the deck does not start when it cannot make its folder in the temporary folder', async () => {
+  const deck = start(join(dir(), 'settings.json'), { TMPDIR: join(dir(), 'gone') });
+  assert.equal(await deck.exited, 1);
+  assert.match(deck.output(), /Deck did not start\. .*converted pictures.*gone/);
+  assert.doesNotMatch(deck.output(), /at .*\.js:\d+/);
+});
+
+test('a deck that does not start leaves no folder behind in the temporary folder', async () => {
+  const first = start(join(dir(), 'settings.json'));
+  const { port } = new URL(await first.up);
+  const temporary = dir();
+  const second = start(join(dir(), 'settings.json'), { PORT: port, TMPDIR: temporary });
+  assert.equal(await second.exited, 1);
+  assert.equal(existsSync(temporary), true);
+  assert.deepEqual(readdirSync(temporary), []);
 });

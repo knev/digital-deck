@@ -2,13 +2,13 @@
 
 A small local app that shows the pictures of one or more folders on a web page, one after the other, on the whole of the screen. The page has one address, which never changes.
 
-It runs on Node.js (22.13 or newer) with no dependencies.
+It runs on Node.js (22.13 or newer) with no dependencies. Pictures of a kind that a browser cannot show (HEIC, RAW) take a tool of the computer, where there is one: see [HEIC and RAW](#heic-and-raw-pictures-a-browser-cannot-show).
 
 | Start | Address | Keeps |
 |---|---|---|
 | `npm start` | http://127.0.0.1:3300 | its settings: the picture folders, the time per picture, the order (`data/deck.settings.<computer>.json`) |
 
-The pictures themselves are only read: the deck never changes, moves or copies them.
+The pictures themselves are only read: the deck never changes or moves them, and puts nothing into their folders.
 
 `npm test` runs the tests. The tests do not run the pages' scripts; `npm run check:pages` does: it opens the pages of the deck that is running in a headless Chrome and reports a script that threw, an error on the console or a request that failed. It only looks, and clicks what changes nothing.
 
@@ -52,7 +52,7 @@ The pictures themselves are only read: the deck never changes, moves or copies t
 | Time per picture | How long a picture is shown: an amount in seconds, minutes or hours, from one second to 24 hours. 10 seconds until it is set. It is kept in seconds (`secondsPerPicture`, a whole number of them) and shown in the largest unit that it is a whole number of: 120 minutes come back as 2 hours, and 1.5 hours as 90 minutes. |
 | Order | *Shuffled* (as it is until set): an order of chance, in which every picture comes once before any comes again, and a new round does not open with the picture that ended the last. Otherwise folder by folder, in the order of the names (`IMG_9` before `IMG_10`), a folder's own pictures before those of the folders in it. |
 
-- **What a picture is:** a file whose name ends in one of the endings in `PICTURE_TYPES` (`src/pictures.js`), the kinds a browser shows; the Settings page lists them. Other files are passed over, also pictures of a kind that browsers do not show (HEIC, RAW).
+- **What a picture is:** a file whose name ends in one of the endings in `PICTURE_TYPES` (`src/pictures.js`), the kinds a browser shows, or in one of the endings of a kind that is converted on this computer (HEIC, RAW: see below). The Settings page lists the endings that count now. Other files are passed over.
 - **What is left out:** files and folders whose name starts with a dot. That is where sync programs keep what was deleted (`.sync`, `.stversions`), and where thumbnails are.
 - **Links are not followed**, neither to a folder nor to a picture. A picture folder may itself be reached by one.
 - **A folder is taken once:** not twice, and not one that is inside another of the folders, whose pictures would then come twice as often.
@@ -70,6 +70,41 @@ The settings are kept in a small file, per computer: `data/deck.settings.<comput
 
 A file that holds something that cannot be a setting is an error: the deck does not start on it, and says what is wrong.
 
+## HEIC and RAW: pictures a browser cannot show
+
+A browser shows neither HEIC pictures (a phone's) nor RAW pictures (a camera's: `.dng`, `.cr2`, `.cr3`, `.nef`, `.arw`, `.raf`, `.orf`, `.rw2` and more; the list is `KINDS` in `src/converters.js`). The deck shows a JPEG copy of them, which a tool of the computer makes. Without such a tool the pictures of that kind are passed over, as other files are.
+
+**What has to be installed**
+
+| The deck runs | HEIC | RAW |
+|---|---|---|
+| on a Mac (`npm start`) | nothing: `sips` is part of macOS | nothing: `sips` |
+| on Linux (`npm start`) | `sudo apt install imagemagick libheif-plugin-libde265` | `sudo apt install imagemagick` |
+| on a server, in Docker | nothing: ImageMagick is in the image | nothing |
+
+- **On Linux it depends on the release**, as tried in December 2026:
+  - *Ubuntu 24.04:* ImageMagick converts RAW. For HEIC it needs the decoder, which is a package of its own and does not come along: `libheif-plugin-libde265`. Without it ImageMagick lists HEIC as readable and fails on every picture.
+  - *Ubuntu 22.04:* ImageMagick converts HEIC (there is no package for the decoder, and no need of one), and does not convert RAW: it is built without LibRaw, though it lists the formats.
+  - *Debian 13:* `sudo apt install imagemagick` converts both.
+- **Homebrew is not needed on a Mac.** An ImageMagick from `brew install imagemagick` is found too, but only after `sips`; and LibRaw is not among what Homebrew builds it with, so it would not convert RAW.
+- **In Docker, what is installed on the server does not count:** a container sees none of the server's programs. The image has ImageMagick with its parts for HEIC and RAW (`docker/deck.Dockerfile`).
+
+**How the tools are found.** The deck looks for `sips`, then `magick` (ImageMagick 7), then `convert` (ImageMagick 6) among the programs of the computer (the `PATH`), and takes for each kind the first that is seen to convert it:
+
+- *HEIC:* the tool converts a small HEIC picture that the deck has with it (`src/heic-sample.heic`). What a tool lists as readable is not taken for it, for the reason above.
+- *RAW:* the tool says so itself: `sips` lists the kinds it reads; ImageMagick says that it was built with LibRaw, and lists the formats.
+
+The Settings page shows, under *Other kinds of picture*, which tool converts each kind, or what the kind takes on this computer. The tools are looked for again every minute, so one that is installed while the deck runs is found without starting the deck anew.
+
+**How a picture is converted**
+
+- **When it is first asked for**, by a page that is about to show it. The picture before it stays on the screen meanwhile: about a second for a RAW picture on a fast computer, longer on a small one, and much less for HEIC.
+- **One picture at a time**, also when several screens ask at once: converting a RAW picture takes a good deal of memory for as long as it lasts.
+- **The copy is the picture whole**, at JPEG quality 90, turned the way it was taken.
+- **Into a temporary folder of the deck's own** (`deck-…` in the computer's temporary folder, or in the one that `TMPDIR` names), which is made when the deck starts and taken away when it stops. Nothing is written beside the pictures.
+- **At most 256 MB of copies are kept;** beyond that the ones longest unused go, and are made again when their picture comes round. A picture that has changed gets a new copy.
+- **A picture that cannot be converted** (a camera too new for the tool, a file that is damaged) is passed over by the page, and the deck's log says which and why.
+
 ## Who can reach it
 
 - `npm start` answers on this computer only (`127.0.0.1`). `DECK_HOST` names another address to listen on (`0.0.0.0` for all of them), `PORT` another port.
@@ -85,7 +120,7 @@ The deck can run on a server at home (with Docker) and be opened from any screen
   deck.settings.json       the server's settings, written from the Settings page
 ```
 
-All that Docker needs is in the folder `docker/`: `deck.Dockerfile` (Node, pinned by digest, and the code; nothing is installed), `deck.Dockerfile.dockerignore` (what of the repository is sent to Docker: the code, never the data), `compose.yaml`, and `.env.example`.
+All that Docker needs is in the folder `docker/`: `deck.Dockerfile` (Node, pinned by digest, the code, and ImageMagick for the pictures that have to be converted, from Alpine's own packages), `deck.Dockerfile.dockerignore` (what of the repository is sent to Docker: the code, never the data), `compose.yaml`, and `.env.example`.
 
 On the server:
 
@@ -126,6 +161,7 @@ Then the deck is at `http://<the server>:3300/` from the network at home, and it
 - **The user it runs as.** The container runs as the user said in `.env`, and reads and writes as that user does on the server. Docker makes no user of its own for this.
 - **It does not start without its settings folder.** When `DECK_DIR` is not there, Docker makes it, as root, and the deck cannot write in it: it stops with "Deck did not start. /data cannot be written to …" in the log, and Docker tries again until the folder is the deck's user's (`sudo chown 1002:1002 /home/you/deck`).
 - **`sudo`, or the docker group.** Docker's commands need root: without `sudo` they end with "permission denied while trying to connect to the docker API". `sudo usermod -aG docker <you>` (and logging in again) does away with the `sudo`, but whoever is in that group has root on the server in all but name.
+- **Converted pictures are kept in memory.** The container can write nowhere but in the settings folder and in its temporary folder, which is in memory: the JPEG copies of HEIC and RAW pictures are there, at most 256 MB of them, and gone when the container stops.
 - **A new version.** On the server: `git pull`, then `sudo docker compose up -d --build` again. The screens that show the deck load it anew by themselves within a minute.
 
 ## The code
@@ -136,6 +172,7 @@ src/config.js          what the environment says: the settings file, the address
 src/server.js          the two pages and what they ask for (/api/deck, /api/picture, /api/settings, /api/version)
 src/deck-settings.js   the settings: what each may hold, the folders as they are on this computer, the deck made of them
 src/pictures.js        which files of a folder are pictures, and the file of one of them
+src/converters.js      the tools that convert HEIC and RAW pictures: which there are, and the JPEG copies they make
 src/http.js            the HTTP plumbing; with paths.js, settings-file.js and validation.js
 public/index.html      the deck (deck.js; the order of the pictures is sequence.js)
 public/settings.html   Settings (settings.js; a time written in seconds, minutes or hours is duration.js)

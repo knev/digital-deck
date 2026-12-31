@@ -1,6 +1,7 @@
-import { accessSync, constants, mkdirSync, statSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { accessSync, constants, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { config } from './config.js';
+import { openConverters } from './converters.js';
 import { openDeckSettings } from './deck-settings.js';
 import { createServer } from './server.js';
 
@@ -24,9 +25,22 @@ try {
   refuse(`${toWrite} cannot be written to by the user the deck runs as: the settings could not be changed.`);
 }
 
+// The copies of the pictures that are converted are kept in a folder of the deck's own in
+// the temporary folder, for as long as the deck runs: it is made now, and taken away
+// when the deck ends, however it ends.
+const { searchPath, temporaryDir } = config.converters;
+let copiesDir;
+try {
+  copiesDir = mkdtempSync(join(temporaryDir, 'deck-'));
+} catch (error) {
+  refuse(`A folder for the copies of converted pictures could not be made in the temporary folder ${temporaryDir}: ${error.message}.`);
+}
+process.once('exit', () => rmSync(copiesDir, { recursive: true, force: true }));
+const converters = openConverters({ searchPath, directory: copiesDir });
+
 // The settings are read at each request, so that they can also be changed in the file
 // while the deck runs; what the file holds that cannot be a setting is said now.
-const settings = openDeckSettings(config.settings);
+const settings = openDeckSettings({ ...config.settings, converters });
 try {
   settings.values();
 } catch (error) {

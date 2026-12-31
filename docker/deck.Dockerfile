@@ -2,8 +2,16 @@
 # Built with the repository as its context (compose.yaml says so); what of it is sent to
 # Docker is said in deck.Dockerfile.dockerignore.
 # The base image is pinned by its digest, so a rebuild gets the very image that was looked at:
-# node:22.23.5-alpine. There are no dependencies to install: the image is Node and the code.
+# node:22.23.5-alpine. The app has no dependencies to install: the image is Node, the code,
+# and the one tool below.
 FROM node:22.23.5-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694
+
+# What converts the pictures that a browser cannot show: ImageMagick, with its parts that
+# read HEIC and RAW and the one that writes JPEG. A container sees none of the server's
+# own programs, so the tool has to be in the image. It comes from the repository of the
+# Alpine release that the base image is of, signed by Alpine; its version is the one that
+# release has at the time of the build, and is not pinned.
+RUN apk add --no-cache imagemagick imagemagick-jpeg imagemagick-heic imagemagick-raw
 
 WORKDIR /app
 COPY package.json ./

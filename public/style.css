@@ -49,6 +49,10 @@ textarea.field { resize: vertical; line-height: 1.6; }
 .where { margin: 0; padding: 0; list-style: none; }
 .where:empty { display: none; }
 .where li + li { margin-top: 4px; }
+/* The kinds of picture that are converted: each a line, with what it takes under it where that has to be said. */
+.where.kinds > li + li { margin-top: 10px; }
+.where strong { color: var(--ink); font-weight: 600; }
+.where ul { margin: 6px 0 0; padding-left: 18px; list-style: disc; }
 
 .primary { height: 36px; padding: 0 22px; border: 0; border-radius: 4px; background: var(--accent); color: #fff; font-size: 15px; font-weight: 600; }
 .secondary { height: 36px; padding: 0 14px; border: 1px solid #bdbbb8; border-radius: 4px; background: #fff; font-size: 14px; font-weight: 500; }

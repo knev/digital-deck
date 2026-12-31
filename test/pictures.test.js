@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { picturesIn, pictureAt } from '../src/pictures.js';
+import { PICTURE_TYPES, endingOf, picturesIn, pictureAt } from '../src/pictures.js';
+
+// The endings that are listed where nothing else is said: those of the pictures a browser shows.
+const SHOWN = Object.keys(PICTURE_TYPES);
 
 // A folder with the files named, each a path seen from the folder; the folders on the way are made.
 function folderWith(files) {
@@ -17,22 +20,22 @@ function folderWith(files) {
 
 test('the pictures of a folder are the files a browser can show, whatever the case of their ending', async () => {
   const folder = folderWith(['a.jpg', 'b.JPEG', 'c.png', 'd.webp', 'e.gif', 'f.avif', 'notes.txt', 'film.mov', 'jpg', 'raw.heic']);
-  assert.deepEqual(await picturesIn(folder), ['a.jpg', 'b.JPEG', 'c.png', 'd.webp', 'e.gif', 'f.avif']);
+  assert.deepEqual(await picturesIn(folder, SHOWN), ['a.jpg', 'b.JPEG', 'c.png', 'd.webp', 'e.gif', 'f.avif']);
 });
 
 test('the pictures of the folders in a folder follow its own, each written with its path', async () => {
   const folder = folderWith(['z.jpg', 'a.jpg', 'summer/beach.jpg', 'summer/day 2/boat.png', 'autumn/leaf.jpg']);
-  assert.deepEqual(await picturesIn(folder), ['a.jpg', 'z.jpg', 'autumn/leaf.jpg', 'summer/beach.jpg', 'summer/day 2/boat.png']);
+  assert.deepEqual(await picturesIn(folder, SHOWN), ['a.jpg', 'z.jpg', 'autumn/leaf.jpg', 'summer/beach.jpg', 'summer/day 2/boat.png']);
 });
 
 test('pictures are in the order of their names, a number in a name counted as a number', async () => {
   const folder = folderWith(['IMG_10.jpg', 'IMG_9.jpg', 'IMG_100.jpg']);
-  assert.deepEqual(await picturesIn(folder), ['IMG_9.jpg', 'IMG_10.jpg', 'IMG_100.jpg']);
+  assert.deepEqual(await picturesIn(folder, SHOWN), ['IMG_9.jpg', 'IMG_10.jpg', 'IMG_100.jpg']);
 });
 
 test('what is hidden is left out: a file or a folder whose name starts with a dot', async () => {
   const folder = folderWith(['seen.jpg', '.hidden.jpg', '.sync/Archive/deleted.jpg', 'album/.thumbnails/small.jpg']);
-  assert.deepEqual(await picturesIn(folder), ['seen.jpg']);
+  assert.deepEqual(await picturesIn(folder, SHOWN), ['seen.jpg']);
 });
 
 test('a link is not followed, neither to a folder nor to a picture', async () => {
@@ -40,23 +43,35 @@ test('a link is not followed, neither to a folder nor to a picture', async () =>
   const folder = folderWith(['seen.jpg']);
   symlinkSync(elsewhere, join(folder, 'linked-folder'));
   symlinkSync(join(elsewhere, 'private.jpg'), join(folder, 'linked.jpg'));
-  assert.deepEqual(await picturesIn(folder), ['seen.jpg']);
+  assert.deepEqual(await picturesIn(folder, SHOWN), ['seen.jpg']);
 });
 
 test('a folder that is not there cannot be listed', async () => {
-  await assert.rejects(picturesIn(join(folderWith([]), 'gone')), { code: 'ENOENT' });
+  await assert.rejects(picturesIn(join(folderWith([]), 'gone'), SHOWN), { code: 'ENOENT' });
 });
 
 test('a picture of a folder is found by its path, as the file it is and the type to send it as', async () => {
   const folder = folderWith(['summer/day 2/boat.PNG']);
-  const found = await pictureAt(folder, 'summer/day 2/boat.PNG');
-  assert.deepEqual([found.path, found.type], [join(folder, 'summer', 'day 2', 'boat.PNG'), 'image/png']);
+  assert.equal(await pictureAt(folder, 'summer/day 2/boat.PNG', SHOWN), join(folder, 'summer', 'day 2', 'boat.PNG'));
+});
+
+test('what a browser shows is known by its ending, with the type it is sent as', () => {
+  assert.deepEqual([PICTURE_TYPES[endingOf('boat.PNG')], PICTURE_TYPES[endingOf('a.b.jpeg')]], ['image/png', 'image/jpeg']);
+  assert.deepEqual([endingOf('jpg'), endingOf('.hidden'), PICTURE_TYPES[endingOf('raw.heic')]], [undefined, 'hidden', undefined]);
+});
+
+test('files of other endings are pictures where those endings are asked for', async () => {
+  const folder = folderWith(['a.jpg', 'phone.HEIC', 'camera.cr2', 'notes.txt']);
+  assert.deepEqual(await picturesIn(folder, [...SHOWN, 'heic']), ['a.jpg', 'phone.HEIC']);
+  assert.deepEqual(await picturesIn(folder, ['cr2']), ['camera.cr2']);
+  assert.equal(await pictureAt(folder, 'phone.HEIC', [...SHOWN, 'heic']), join(folder, 'phone.HEIC'));
+  assert.equal(await pictureAt(folder, 'phone.HEIC', SHOWN), null);
 });
 
 test('nothing is found for what the list of pictures would not hold', async () => {
   const folder = folderWith(['seen.jpg', 'notes.txt', '.hidden.jpg', '.sync/deleted.jpg', 'album.jpg/inside.txt']);
   for (const path of ['gone.jpg', 'notes.txt', '.hidden.jpg', '.sync/deleted.jpg', 'album.jpg', 'seen.jpg/more.jpg', '', 'seen.jpg/']) {
-    assert.equal(await pictureAt(folder, path), null, path);
+    assert.equal(await pictureAt(folder, path, SHOWN), null, path);
   }
 });
 
@@ -64,7 +79,7 @@ test('nothing outside the folder is found, however the path is written', async (
   const outer = folderWith(['secret.jpg', 'pictures/seen.jpg']);
   const folder = join(outer, 'pictures');
   for (const path of ['../secret.jpg', 'x/../../secret.jpg', join(outer, 'secret.jpg'), '/secret.jpg', './seen.jpg']) {
-    assert.equal(await pictureAt(folder, path), null, path);
+    assert.equal(await pictureAt(folder, path, SHOWN), null, path);
   }
 });
 
@@ -73,14 +88,14 @@ test('a link is not followed to a picture, nor through a folder', async () => {
   const folder = folderWith(['seen.jpg']);
   symlinkSync(elsewhere, join(folder, 'linked-folder'));
   symlinkSync(join(elsewhere, 'private.jpg'), join(folder, 'linked.jpg'));
-  assert.equal(await pictureAt(folder, 'linked.jpg'), null);
-  assert.equal(await pictureAt(folder, 'linked-folder/private.jpg'), null);
+  assert.equal(await pictureAt(folder, 'linked.jpg', SHOWN), null);
+  assert.equal(await pictureAt(folder, 'linked-folder/private.jpg', SHOWN), null);
 });
 
 test('a folder that is itself reached by a link shows its pictures', async () => {
   const real = folderWith(['seen.jpg']);
   const link = join(folderWith([]), 'pictures');
   symlinkSync(real, link);
-  assert.deepEqual(await picturesIn(link), ['seen.jpg']);
-  assert.equal((await pictureAt(link, 'seen.jpg')).path, join(link, 'seen.jpg'));
+  assert.deepEqual(await picturesIn(link, SHOWN), ['seen.jpg']);
+  assert.equal(await pictureAt(link, 'seen.jpg', SHOWN), join(link, 'seen.jpg'));
 });

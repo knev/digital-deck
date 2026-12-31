@@ -4,20 +4,24 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { openDeckSettings } from '../src/deck-settings.js';
+import { openConverters } from '../src/converters.js';
 import { ValidationError } from '../src/validation.js';
+import { FAKES, folderOfTools } from './fake-tools.js';
 
 // A computer of its own: a home folder with picture folders in it, a folder that $PHOTOS
-// names, and a settings file that is not there yet.
-function computer(files = []) {
+// names, and a settings file that is not there yet. `tools` are the programs it has to
+// convert pictures with (see fake-tools.js): none, where nothing is said.
+function computer(files = [], tools = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'deck-settings-')));
-  const [home, photos] = [join(root, 'home'), join(root, 'photos')];
-  for (const folder of [home, photos]) mkdirSync(folder);
+  const [home, photos, copies] = [join(root, 'home'), join(root, 'photos'), join(root, 'copies')];
+  for (const folder of [home, photos, copies]) mkdirSync(folder);
   for (const file of files) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
     writeFileSync(join(root, file), file);
   }
   const path = join(root, 'settings.json');
-  return { root, home, photos, path, settings: openDeckSettings({ path, baseDir: root, homeDir: home, env: { PHOTOS: photos } }) };
+  const converters = openConverters({ searchPath: folderOfTools(tools), directory: copies });
+  return { root, home, photos, copies, path, converters, settings: openDeckSettings({ path, baseDir: root, homeDir: home, env: { PHOTOS: photos }, converters }) };
 }
 const written = (path) => JSON.parse(readFileSync(path, 'utf8'));
 // What a person can correct, with a message that says `what`.
@@ -144,4 +148,41 @@ test('a settings file that holds something that cannot be a setting is an error 
   const naming = (error) => !(error instanceof ValidationError) && error.message.includes(path) && /secondsPerPicture/.test(error.message);
   await assert.rejects(settings.describe(), naming);
   await assert.rejects(settings.deck(), naming);
+});
+
+test('pictures of a kind that a tool here converts are pictures of the deck; without the tool they are passed over', async () => {
+  const files = ['home/holiday/a.jpg', 'home/holiday/phone.HEIC', 'home/holiday/camera.cr2', 'home/holiday/notes.txt'];
+  const without = computer(files);
+  assert.equal((await without.settings.set({ pictureDirs: ['~/holiday'] })).pictureDirs[0].pictures, 1);
+  assert.deepEqual((await without.settings.deck()).pictures, [{ folder: 0, path: 'a.jpg' }]);
+  const withSips = computer(files, { sips: FAKES.sips() });
+  assert.equal((await withSips.settings.set({ pictureDirs: ['~/holiday'] })).pictureDirs[0].pictures, 3);
+  assert.deepEqual((await withSips.settings.deck()).pictures, [{ folder: 0, path: 'a.jpg' }, { folder: 0, path: 'camera.cr2' }, { folder: 0, path: 'phone.HEIC' }]);
+  // A tool that converts one of the kinds: the other kind is passed over.
+  const onlyRaw = computer(files, { magick: FAKES.imageMagick({ heic: false }) });
+  await onlyRaw.settings.set({ pictureDirs: ['~/holiday'] });
+  assert.deepEqual((await onlyRaw.settings.deck()).pictures, [{ folder: 0, path: 'a.jpg' }, { folder: 0, path: 'camera.cr2' }]);
+});
+
+test('the file of a picture that is converted is its JPEG copy; that of a picture a browser shows is the picture', async () => {
+  const { settings, home, copies } = computer(['home/holiday/a.jpg', 'home/holiday/phone.HEIC'], { sips: FAKES.sips() });
+  await settings.set({ pictureDirs: ['~/holiday'] });
+  const shown = await settings.picture(0, 'a.jpg');
+  assert.deepEqual([shown.path, shown.type], [join(home, 'holiday', 'a.jpg'), 'image/jpeg']);
+  const copy = await settings.picture(0, 'phone.HEIC');
+  assert.deepEqual([dirname(copy.path), copy.type], [copies, 'image/jpeg']);
+  assert.equal(readFileSync(copy.path, 'utf8'), 'JPEG by sips:home/holiday/phone.HEIC');
+});
+
+test('a picture of a kind that nothing here converts is not found', async () => {
+  const { settings } = computer(['home/holiday/a.jpg', 'home/holiday/phone.HEIC']);
+  await settings.set({ pictureDirs: ['~/holiday'] });
+  assert.equal(await settings.picture(0, 'phone.HEIC'), null);
+});
+
+test('with the settings comes what converts the other kinds of picture, and their endings count as pictures', async () => {
+  const { settings, converters } = computer([], { sips: FAKES.sips() });
+  const described = await settings.describe();
+  assert.deepEqual(described.converters, await converters.status());
+  assert.deepEqual(described.pictureEndings, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'heic', 'heif', ...described.converters.kinds[1].endings]);
 });

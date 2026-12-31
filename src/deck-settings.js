@@ -1,10 +1,11 @@
 // What is set about the deck on this computer, kept in its settings file: the folders the
-// pictures are in, how long each picture is shown, and whether they are shuffled.
+// pictures are in, how long each picture is shown, and whether they are shuffled. And the
+// deck that is made of it: the pictures of those folders, and the file of each.
 import { statSync } from 'node:fs';
 import { sep } from 'node:path';
-import { readJson } from './http.js';
+import { FileBody, readJson } from './http.js';
 import { resolveDir } from './paths.js';
-import { PICTURE_TYPES, picturesIn, pictureAt } from './pictures.js';
+import { PICTURE_TYPES, endingOf, picturesIn, pictureAt } from './pictures.js';
 import { openSettingsFile } from './settings-file.js';
 import { ValidationError, invalid } from './validation.js';
 
@@ -33,10 +34,16 @@ const SETTINGS = {
 
 const isDirectory = (path) => Boolean(statSync(path, { throwIfNoEntry: false })?.isDirectory());
 
-// `path` is the settings file; `baseDir`, `homeDir` and `env` are what a written folder is resolved with.
-export function openDeckSettings({ path, baseDir, homeDir, env }) {
+// `path` is the settings file; `baseDir`, `homeDir` and `env` are what a written folder is
+// resolved with. `converters` is what converts the pictures that a browser cannot show
+// (see converters.js).
+export function openDeckSettings({ path, baseDir, homeDir, env, converters }) {
   const locate = (written) => resolveDir(written, { baseDir, homeDir, env });
   const file = openSettingsFile(path);
+
+  // The endings of the files that are pictures here now: those a browser shows, and those
+  // that a tool of this computer converts. The others are passed over.
+  const pictureEndings = async () => [...Object.keys(PICTURE_TYPES), ...(await converters.endings())];
 
   // Every setting as the file has it, or as it is until it is set. A file that was written
   // by hand may hold what cannot be a setting: that is an error, not something to make do with.
@@ -47,9 +54,10 @@ export function openDeckSettings({ path, baseDir, homeDir, env }) {
     return [name, written];
   }));
 
-  // A folder as it was written: where that is on this computer and the pictures in it, or
-  // the problem with it (it cannot be found here, is not there, cannot be read).
-  async function look(written) {
+  // A folder as it was written: where that is on this computer and the pictures in it
+  // (the files with one of `endings`), or the problem with it (it cannot be found here, is
+  // not there, cannot be read).
+  async function look(written, endings) {
     const withProblem = (directory, problem) => ({ written, directory, pictures: null, problem });
     let directory;
     try {
@@ -60,25 +68,30 @@ export function openDeckSettings({ path, baseDir, homeDir, env }) {
     }
     if (!isDirectory(directory)) return withProblem(directory, `The folder ${directory} does not exist`);
     try {
-      return { written, directory, pictures: await picturesIn(directory), problem: null };
+      return { written, directory, pictures: await picturesIn(directory, endings), problem: null };
     } catch (error) {
       // What the file system refuses (no permission, a disk that is gone) has a code.
       if (typeof error.code !== 'string') throw error;
       return withProblem(directory, `The folder ${directory} cannot be read: ${error.message}`);
     }
   }
-  const lookAtAll = (pictureDirs) => Promise.all(pictureDirs.map(look));
+  async function lookAtAll(pictureDirs) {
+    const endings = await pictureEndings();
+    return Promise.all(pictureDirs.map((written) => look(written, endings)));
+  }
 
   // The settings as the Settings page shows them: each folder with where it is on this
   // computer and how many pictures it holds, or the problem with it. With them comes what
-  // was counted as a picture: the endings of the files that are shown.
+  // was counted as a picture (the endings of the files that are shown), and what converts
+  // the kinds of picture that a browser cannot show.
   async function describe() {
     const { pictureDirs, ...others } = stored();
     const folders = await lookAtAll(pictureDirs);
     return {
       pictureDirs: folders.map((folder) => ({ ...folder, pictures: folder.pictures?.length ?? null })),
       ...others,
-      pictureEndings: Object.keys(PICTURE_TYPES),
+      pictureEndings: await pictureEndings(),
+      converters: await converters.status(),
     };
   }
 
@@ -117,11 +130,16 @@ export function openDeckSettings({ path, baseDir, homeDir, env }) {
     return { pictures: folders.flatMap((folder, index) => folder.pictures.map((picture) => ({ folder: index, path: picture }))), ...others };
   }
 
-  // The file of the picture that the deck names so, to send; null when there is none.
+  // What to send for the picture that the deck names so; null when there is none. A
+  // picture that a browser shows is sent as it is; of another kind, its JPEG copy is sent,
+  // which is made now when there is none yet.
   async function picture(folder, at) {
     const { pictureDirs } = stored();
     if (!Number.isInteger(folder) || folder < 0 || folder >= pictureDirs.length) return null;
-    return pictureAt(locate(pictureDirs[folder]), at);
+    const found = await pictureAt(locate(pictureDirs[folder]), at, await pictureEndings());
+    if (found === null) return null;
+    const type = PICTURE_TYPES[endingOf(found)];
+    return type ? new FileBody(found, type) : new FileBody(await converters.converted(found), 'image/jpeg');
   }
 
   return {

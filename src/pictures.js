@@ -1,42 +1,45 @@
-// The pictures in a folder: which files are pictures, and the file of one of them.
+// The pictures in a folder: which files are pictures, and the file of one of them. A
+// picture is known by the ending of its name. Which endings are pictures is said by who
+// asks: those a browser shows, and those that are converted on this computer (see
+// converters.js).
 import { readdir, realpath, stat } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
-import { FileBody } from './http.js';
 
-// What counts as a picture: the kinds a browser shows, by the ending of the file name,
-// with the type each is sent as.
+// The kinds of picture a browser shows, by the ending of the file name, with the type
+// each is sent as.
 export const PICTURE_TYPES = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif',
 };
 
-// The type of the picture a file of this name is; undefined when it is no picture.
-const typeOf = (name) => PICTURE_TYPES[/\.([^.]+)$/.exec(name)?.[1].toLowerCase()];
+// The ending of a file's name, in small letters; undefined when it has none.
+export const endingOf = (name) => /\.([^.]+)$/.exec(name)?.[1].toLowerCase();
 // A name that starts with a dot is hidden: what a sync program keeps of deleted files
 // (.sync, .stversions), thumbnails, and the like.
 const isHidden = (name) => name.startsWith('.');
 // In the order of the names, a number in a name counted as a number: IMG_9 before IMG_10.
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 
-// The pictures in `directory` and in the folders in it, each as its path seen from
-// `directory`, written with / on every computer. A folder's own pictures come first, then
-// those of the folders in it. What is hidden is left out, and a link is not followed.
-export async function picturesIn(directory) {
+// The pictures in `directory` and in the folders in it: the files with one of `endings`,
+// each as its path seen from `directory`, written with / on every computer. A folder's own
+// pictures come first, then those of the folders in it. What is hidden is left out, and a
+// link is not followed.
+export async function picturesIn(directory, endings) {
   const entries = (await readdir(directory, { withFileTypes: true }))
     .filter((entry) => !isHidden(entry.name))
     .sort((a, b) => byName(a.name, b.name));
-  const own = entries.filter((entry) => entry.isFile() && typeOf(entry.name)).map((entry) => entry.name);
+  const own = entries.filter((entry) => entry.isFile() && endings.includes(endingOf(entry.name))).map((entry) => entry.name);
   const deeper = await Promise.all(entries.filter((entry) => entry.isDirectory())
-    .map(async (entry) => (await picturesIn(join(directory, entry.name))).map((path) => `${entry.name}/${path}`)));
+    .map(async (entry) => (await picturesIn(join(directory, entry.name), endings)).map((path) => `${entry.name}/${path}`)));
   return [...own, ...deeper.flat()];
 }
 
-// The file of the picture at `path` (as picturesIn writes it) in `directory`, to send;
-// null when the list of pictures would not hold it. The path comes from a browser, so it
-// is not trusted: it may not lead out of the folder, however it is written.
-export async function pictureAt(directory, path) {
+// The file of the picture at `path` (as picturesIn writes it) in `directory`; null when
+// the list of pictures with these `endings` would not hold it. The path comes from a
+// browser, so it is not trusted: it may not lead out of the folder, however it is written.
+export async function pictureAt(directory, path, endings) {
   const parts = path.split('/');
   // (A part that is empty or starts with a dot is also every way of writing "here" and "up".)
-  if (parts.some((part) => part === '' || isHidden(part)) || !typeOf(path)) return null;
+  if (parts.some((part) => part === '' || isHidden(part)) || !endings.includes(endingOf(path))) return null;
   const file = resolve(directory, ...parts);
   if (!file.startsWith(resolve(directory) + sep)) return null;
   try {
@@ -49,5 +52,5 @@ export async function pictureAt(directory, path) {
     if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
     return null;
   }
-  return new FileBody(file, typeOf(path));
+  return file;
 }

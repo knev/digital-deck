@@ -5,16 +5,22 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createServer } from '../src/server.js';
 import { openDeckSettings } from '../src/deck-settings.js';
+import { openConverters } from '../src/converters.js';
+import { FAKES, folderOfTools } from './fake-tools.js';
 
 let server; let base;
-// The computer the server runs on: two picture folders, and a picture that is in neither.
+// The computer the server runs on: two picture folders, a picture that is in neither, a
+// folder with a picture that cannot be converted, and a tool that converts (see fake-tools.js).
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'deck-server-')));
 const AWKWARD = 'day 2/blåbär & 100% #1?.jpg';
-for (const file of ['holiday/a.jpg', `holiday/${AWKWARD}`, 'family/c.PNG', 'family/notes.txt', 'secret.jpg']) {
+for (const file of ['holiday/a.jpg', `holiday/${AWKWARD}`, 'family/c.PNG', 'family/phone.HEIC', 'family/notes.txt', 'secret.jpg', 'spoilt/cannot be read.heic']) {
   mkdirSync(dirname(join(root, file)), { recursive: true });
   writeFileSync(join(root, file), `the picture ${file}`);
 }
-const settings = openDeckSettings({ path: join(root, 'settings.json'), baseDir: root, homeDir: root, env: {} });
+// The folder for the copies of what is converted.
+mkdirSync(join(root, 'copies'));
+const converters = openConverters({ searchPath: folderOfTools({ sips: FAKES.sips() }), directory: join(root, 'copies') });
+const settings = openDeckSettings({ path: join(root, 'settings.json'), baseDir: root, homeDir: root, env: {}, converters });
 
 before(async () => {
   server = createServer({ settings, version: '1.2.3' });
@@ -72,16 +78,23 @@ test('GET /api/deck is empty until folders are set', async () => {
 test('PUT /api/settings changes what it is sent, and GET /api/settings shows it', async () => {
   const [status, described] = await put('/api/settings', { pictureDirs: ['holiday', 'family'], secondsPerPicture: 5 });
   assert.equal(status, 200);
-  assert.deepEqual(described, {
+  const { pictureDirs, secondsPerPicture, shuffle } = described;
+  assert.deepEqual({ pictureDirs, secondsPerPicture, shuffle }, {
     pictureDirs: [
       { written: 'holiday', directory: join(root, 'holiday'), pictures: 2, problem: null },
-      { written: 'family', directory: join(root, 'family'), pictures: 1, problem: null },
+      { written: 'family', directory: join(root, 'family'), pictures: 2, problem: null },
     ],
     secondsPerPicture: 5,
     shuffle: true,
-    pictureEndings: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'],
   });
   assert.deepEqual(await getJson('/api/settings'), [200, described]);
+});
+
+test('GET /api/settings says what converts the pictures that a browser cannot show', async () => {
+  const [, described] = await getJson('/api/settings');
+  assert.deepEqual(described.converters, await converters.status());
+  assert.deepEqual(described.converters.kinds.map(({ name, tool }) => [name, tool.endsWith('/sips')]), [['HEIC', true], ['RAW', true]]);
+  assert.ok(described.pictureEndings.includes('jpg') && described.pictureEndings.includes('heic'));
 });
 
 test('PUT /api/settings answers 400 with the reason for what cannot be set', async () => {
@@ -94,13 +107,24 @@ test('PUT /api/settings answers 400 with the reason for what cannot be set', asy
 
 test('GET /api/deck gives an address for every picture, at which the picture is', async () => {
   const [status, deck] = await getJson('/api/deck');
-  assert.deepEqual([status, deck.pictures.length, deck.secondsPerPicture, deck.shuffle], [200, 3, 5, true]);
+  assert.deepEqual([status, deck.pictures.length, deck.secondsPerPicture, deck.shuffle], [200, 4, 5, true]);
   const fetched = await Promise.all(deck.pictures.map(get));
   assert.deepEqual(fetched, [
     [200, 'image/jpeg', 'the picture holiday/a.jpg'],
     [200, 'image/jpeg', `the picture holiday/${AWKWARD}`],
     [200, 'image/png', 'the picture family/c.PNG'],
+    // A picture that a browser cannot show is sent as the JPEG that the tool made of it.
+    [200, 'image/jpeg', 'JPEG by sips:the picture family/phone.HEIC'],
   ]);
+});
+
+test('GET /api/picture answers 500 for a picture that cannot be converted, and the log says which and why', async (t) => {
+  const logged = t.mock.method(console, 'error', () => {});
+  assert.equal((await put('/api/settings', { pictureDirs: ['holiday', 'family', 'spoilt'] }))[0], 200);
+  t.after(() => put('/api/settings', { pictureDirs: ['holiday', 'family'] }));
+  const [status, , text] = await get(`/api/picture?${new URLSearchParams({ folder: 2, path: 'cannot be read.heic' })}`);
+  assert.deepEqual([status, text], [500, '{"error":"Internal error"}']);
+  assert.match(logged.mock.calls[0].arguments[0].message, /sips could not convert .*spoilt\/cannot be read\.heic: .*cannot be read/);
 });
 
 test('GET /api/picture answers 404 for what is no picture of the deck', async () => {
