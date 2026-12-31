@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Deck</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<!-- Put on the home screen of a phone or a tablet, the deck opens without the browser around it. -->
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#000000">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/deck.js"></script>
+</head>
+<body class="deck">
+<main>
+  <!-- Two pictures, one over the other: the next picture is loaded into the one that does not show, which then shows in the other's place. -->
+  <img class="picture" alt="">
+  <img class="picture" alt="">
+  <!-- What the page says when there is nothing to show, and where to change that. -->
+  <p id="message" class="deck-message" role="status" hidden><span id="message-text"></span> <a href="/settings">Open Settings</a></p>
+  <!-- Shown while the pointer moves or the screen is touched; left alone, the page is the picture only. -->
+  <div id="controls" class="deck-controls">
+    <button type="button" id="previous" title="Previous picture (←)" aria-label="Previous picture">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <button type="button" id="pause" title="Pause (space)" aria-label="Pause" aria-pressed="false">
+      <svg class="when-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
+      <svg class="when-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>
+    </button>
+    <button type="button" id="next" title="Next picture (→)" aria-label="Next picture">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+    <button type="button" id="full-screen" title="Full screen (f)" aria-label="Full screen" aria-pressed="false">
+      <svg class="when-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      <svg class="when-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+    </button>
+    <a href="/settings" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+    </a>
+  </div>
+</main>
+</body>
+</html>

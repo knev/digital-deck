@@ -1,0 +1,61 @@
+// Settings: the picture folders, the time per picture, and the order of the pictures.
+import { $, el, api, showNotice, editThenSave, mountShell } from '/ui.js';
+
+const counted = (pictures) => (pictures === 0 ? 'no pictures' : pictures === 1 ? '1 picture' : `${pictures} pictures`);
+
+// Each part of the page shows its own setting, so that saving one leaves what is being
+// typed in another as it is.
+
+// The folders as they were written, and under them, for each: where it is on this
+// computer and how many pictures it holds, or what is wrong with it.
+function showFolders({ pictureDirs }) {
+  $('picture-dirs').value = pictureDirs.map((folder) => folder.written).join('\n');
+  $('picture-dirs').rows = Math.max(4, pictureDirs.length + 1);
+  const line = (className, textContent) => el('li', { className, textContent });
+  $('folders-where').replaceChildren(...pictureDirs.map((folder) => {
+    if (folder.problem === null) return line('hint', `${folder.directory}: ${counted(folder.pictures)}`);
+    // (A problem names the folder, unless where the folder is cannot be told at all.)
+    return line('hint error', `${folder.directory === null ? `${folder.written}: ` : ''}${folder.problem}.`);
+  }));
+  if (pictureDirs.length === 0) $('folders-where').append(line('hint', 'No folder is set yet.'));
+}
+
+const showSeconds = ({ secondsPerPicture }) => { $('seconds').value = secondsPerPicture; };
+const showShuffle = ({ shuffle }) => { $('shuffle').checked = shuffle; };
+
+const change = (values) => api('PUT', '/api/settings', values);
+// The lines of the box that have something on them.
+const foldersWritten = () => $('picture-dirs').value.split('\n').map((each) => each.trim()).filter((each) => each !== '');
+
+mountShell('/settings');
+// A form is not sent anywhere: its setting is saved with its own button.
+for (const form of document.forms) form.onsubmit = (event) => event.preventDefault();
+$('folders-buttons').replaceWith(editThenSave([$('picture-dirs')], async () => showFolders(await change({ pictureDirs: foldersWritten() }))));
+$('seconds-buttons').replaceWith(editThenSave([$('seconds')], async () => showSeconds(await change({ secondsPerPicture: Number($('seconds').value) }))));
+// The switch is stored as it is flipped, and says so.
+$('shuffle').onchange = async () => {
+  const asked = $('shuffle').checked;
+  $('shuffle-said').textContent = '';
+  $('notice').hidden = true;
+  try {
+    showShuffle(await change({ shuffle: asked }));
+    $('shuffle-said').textContent = 'Saved.';
+  } catch (error) {
+    $('shuffle').checked = !asked;
+    showNotice(error.message);
+  }
+};
+
+async function start() {
+  try {
+    $('version').textContent = `Version ${(await api('GET', '/api/version')).version}`;
+    const settings = await api('GET', '/api/settings');
+    showFolders(settings);
+    showSeconds(settings);
+    showShuffle(settings);
+    $('counted').textContent = `A picture is a file whose name ends in ${settings.pictureEndings.map((ending) => `.${ending}`).join(', ')}. Hidden files and folders (their names start with a dot) are left out, and links are not followed.`;
+  } catch (error) {
+    showNotice(error.message);
+  }
+}
+start();

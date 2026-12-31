@@ -1,0 +1,191 @@
+// The deck: shows the pictures one after the other, on the one page. The address of the
+// page stays as it is: a picture is changed in the page, and what is changed under
+// Settings reaches a page that is open without it being loaded from anywhere else.
+import { $, api } from '/ui.js';
+import { openSequence } from '/sequence.js';
+
+// How often the page asks what there is to show. It is how a screen that nobody touches
+// comes by what was changed under Settings, a picture that was added, and a new version.
+const REFRESH_SECONDS = 60;
+// How long the controls and the pointer stay once the pointer was moved.
+const CONTROLS_SECONDS = 3;
+
+const layers = [...document.querySelectorAll('.picture')];
+// Which of the two layers shows; the next picture is loaded into the other.
+let front = 0;
+// The address of the picture that shows; null while none does.
+let showing = null;
+// What there is to show, as the server said it last, and the order made of it; null while there is nothing.
+let deck = null;
+let sequence = null;
+// The version of the app that this page was loaded from.
+let version = null;
+let paused = false;
+// The wait for the next picture: there is one at a time.
+let timer = null;
+// Counts the pictures asked for: one that is still loading when another is asked for is given up.
+let asked = 0;
+
+// Lets the picture that shows have its time, and then shows the next; while the deck is
+// paused, it stays.
+function giveTime() {
+  clearTimeout(timer);
+  if (!paused) timer = setTimeout(() => go('next'), deck.secondsPerPicture * 1000);
+}
+
+// Shows the picture at `address`: it is loaded into the layer that does not show, and
+// once all of it is there, that layer shows in the other's place. Says whether it shows:
+// it does not when another picture was asked for meanwhile.
+async function show(address) {
+  asked += 1;
+  const mine = asked;
+  const layer = layers[1 - front];
+  layer.src = address;
+  try {
+    await layer.decode();
+  } catch (error) {
+    // (Given up for the picture asked for after it: no fault of this one.)
+    if (mine !== asked) return false;
+    throw error;
+  }
+  if (mine !== asked) return false;
+  layers[front].classList.remove('showing');
+  layer.classList.add('showing');
+  front = 1 - front;
+  showing = address;
+  return true;
+}
+
+// Shows the next picture, or the one before, and gives it its time.
+async function go(direction) {
+  if (sequence === null) return;
+  clearTimeout(timer);
+  let shown;
+  try {
+    shown = await show(sequence[direction]());
+  } catch (error) {
+    // The picture is not there any more, is not one this browser can show, or the server
+    // does not answer. What shows stays for another turn, after which the next picture is
+    // tried (not at once: a server that is down would be asked without end), and what
+    // there is to show is asked for anew.
+    giveTime();
+    refresh();
+    return;
+  }
+  if (shown) giveTime();
+}
+
+// There is nothing to show: the pictures go, and the page says why.
+function stop(message) {
+  clearTimeout(timer);
+  // (A picture that is still loading is given up.)
+  asked += 1;
+  sequence = null;
+  showing = null;
+  for (const layer of layers) layer.classList.remove('showing');
+  $('message-text').textContent = message;
+  $('message').hidden = false;
+}
+
+// Asks the server what there is to show, and takes it up where it is not what the page has.
+async function refresh() {
+  let said;
+  try {
+    const running = (await api('GET', '/api/version')).version;
+    // Another version of the app runs now: the page loads itself anew, from the address it has.
+    if (version !== null && running !== version) {
+      location.reload();
+      return;
+    }
+    version = running;
+    said = await api('GET', '/api/deck');
+  } catch (error) {
+    // The server answered, and said why there is nothing to show (a folder that is not
+    // there). When it did not answer at all (it is being started anew, say), the page
+    // stays as it is and asks again later.
+    if (error.status !== undefined) {
+      deck = null;
+      stop(error.message);
+    }
+    return;
+  }
+  if (deck !== null && JSON.stringify(said) === JSON.stringify(deck)) return;
+  deck = said;
+  if (deck.pictures.length === 0) {
+    stop('There are no pictures to show. Choose the picture folders under Settings.');
+    return;
+  }
+  $('message').hidden = true;
+  sequence = openSequence({ pictures: deck.pictures, shuffle: deck.shuffle, after: showing });
+  // The picture that shows stays for its time, as long as it is still one of the deck.
+  if (showing !== null && deck.pictures.includes(showing)) giveTime();
+  else go('next');
+}
+
+// Asks now, and again and again for as long as the page is open.
+async function keepFresh() {
+  try {
+    await refresh();
+  } finally {
+    setTimeout(keepFresh, REFRESH_SECONDS * 1000);
+  }
+}
+
+function togglePause() {
+  paused = !paused;
+  $('pause').setAttribute('aria-pressed', String(paused));
+  if (sequence !== null) giveTime();
+}
+
+// The page takes the whole screen, or gives it back. A browser allows that only at a
+// click or a key, never by itself; where it does not allow it at all, there is no button.
+function toggleFullScreen() {
+  if (!document.fullscreenEnabled) return;
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen();
+}
+$('full-screen').hidden = !document.fullscreenEnabled;
+document.addEventListener('fullscreenchange', () => {
+  $('full-screen').setAttribute('aria-pressed', String(Boolean(document.fullscreenElement)));
+});
+
+// The controls and the pointer show while the page is used, and go when it is left alone.
+let hiding = null;
+function wake() {
+  document.body.classList.remove('idle');
+  clearTimeout(hiding);
+  hiding = setTimeout(() => document.body.classList.add('idle'), CONTROLS_SECONDS * 1000);
+}
+// (A browser may say the pointer moved when only the page under it changed: that is not a person.)
+let pointerAt = null;
+addEventListener('pointermove', (event) => {
+  const at = `${event.clientX},${event.clientY}`;
+  if (at !== pointerAt) wake();
+  pointerAt = at;
+});
+addEventListener('pointerdown', wake);
+
+const KEYS = new Map([
+  ['ArrowRight', () => go('next')],
+  ['ArrowLeft', () => go('previous')],
+  [' ', togglePause],
+  ['f', toggleFullScreen],
+]);
+addEventListener('keydown', (event) => {
+  wake();
+  const act = KEYS.get(event.key);
+  // (Space on a button or a link that has the focus presses that one.)
+  if (!act || event.metaKey || event.ctrlKey || event.altKey || (event.key === ' ' && event.target.closest('button, a'))) return;
+  event.preventDefault();
+  act();
+});
+
+$('previous').onclick = () => go('previous');
+$('next').onclick = () => go('next');
+$('pause').onclick = togglePause;
+$('full-screen').onclick = toggleFullScreen;
+// A double click on the picture does the same as the full screen button.
+for (const layer of layers) layer.ondblclick = toggleFullScreen;
+
+wake();
+keepFresh();

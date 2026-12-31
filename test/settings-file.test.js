@@ -1,0 +1,33 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openSettingsFile } from '../src/settings-file.js';
+
+const fileIn = () => join(mkdtempSync(join(tmpdir(), 'deck-settings-file-')), 'settings.json');
+
+test('nothing is set while there is no file', () => {
+  assert.equal(openSettingsFile(fileIn()).value('pictureDirs'), undefined);
+});
+
+test('a change is written to the file and leaves the other settings as they are', () => {
+  const path = fileIn();
+  const file = openSettingsFile(path);
+  file.change({ pictureDirs: ['/pictures'] });
+  file.change({ shuffle: false });
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), { pictureDirs: ['/pictures'], shuffle: false });
+  assert.deepEqual(file.value('pictureDirs'), ['/pictures']);
+});
+
+test('a file that is not JSON is an error that names the file', () => {
+  const path = fileIn();
+  writeFileSync(path, '{ "pictureDirs": [');
+  assert.throws(() => openSettingsFile(path).value('pictureDirs'), (error) => error.message.includes(path) && /cannot be read/.test(error.message));
+});
+
+test('a file that holds something else than settings is an error', () => {
+  const path = fileIn();
+  writeFileSync(path, '["/pictures"]');
+  assert.throws(() => openSettingsFile(path).value('pictureDirs'), /does not hold settings/);
+});

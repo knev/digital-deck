@@ -1,0 +1,144 @@
+# Deck
+
+A small local app that shows the pictures of one or more folders on a web page, one after the other, on the whole of the screen. The page has one address, which never changes.
+
+It runs on Node.js (22.13 or newer) with no dependencies.
+
+| Start | Address | Keeps |
+|---|---|---|
+| `npm start` | http://127.0.0.1:3300 | its settings: the picture folders, the time per picture, the order (`data/deck.settings.<computer>.json`) |
+
+The pictures themselves are only read: the deck never changes, moves or copies them.
+
+`npm test` runs the tests. The tests do not run the pages' scripts; `npm run check:pages` does: it opens the pages of the deck that is running in a headless Chrome and reports a script that threw, an error on the console or a request that failed. It only looks, and clicks what changes nothing.
+
+## The page
+
+`/` is the deck: a picture as large as fits the window whole, on black, and after its time the next one fades in.
+
+**Its address stays as it is.** A picture is changed in the page: nothing is added to the address, and nothing leads on to another one. A screen that is pointed at `http://<the computer>:3300/` once stays there.
+
+**What changes elsewhere reaches a page that is open.** Once a minute the page asks what there is to show. So, without anyone touching the screen:
+
+- what was changed under Settings is taken up (the picture that shows stays for its time);
+- pictures that were added to a folder, or taken out of it, are in the deck or out of it;
+- when another version of the app runs, the page loads itself anew, from the same address;
+- while the app does not answer (it is being restarted), the page stays as it is and asks again.
+
+**When there is nothing to show, the page says why**, with a link to Settings: no folders are set yet, or there are no pictures in them, or a folder that was set is not there (not synced yet, not mounted, a disk that is off), or cannot be read. A folder with a problem stops the deck as a whole: the pictures of the other folders are not shown as if they were all of it. When the folder is back, so are the pictures.
+
+**The controls** show while the pointer moves or the screen is touched, and go, with the pointer, after three seconds:
+
+| Control | Key | Does |
+|---|---|---|
+| ‹ and › | ← and → | the picture before, the next picture |
+| pause | space | holds the picture that shows; again, and the deck goes on |
+| full screen | f, or a double click on the picture | the page takes the whole screen; again, or Esc, gives it back |
+| settings | | opens Settings |
+
+### Full screen
+
+- **By hand:** the full screen button, `f`, or a double click. A browser allows a page to take the screen only at a click or a key, never by itself.
+- **A screen that starts by itself** (a television, a small computer behind a display): start the browser in its kiosk mode with the deck's address, for example `chromium --kiosk http://<the computer>:3300/` or `firefox --kiosk http://<the computer>:3300/`. The page then has the whole screen from the start; left alone it shows nothing but the picture.
+- **A phone or a tablet:** put the page on the home screen (*Add to Home Screen*). Opened from there it has no browser around it. (Where a browser does not let a page take the screen, as on an iPhone, the page has no full screen button.)
+
+## Settings
+
+`/settings`, also reached from the deck's controls.
+
+| Setting | What it is |
+|---|---|
+| Picture folders | The folders whose pictures are shown, one on each line. The folders in a folder are part of it. Each is written as a full path, a path relative to the app's folder, from the home folder with a leading `~`, or with `$VAR` from the environment. Under the box, each folder is listed with where it is on this computer and how many pictures it holds, or with what is wrong with it. |
+| Time per picture | How long a picture is shown, in seconds: a whole number from 1 to 86400 (a day). 10 until it is set. |
+| Order | *Shuffled* (as it is until set): an order of chance, in which every picture comes once before any comes again, and a new round does not open with the picture that ended the last. Otherwise folder by folder, in the order of the names (`IMG_9` before `IMG_10`), a folder's own pictures before those of the folders in it. |
+
+- **What a picture is:** a file whose name ends in one of the endings in `PICTURE_TYPES` (`src/pictures.js`), the kinds a browser shows; the Settings page lists them. Other files are passed over, also pictures of a kind that browsers do not show (HEIC, RAW).
+- **What is left out:** files and folders whose name starts with a dot. That is where sync programs keep what was deleted (`.sync`, `.stversions`), and where thumbnails are.
+- **Links are not followed**, neither to a folder nor to a picture. A picture folder may itself be reached by one.
+- **A folder is taken once:** not twice, and not one that is inside another of the folders, whose pictures would then come twice as often.
+- **A folder has to be there when it is set.** Save refuses one that does not exist or cannot be read, and says which.
+
+The settings are kept in a small file, per computer: `data/deck.settings.<computer>.json` in the app's folder, or the file that `DECK_SETTINGS` names. It can also be written by hand, while the deck runs:
+
+```json
+{
+  "pictureDirs": ["~/Pictures/Holiday", "$PHOTOS/Family"],
+  "secondsPerPicture": 10,
+  "shuffle": true
+}
+```
+
+A file that holds something that cannot be a setting is an error: the deck does not start on it, and says what is wrong.
+
+## Who can reach it
+
+- `npm start` answers on this computer only (`127.0.0.1`). `DECK_HOST` names another address to listen on (`0.0.0.0` for all of them), `PORT` another port.
+- **The deck has no login.** Whoever can reach its address sees the pictures, and can set which folders are shown: any folder the deck's user can read. Of those folders it gives out pictures only, never other files. Put it on a network at home and nowhere else.
+
+## Deck on a server
+
+The deck can run on a server at home (with Docker) and be opened from any screen in a browser. The code is in the image. Outside it are the pictures, which the container can read and not change, and one folder for the settings file:
+
+```
+/home/you/Pictures/        the pictures; in the container it is /pictures (read only)
+/home/you/deck/            the settings folder; in the container it is /data
+  deck.settings.json       the server's settings, written from the Settings page
+```
+
+All that Docker needs is in the folder `docker/`: `deck.Dockerfile` (Node, pinned by digest, and the code; nothing is installed), `deck.Dockerfile.dockerignore` (what of the repository is sent to Docker: the code, never the data), `compose.yaml`, and `.env.example`.
+
+On the server:
+
+```
+git clone <this repository> deck
+cd deck/docker
+cp .env.example .env             # then fill it in, see below (ls -la shows the file: its name starts with a dot)
+mkdir -p /home/you/deck          # the settings folder: it has to be there, and be yours
+sudo docker compose up -d --build
+sudo docker compose logs deck    # "Deck: http://0.0.0.0:3300"
+```
+
+What goes into `.env`:
+
+```
+DECK_DIR=/home/you/deck
+DECK_PICTURES=/home/you/Pictures
+DECK_UID=1002
+DECK_GID=1002
+```
+
+- `DECK_DIR` is the folder for the settings file.
+- `DECK_PICTURES` is the folder the pictures are in.
+- `DECK_UID` and `DECK_GID` are the numbers of the user the deck runs as: one that can read the pictures and write in `DECK_DIR`. `id` shows your own (`uid=1002(you) gid=1002(you)`), and `ls -ln` shows those of the pictures in the third and fourth column. They can be left out when both are 1000.
+
+Then the deck is at `http://<the server>:3300/` from the network at home, and its settings at `http://<the server>:3300/settings`.
+
+- **Set the picture folders once, under Settings, as the container sees them:** `/pictures` for all of it, or one line for each folder in it that is wanted (`/pictures/Holiday`, `/pictures/Family 2026`).
+- **Picture folders elsewhere on the server.** The container sees only what is handed to it. For a folder that is not in `DECK_PICTURES`, write a file `compose.override.yaml` beside `compose.yaml` (Docker reads it by itself; it is not in git), run `sudo docker compose up -d` again, and add the folder under Settings by the name it has in the container (`/pictures-scans`):
+  ```yaml
+  services:
+    deck:
+      volumes:
+        - "/mnt/disk2/Scans:/pictures-scans:ro"
+  ```
+- **The address stays.** It is the server's name and the port. The port is `DECK_PORT` in `.env` (3300 when left out); a restart, a rebuilt container or a new version does not change it.
+- **Who can reach it.** The deck has no login (see above). `compose.yaml` publishes the port on all of the server's addresses, which is right for a network at home and nowhere else. With Tailscale on the server, publish it on the Tailscale address only (see the comment in `compose.yaml`).
+- **The user it runs as.** The container runs as the user said in `.env`, and reads and writes as that user does on the server. Docker makes no user of its own for this.
+- **It does not start without its settings folder.** When `DECK_DIR` is not there, Docker makes it, as root, and the deck cannot write in it: it stops with "Deck did not start. /data cannot be written to …" in the log, and Docker tries again until the folder is the deck's user's (`sudo chown 1002:1002 /home/you/deck`).
+- **`sudo`, or the docker group.** Docker's commands need root: without `sudo` they end with "permission denied while trying to connect to the docker API". `sudo usermod -aG docker <you>` (and logging in again) does away with the `sudo`, but whoever is in that group has root on the server in all but name.
+- **A new version.** On the server: `git pull`, then `sudo docker compose up -d --build` again. The screens that show the deck load it anew by themselves within a minute.
+
+## The code
+
+```
+src/main.js            starts the deck: checks the settings file, then listens
+src/config.js          what the environment says: the settings file, the address, the port
+src/server.js          the two pages and what they ask for (/api/deck, /api/picture, /api/settings, /api/version)
+src/deck-settings.js   the settings: what each may hold, the folders as they are on this computer, the deck made of them
+src/pictures.js        which files of a folder are pictures, and the file of one of them
+src/http.js            the HTTP plumbing; with paths.js, settings-file.js and validation.js
+public/index.html      the deck (deck.js; the order of the pictures is sequence.js)
+public/settings.html   Settings (settings.js)
+docker/                the deck on a server
+tools/check-pages.mjs  looks at the pages in a headless Chrome
+```

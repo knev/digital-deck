@@ -1,0 +1,12 @@
+{
+  "name": "digital-deck",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "test": "node --test --test-timeout=30000 \"test/*.test.js\"",
+    "check:pages": "node tools/check-pages.mjs",
+    "start": "node src/main.js"
+  }
+}

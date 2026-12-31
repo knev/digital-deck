@@ -1,0 +1,98 @@
+// The HTTP plumbing: an app is a set of files the browser may fetch and a set of routes.
+// Bad input a person can correct is answered with 400.
+import http from 'node:http';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { pipeline } from 'node:stream/promises';
+import { fileURLToPath } from 'node:url';
+import { ValidationError } from './validation.js';
+
+const MAX_BODY_BYTES = 64 * 1024;
+// What a page is made of, by the ending of its file name.
+const TYPES = {
+  html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8',
+  svg: 'image/svg+xml', webmanifest: 'application/manifest+json',
+};
+
+// A file to send, as the type it is: what a static address stands for, and what a route
+// answers with when it is a file and not JSON: [200, new FileBody(path, type)].
+export class FileBody {
+  constructor(path, type) { this.path = path; this.type = type; }
+}
+
+export class HttpError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+// A file the browser may fetch: `relative` is its path seen from the module at `base` (an import.meta.url).
+export function asset(relative, base) {
+  const ending = relative.split('.').pop();
+  if (!Object.hasOwn(TYPES, ending)) throw new Error(`${relative} cannot be served: the type of a .${ending} file is not known`);
+  return new FileBody(fileURLToPath(new URL(relative, base)), TYPES[ending]);
+}
+
+// `maxBytes` is the largest body taken.
+export async function readJson(req, maxBytes = MAX_BODY_BYTES) {
+  if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new HttpError(415, 'Send JSON');
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > maxBytes) throw new HttpError(413, 'Request body too large');
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw new HttpError(400, 'Request body is not valid JSON');
+  }
+}
+
+// `statics` maps an address to the file it serves (see asset). `routes` maps "METHOD /path"
+// to a handler (req, url) that returns [status, body]: the body is sent as JSON, or as the
+// file it names (see FileBody).
+export function createHttpServer({ statics, routes }) {
+  const table = Object.entries(routes).map(([key, handler]) => {
+    const [method, path] = key.split(' ');
+    return { method, path, handler };
+  });
+
+  function match(method, pathname) {
+    const sameAddress = table.filter((route) => route.path === pathname);
+    const route = sameAddress.find((candidate) => candidate.method === method);
+    if (route) return route.handler;
+    throw new HttpError(sameAddress.length > 0 ? 405 : 404, sameAddress.length > 0 ? 'Method not allowed' : 'Not found');
+  }
+
+  async function answer(res, [status, body]) {
+    if (!(body instanceof FileBody)) {
+      res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify(body));
+      return;
+    }
+    const { size } = await stat(body.path);
+    res.writeHead(status, { 'content-type': body.type, 'content-length': size, 'cache-control': 'no-cache' });
+    await pipeline(createReadStream(body.path), res);
+  }
+
+  async function respond(req, res) {
+    const url = new URL(req.url, 'http://localhost');
+    if (req.method === 'GET' && Object.hasOwn(statics, url.pathname)) await answer(res, [200, statics[url.pathname]]);
+    else await answer(res, await match(req.method, url.pathname)(req, url));
+  }
+
+  return http.createServer((req, res) => {
+    respond(req, res).catch((error) => {
+      // Once a file is on its way nothing else can be answered: what is left of it is cut
+      // off. A browser that went away in the middle (it had seen enough) is no fault.
+      if (res.headersSent) {
+        if (error.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error(error);
+        res.destroy();
+        return;
+      }
+      const status = error instanceof HttpError ? error.status : error instanceof ValidationError ? 400 : 500;
+      if (status === 500) console.error(error);
+      res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' })
+        .end(JSON.stringify({ error: status === 500 ? 'Internal error' : error.message }));
+    });
+  });
+}

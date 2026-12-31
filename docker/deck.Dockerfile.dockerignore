@@ -1,0 +1,6 @@
+# Only what the image is made of is sent to Docker: never the data folder or anything
+# else that lies about here.
+*
+!package.json
+!src
+!public
