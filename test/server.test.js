@@ -279,6 +279,16 @@ test('the button that takes an excluded picture back into the deck says "Include
   assert.match(script, /button\('secondary', 'Include', \(\) => include\(picture\)\)/);
 });
 
+test('a picture under On screen is opened by a press on what it looks like: the same page, in the same way, as Open on an excluded picture', async () => {
+  const script = (await get('/settings.js'))[2];
+  // One place says where a picture is opened, and how: Open and the small picture both go by it.
+  assert.equal(script.match(/href: `view\?\$\{new URLSearchParams\(\{ file: picture\.file \}\)\}`, target: '_blank', rel: 'opener'/g).length, 1);
+  assert.equal(script.match(/target: '_blank'/g).length, 1);
+  assert.match(script, /const openIt = \(picture\) => opens\(picture, \{ className: 'secondary', textContent: 'Open' \}\);/);
+  assert.match(script, /opens\(picture, \{ className: 'thumb-link', title: 'Open' \}, \[thumb\(picture\)\]\)/);
+  assert.match((await get('/style.css'))[2], /\.thumb-link \{/);
+});
+
 // ---- Several decks, each at its own address ----
 
 const names = async () => (await getJson('/api/decks'))[1].decks.map((deck) => deck.name);

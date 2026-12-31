@@ -51,20 +51,27 @@ function onOneLine(file) {
   ]);
 }
 
+// A link that shows a picture by itself, with the file it is in full, in a new tab or
+// window of the browser: what is pressed on is as `looks` and `inside` say. The tab is
+// opened as this page's own ("opener"): a browser then gives it what this window holds,
+// and with it the key of a deck that has a PIN. So a tab that the page opens is not asked
+// for the PIN again; a window that a person opens is.
+const opens = (picture, looks, inside = []) => el('a', { ...looks, href: `view?${new URLSearchParams({ file: picture.file })}`, target: '_blank', rel: 'opener' }, inside);
+// The button that does so, and what the picture looks like, small, as a thing to press on
+// that does the same. (One that is not a picture of the folders any more cannot be opened.)
+const openIt = (picture) => opens(picture, { className: 'secondary', textContent: 'Open' });
+const openThumb = (picture) => (picture.picture === null ? thumb(picture) : opens(picture, { className: 'thumb-link', title: 'Open' }, [thumb(picture)]));
+
 // A picture in a list: the file it is (with a word about it, when there is one to say)
 // and the buttons for what can be done with it; before them, where `drawn` says so, what
-// the picture looks like. `wrapped` says whether a long file may take several lines.
+// the picture looks like, which opens it. `wrapped` says whether a long file may take
+// several lines.
 function pictureRow(picture, note, buttons, { drawn, wrapped }) {
   const what = [wrapped ? el('span', { className: 'path', textContent: picture.file }) : onOneLine(picture.file)];
   if (note !== null) what.push(el('span', { className: 'hint small', textContent: note }));
-  return el('li', {}, [...(drawn ? [thumb(picture)] : []), el('div', { className: 'what' }, what), el('div', { className: 'picture-tools' }, buttons)]);
+  return el('li', {}, [...(drawn ? [openThumb(picture)] : []), el('div', { className: 'what' }, what), el('div', { className: 'picture-tools' }, buttons)]);
 }
 const button = (className, textContent, onclick) => el('button', { type: 'button', className, textContent, onclick });
-// Shows a picture by itself, with the file it is in full, in a new tab or window of the
-// browser. The tab is opened as this page's own ("opener"): a browser then gives it what
-// this window holds, and with it the key of a deck that has a PIN. So a tab that the page
-// opens is not asked for the PIN again; a window that a person opens is.
-const openIt = (picture) => el('a', { className: 'secondary', textContent: 'Open', href: `view?${new URLSearchParams({ file: picture.file })}`, target: '_blank', rel: 'opener' });
 
 // Does what a button asks for, and says so on the page when it could not be done.
 async function act(work) {

@@ -94,6 +94,10 @@ main > .version { margin: 0; padding: 4px 24px 24px; text-align: right; }
 .pictures > li { display: flex; align-items: center; gap: 12px; }
 /* A picture drawn small, whole, on black as on the screen. */
 .thumb { flex: none; width: 96px; height: 64px; border-radius: 4px; background: #000; object-fit: contain; }
+/* What a picture looks like, as a thing to press on: it opens the picture. */
+.thumb-link { flex: none; display: block; line-height: 0; border-radius: 4px; }
+.thumb-link:hover .thumb, .thumb-link:focus-visible .thumb { outline: 2px solid var(--accent); outline-offset: 1px; }
+.thumb-link:focus-visible { outline: none; }
 .thumb.gone { display: flex; align-items: center; justify-content: center; background: #eceae7; color: var(--muted); font-size: 20px; }
 .pictures .what { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .picture-tools { flex: none; display: flex; gap: 8px; }
