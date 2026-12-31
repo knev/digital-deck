@@ -422,3 +422,31 @@ test('what changes a deck says so once it is done: setting, excluding, including
   await settings.discard(b);
   assert.equal(told.times, 6);
 });
+
+test('the folders of this computer are looked into, for a folder to be chosen: from the home folder, where nothing else is said', async () => {
+  const { root, home, settings } = computer(['home/Pictures/Holiday/a.jpg', 'home/Pictures/b.jpg', 'home/Pictures/c.heic', 'home/Music/song.mp3']);
+  const start = await settings.foldersIn('');
+  assert.deepEqual([start.directory, start.parent, start.folders, start.pictures], [home, root, [{ name: 'Music', directory: join(home, 'Music') }, { name: 'Pictures', directory: join(home, 'Pictures') }], 0]);
+  const pictures = await settings.foldersIn(join(home, 'Pictures'));
+  assert.deepEqual([pictures.directory, pictures.parent, pictures.folders, pictures.pictures], [join(home, 'Pictures'), home, [{ name: 'Holiday', directory: join(home, 'Pictures', 'Holiday') }], 1]);
+  await assert.rejects(settings.foldersIn('Pictures'), correctable(/full path/));
+  await assert.rejects(settings.foldersIn(join(home, 'none')), correctable(/does not exist/));
+});
+
+test('the pictures counted in a folder are those of the deck: with a tool that converts them, HEIC pictures too', async () => {
+  const { home, settings } = computer(['home/Pictures/b.jpg', 'home/Pictures/c.heic'], { sips: FAKES.sips() });
+  assert.equal((await settings.foldersIn(join(home, 'Pictures'))).pictures, 2);
+});
+
+test('looking into the folders starts where it is told to, when it is', async () => {
+  const { root, photos, path, converters } = computer(['photos/2024/a.jpg']);
+  const settings = openDeckSettings({ settings: openSettingsFile(path), baseDir: root, homeDir: join(root, 'home'), env: {}, converters, browseFrom: photos });
+  assert.deepEqual((await settings.foldersIn('')).folders, [{ name: '2024', directory: join(photos, '2024') }]);
+});
+
+test('looking into the folders changes nothing of the deck', async () => {
+  const { home, settings, told } = computer(['home/Pictures/b.jpg']);
+  await settings.foldersIn('');
+  await settings.foldersIn(join(home, 'Pictures'));
+  assert.equal(told.times, 0);
+});

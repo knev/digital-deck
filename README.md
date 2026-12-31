@@ -63,7 +63,7 @@ One Digital Deck shows several decks, so that there is no need to run it more th
 
 | Setting | What it is |
 |---|---|
-| Picture folders | The folders whose pictures are shown, one on each line. A folder is meant alone, with the pictures that are in it itself: `~/Pictures/Holiday`, or the same with `/*` after it. With `/**` after it, the pictures in the folders in it are meant too, however deep: `~/Pictures/Holiday/**`. Each is written as a full path, a path relative to the app's folder, from the home folder with a leading `~`, or with `$VAR` from the environment. A space in a path needs no quotes; a path that is in quotes, as a shell wants it, is read without them. Under the box, each folder is listed with where it is on this computer and how many pictures it holds, or with what is wrong with it. |
+| Picture folders | The folders whose pictures are shown, one on each line. A folder is meant alone, with the pictures that are in it itself: `~/Pictures/Holiday`, or the same with `/*` after it. With `/**` after it, the pictures in the folders in it are meant too, however deep: `~/Pictures/Holiday/**`. Each is written as a full path, a path relative to the app's folder, from the home folder with a leading `~`, or with `$VAR` from the environment. A space in a path needs no quotes; a path that is in quotes, as a shell wants it, is read without them. Under the box, each folder is listed with where it is on this computer and how many pictures it holds, or with what is wrong with it. A folder need not be written: *Browse…*, once *Edit* is pressed, goes through the folders of the computer that Digital Deck runs on, from the home folder (or the folder that `DECK_BROWSE_FROM` names). It shows the folders in a folder, each a press away, the way up, and how many pictures the folder has itself. *Choose this folder* writes it under the folders that are in the box, with `/**` after it when *With the pictures of the folders in it* is ticked; it is a folder of the deck once that is saved. This is for where a path cannot be copied from: Digital Deck runs on another computer than the browser. |
 | Timing: time per picture | How long a picture is shown: an amount in seconds, minutes or hours, from one second to 24 hours. 10 seconds until it is set. It is kept in seconds (`secondsPerPicture`, a whole number of them) and shown in the largest unit that it is a whole number of: 120 minutes come back as 2 hours, and 1.5 hours as 90 minutes. |
 | Timing: Ken Burns, zoom | How much larger than it fits the window a picture is shown while it moves, in percent: a number from 0 to 100, 15 until it is set. The zoom is of the picture, not of the window: with 10 a picture is a tenth larger than the window shows it whole, whatever its shape, and no more than 10 parts in 110 of it are out of view at a time. It is also how far the picture goes: each way, as far as the zoom makes it larger that way. More zoom is further to go, and less of the picture in view at a time. |
 | Timing: Ken Burns, horizontal and vertical | How fast a picture moves while it is shown, across and up and down, each in pixels per second (px/s): a number from 0 to 1000, parts of a pixel allowed, 0 until it is set. A picture that is given a speed is shown larger, by the zoom, and that size all the way; each way it is moved from one end of its way to the other, starting at an end that chance picks, then back, and so on for as long as it shows: the Ken Burns effect, after the film-maker. Every part of the picture moves at the speed that is set, the same all the way; the two ways go each by itself. One way takes the length of the way divided by the speed: on a screen 1080 high with a zoom of 4, a picture goes 43 pixels up and down, which is 7 seconds at 6 px/s. With no speed, or no zoom, pictures stand still and are shown whole. Movement stops while the deck is paused, and pictures stand still on a computer that is set to reduce motion. |
@@ -199,8 +199,8 @@ The Settings page shows, under *Supported file types*, which tool converts each 
 
 ## Who can reach it
 
-- `npm start` answers on this computer only (`127.0.0.1`). `DECK_HOST` names another address to listen on (`0.0.0.0` for all of them), `PORT` another port.
-- **Digital Deck has no login.** Whoever can reach its address can add a deck and set which folders it shows: any folder that the user Digital Deck runs as can read, except the folders of a deck with a PIN. Of those folders it gives out pictures only, never other files. Whoever can reach a deck can also exclude pictures in it, and delete them, which moves them into the hidden folder and erases nothing. A deck with a PIN is reached only with that PIN, which is no more than it is said to be above. Put Digital Deck on a network at home and nowhere else.
+- `npm start` answers on this computer only (`127.0.0.1`). `DECK_HOST` names another address to listen on (`0.0.0.0` for all of them), `PORT` another port. `DECK_BROWSE_FROM` names the folder that *Browse…* on a Settings page starts in, where that is not to be the home folder.
+- **Digital Deck has no login.** Whoever can reach its address can add a deck and set which folders it shows: any folder that the user Digital Deck runs as can read, except the folders of a deck with a PIN. Of those folders it gives out pictures only, never other files. *Browse…* on a Settings page tells the names of the folders that this user can look into, anywhere on the computer, and how many pictures each has: no file, and no name of one. Whoever can reach a deck can also exclude pictures in it, and delete them, which moves them into the hidden folder and erases nothing. A deck with a PIN is reached only with that PIN, which is no more than it is said to be above. Put Digital Deck on a network at home and nowhere else.
 
 ## Digital Deck on a server
 
@@ -240,7 +240,7 @@ DECK_GID=1002
 
 Then Digital Deck is at `http://<the server>:3300/` from the network at home: the page of the decks. Add a deck there, `personal` say; it is at `http://<the server>:3300/personal/`, and its settings at `http://<the server>:3300/personal/settings`.
 
-- **Set the picture folders of a deck once, on its Settings page, as the container sees them:** `/pictures/**` for all of it, or one line for each folder in it that is wanted (`/pictures/Holiday` for the pictures in that folder, `/pictures/Family 2026/**` for those in the folders in it as well).
+- **Set the picture folders of a deck once, on its Settings page, as the container sees them:** `/pictures/**` for all of it, or one line for each folder in it that is wanted (`/pictures/Holiday` for the pictures in that folder, `/pictures/Family 2026/**` for those in the folders in it as well). *Browse…* on the Settings page starts in `/pictures`, which is what `DECK_PICTURES` is in the container, and shows the folders that are there.
 - **Delete needs pictures that can be written to.** The container is handed the pictures to read only, so Delete answers that the picture could not be moved, and Exclude is what there is. To have Delete, hand the pictures over writable in `compose.override.yaml` (the same file as below; this line takes the place of the one in `compose.yaml`), and run `sudo docker compose up -d` again:
   ```yaml
   services:
@@ -268,20 +268,21 @@ Then Digital Deck is at `http://<the server>:3300/` from the network at home: th
 ```
 src/main.js            starts Digital Deck: checks the settings file, then listens
 src/config.js          what the environment says: the settings file, the address, the port
-src/server.js          the page of the decks (/, /api/decks) and, at its name, the pages of each deck and what they ask for (/personal/api/deck, …/changes, …/picture, …/settings, …/showing, …/excluded, …/deleted)
+src/server.js          the page of the decks (/, /api/decks) and, at its name, the pages of each deck and what they ask for (/personal/api/deck, …/changes, …/folders, …/picture, …/settings, …/showing, …/excluded, …/deleted)
 src/decks.js           the decks there are, each kept under its name in the settings file; the PIN of a deck, and whose pictures are whose
 src/pins.js            what a PIN is, the key that the right PIN gives, and the wait before a wrong one is answered
 src/shown.js           what the screens showed last
 src/changes.js         how often a deck was changed, for the pages that show it to ask
 src/deck-settings.js   the settings of a deck: what each may hold, the folders as they are on this computer, the deck made of them, and excluding and deleting a picture
 src/pictures.js        which files of a folder are pictures, and the file of one of them
+src/folders.js         the folders in a folder, for a picture folder to be chosen by going to it
 src/converters.js      the tools that convert HEIC and RAW pictures: which there are, and the JPEG copies they make
 src/http.js            the HTTP plumbing; with paths.js, settings-file.js and validation.js
 public/decks.html      the page of the decks, at / (decks.js)
 public/missing.html    the page for an address at which there is nothing (missing.js)
 public/index.html      the page of a deck (deck.js; the order of the pictures is sequence.js, how a picture moves is motion.js)
 public/view.html       one picture by itself, with the file it is (view.js): what Open on the Settings page shows
-public/settings.html   the Settings of a deck (settings.js; a time written in seconds, minutes or hours is duration.js)
+public/settings.html   the Settings of a deck (settings.js; a time written in seconds, minutes or hours is duration.js, choosing a folder by going to it is browse.js)
 docker/                Digital Deck on a server
 tools/check-pages.mjs  looks at the pages in a headless Chrome
 ```

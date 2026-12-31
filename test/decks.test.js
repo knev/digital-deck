@@ -74,6 +74,16 @@ test('each deck counts by itself what is changed of it', async () => {
   assert.equal(decks.get('work').changes.count(), work);
 });
 
+test('every deck looks into the folders from the same place: the home folder, or the one that is named', async () => {
+  const { root, path } = computer({ files: ['home/Pictures/a.jpg', 'pictures/2024/b.jpg'] });
+  const converters = openConverters({ searchPath: folderOfTools(), directory: join(root, 'copies') });
+  const fromHome = openDecks({ path, baseDir: root, homeDir: join(root, 'home'), env: {}, converters });
+  fromHome.add('personal');
+  assert.deepEqual((await fromHome.get('personal').settings.foldersIn('')).folders.map((each) => each.name), ['Pictures']);
+  const named = openDecks({ path, baseDir: root, homeDir: join(root, 'home'), env: {}, converters, browseFrom: join(root, 'pictures') });
+  assert.deepEqual((await named.get('personal').settings.foldersIn('')).folders.map((each) => each.name), ['2024']);
+});
+
 test('each deck remembers by itself what its screens showed', () => {
   const { decks } = computer();
   decks.add('personal');

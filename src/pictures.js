@@ -15,9 +15,9 @@ export const PICTURE_TYPES = {
 export const endingOf = (name) => /\.([^.]+)$/.exec(name)?.[1].toLowerCase();
 // A name that starts with a dot is hidden: what a sync program keeps of deleted files
 // (.sync, .stversions), thumbnails, and the like.
-const isHidden = (name) => name.startsWith('.');
+export const isHidden = (name) => name.startsWith('.');
 // In the order of the names, a number in a name counted as a number: IMG_9 before IMG_10.
-const byName = new Intl.Collator('en', { numeric: true }).compare;
+export const byName = new Intl.Collator('en', { numeric: true }).compare;
 
 // The pictures in `directory`: the files with one of `endings`, each as its path seen from
 // `directory`, written with / on every computer. `withFoldersIn` says whether the pictures

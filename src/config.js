@@ -19,6 +19,9 @@ export const config = {
     baseDir: inRepository(''),
     homeDir: homedir(),
     env: process.env,
+    // Where Browse on the Settings page starts looking for a folder: the home folder,
+    // until DECK_BROWSE_FROM names another (in a container, where the pictures are).
+    browseFrom: process.env.DECK_BROWSE_FROM || homedir(),
   },
   // What converts the pictures that a browser cannot show (see converters.js): where the
   // tools for it are looked for, and the temporary folder in which Digital Deck makes a

@@ -361,6 +361,36 @@ test('the excluded pictures are listed close together, a line of text each: what
   for (const word of ['Exclude', 'Delete']) assert.match(script, new RegExp(`button\\('secondary', '${word}'`), word);
 });
 
+test('GET /personal/api/folders looks into a folder of this computer: the folders in it, the one it is in, and how many pictures it has', async () => {
+  // Where nothing is named: the home folder, which is the folder of these tests here.
+  const [status, start] = await getJson('/personal/api/folders');
+  assert.equal(status, 200);
+  assert.equal(start.directory, root);
+  assert.ok(start.folders.some((each) => each.name === 'holiday' && each.directory === join(root, 'holiday')));
+  const [, holiday] = await getJson(`/personal/api/folders?${new URLSearchParams({ in: join(root, 'holiday') })}`);
+  assert.deepEqual([holiday.directory, holiday.parent], [join(root, 'holiday'), root]);
+  assert.equal(typeof holiday.pictures, 'number');
+  const [missing, { error }] = await getJson(`/personal/api/folders?${new URLSearchParams({ in: join(root, 'none') })}`);
+  assert.deepEqual([missing, /none does not exist/.test(error)], [400, true]);
+  assert.equal((await getJson('/personal/api/folders?in=holiday'))[0], 400);
+});
+
+test('the Settings page has a button to browse for a folder, which is for when Folders is being edited; the folder that is chosen is written under those that are there', async () => {
+  const page = (await get('/personal/settings'))[2];
+  const folders = page.slice(page.indexOf('<h2>Picture folders</h2>'), page.indexOf('<h2>Supported file types</h2>'));
+  assert.match(folders, /<textarea id="picture-dirs"[^>]*disabled><\/textarea>[\s\S]*<button type="button" id="browse" class="secondary" disabled>Browse…<\/button>[\s\S]*<div id="folders-buttons">/);
+  const script = (await get('/settings.js'))[2];
+  assert.match(script, /import \{ chooseFolder \} from '\/browse\.js';/);
+  assert.match(script, /editThenSave\(\[\$\('picture-dirs'\), \$\('browse'\)\]/);
+  const [status, type, browse] = await get('/browse.js');
+  assert.deepEqual([status, type], [200, 'text/javascript; charset=utf-8']);
+  assert.match(browse, /api\('GET', `api\/folders\?\$\{new URLSearchParams\(\{ in: /);
+  // With the folders in it, the folder is written with /** after it.
+  assert.match(browse, /\/\*\*/);
+  // The list of the folders keeps its height where there are none, so that the dialog keeps its size.
+  assert.match((await get('/style.css'))[2], /\.pictures\.browse-folders:empty \{[^}]*display: flex;/);
+});
+
 // ---- Several decks, each at its own address ----
 
 const names = async () => (await getJson('/api/decks'))[1].decks.map((deck) => deck.name);
@@ -450,7 +480,7 @@ test('PUT /:deck/api/pin puts a PIN in front of a deck, and answers with the key
 });
 
 test('a deck with a PIN answers nothing that is asked of it without its key', async () => {
-  for (const address of ['/private/api/deck', '/private/api/settings', '/private/api/showing', '/private/api/changes', '/private/api/picture?folder=0&path=v.jpg', `/private/api/picture-of?${new URLSearchParams({ file: join(root, 'vault', 'v.jpg') })}`]) {
+  for (const address of ['/private/api/deck', '/private/api/settings', '/private/api/showing', '/private/api/changes', '/private/api/folders', '/private/api/picture?folder=0&path=v.jpg', `/private/api/picture-of?${new URLSearchParams({ file: join(root, 'vault', 'v.jpg') })}`]) {
     assert.deepEqual(await getJson(address), LOCKED, address);
   }
   assert.deepEqual(await put('/private/api/settings', { shuffle: false }), LOCKED);

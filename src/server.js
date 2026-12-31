@@ -21,6 +21,7 @@ const STATIC = {
   '/sequence.js': own('../public/sequence.js'),
   '/motion.js': own('../public/motion.js'),
   '/settings.js': own('../public/settings.js'),
+  '/browse.js': own('../public/browse.js'),
   '/view.js': own('../public/view.js'),
   '/duration.js': own('../public/duration.js'),
   '/ui.js': own('../public/ui.js'),
@@ -140,6 +141,9 @@ export function createServer({ decks, version }) {
 
     'GET /:deck/api/settings': ofDeck(async (deck) => [200, described(await deck.settings.describe(), deck)]),
     'PUT /:deck/api/settings': ofDeck(async (deck, req) => [200, described(await deck.settings.set(await readJson(req)), deck)]),
+    // Looks into a folder of this computer, for the Settings page to choose one by going
+    // to it: the folder that `in` names by its full path, or where looking starts.
+    'GET /:deck/api/folders': ofDeck(async ({ settings }, req, url) => [200, await settings.foldersIn(url.searchParams.get('in') ?? '')]),
     // How often the deck was changed: a page of the deck asks every few seconds, and asks
     // what there is to show when the count is not the one it knew.
     'GET /:deck/api/changes': ofDeck(({ changes }) => [200, { changes: changes.count() }]),

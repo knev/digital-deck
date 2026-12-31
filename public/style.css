@@ -130,6 +130,23 @@ main > .version { margin: 0; padding: 4px 24px 24px; text-align: right; }
 /* (A link that is a button: Open.) */
 .picture-tools a.secondary { display: inline-flex; align-items: center; color: var(--ink); text-decoration: none; }
 
+/* ---- Choosing a folder by going to it (browse.js), in a dialog ---- */
+/* Where it is: the way up, and the folder that is looked into, in full. */
+.browse-at { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.browse-at .secondary { flex: none; height: 32px; font-size: 13px; }
+.browse-where { min-width: 0; }
+/* The folders in it, each a press away: a list of one height, few or many, so that the
+   dialog does not change its size from one folder to the next. */
+.pictures.browse-folders { height: 279px; margin: 0; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; }
+/* (Also where there are none: a list with nothing in it is otherwise not there.) */
+.pictures.browse-folders:empty { display: flex; }
+/* (A folder is gone into: the mark at the end of its row says so.) */
+.browse-folders .into { flex: none; color: var(--muted); }
+.pictures.compact .folder { flex: 1 1 auto; min-width: 0; height: 26px; overflow: hidden; text-overflow: ellipsis; text-align: left; font-weight: 400; }
+.pictures.compact .folder:hover { text-decoration: none; }
+.browse-deeper { font-size: 14px; font-weight: 400; }
+.browse-deeper input { flex: none; margin: 0; width: 16px; height: 16px; }
+
 /* ---- A question to confirm, in a dialog of the app's own ---- */
 /* (The pointer shows over it also where the page behind it hides the pointer.) */
 dialog { width: min(540px, calc(100vw - 24px)); border: 0; border-radius: 10px; padding: 0; color: var(--ink); box-shadow: 0 16px 48px rgba(20, 18, 40, .35); cursor: auto; }

@@ -3,6 +3,7 @@
 // server for is written from there: api/settings is /personal/api/settings.
 import { $, el, api, ask, deckName, dropKey, holdKey, showNotice, editThenSave, mountShell } from '/ui.js';
 import { UNITS, asAmount, asSeconds } from '/duration.js';
+import { chooseFolder } from '/browse.js';
 
 const counted = (pictures) => (pictures === 0 ? 'no pictures' : pictures === 1 ? '1 picture' : `${pictures} pictures`);
 
@@ -183,7 +184,16 @@ mountShell();
 document.title = `Settings · ${deckName()} · Digital Deck`;
 // A form is not sent anywhere: its setting is saved with its own button.
 for (const form of document.forms) form.onsubmit = (event) => event.preventDefault();
-$('folders-buttons').replaceWith(editThenSave([$('picture-dirs')], async () => showFolders(await change({ pictureDirs: foldersWritten() }))));
+// (Browse is for when the folders are being edited, as the field is.)
+$('folders-buttons').replaceWith(editThenSave([$('picture-dirs'), $('browse')], async () => showFolders(await change({ pictureDirs: foldersWritten() }))));
+// A folder that is chosen by going to it is written under those that are there. It is a
+// folder of the deck once that is saved.
+$('browse').onclick = async () => {
+  const folder = await chooseFolder();
+  if (folder === null) return;
+  $('picture-dirs').value = [...foldersWritten(), folder].join('\n');
+  $('picture-dirs').rows = Math.max(4, foldersWritten().length + 1);
+};
 $('time-unit').append(...UNITS.map(({ name }) => el('option', { value: name, textContent: name })));
 // All of Timing is changed in one go, and all of it is taken or none.
 $('timing-buttons').replaceWith(editThenSave(['time-amount', 'time-unit', 'ken-burns-zoom', 'ken-burns-horizontal', 'ken-burns-vertical'].map($), async () => showTiming(await change(timingWritten()))));

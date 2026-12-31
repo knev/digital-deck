@@ -34,8 +34,9 @@ const share = (a, b) => a.directory === b.directory
 
 // `path` is the settings file. `baseDir`, `homeDir` and `env` are what a written folder is
 // resolved with, and `converters` is what converts the pictures that a browser cannot
-// show: the same for every deck. A wrong PIN is answered after `refusalMs`.
-export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs = 1000 }) {
+// show: the same for every deck. A wrong PIN is answered after `refusalMs`. `browseFrom` is
+// the folder that looking for a picture folder starts in: the home folder, until it is named.
+export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs = 1000, browseFrom = homeDir }) {
   const file = openSettingsFile(path);
   const refusals = openRefusals({ delayMs: refusalMs });
 
@@ -108,7 +109,7 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
       const foldersAllowed = (folders) => alone(name, folders, pinOf(name) !== null);
       // What is changed of the deck is counted, for the pages that show it.
       const changes = openChanges();
-      open.set(name, { name, settings: openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters, foldersAllowed, changed: changes.mark }), shown: openShown(), changes });
+      open.set(name, { name, settings: openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters, foldersAllowed, changed: changes.mark, browseFrom }), shown: openShown(), changes });
     }
     return open.get(name);
   }

@@ -22,6 +22,8 @@ services:
       # This server's settings (the picture folders, the time per picture, the order). They
       # are kept outside the container, so that they are still there after it is made anew.
       DECK_SETTINGS: /data/deck.settings.json
+      # Where Browse on the Settings page starts: the pictures, as they are in the container.
+      DECK_BROWSE_FROM: /pictures
     volumes:
       # The folder Digital Deck keeps its settings file in: the one place it can write to.
       # Where that is on the server, is said as DECK_DIR in the file .env beside this one.

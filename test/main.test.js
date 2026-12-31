@@ -178,3 +178,9 @@ test('Digital Deck also stops, and takes its folder away, when the terminal it w
   assert.equal(await deck.exited, 0);
   assert.deepEqual(readdirSync(temporary), []);
 });
+
+test('where Browse on the Settings page starts is the folder that DECK_BROWSE_FROM names', async () => {
+  const pictures = dir();
+  const address = await start(settingsWith({ personal: {} }), { DECK_BROWSE_FROM: pictures }).up;
+  assert.equal((await (await fetch(`${address}/personal/api/folders`)).json()).directory, pictures);
+});

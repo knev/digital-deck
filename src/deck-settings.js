@@ -5,6 +5,7 @@
 import { lstatSync, statSync } from 'node:fs';
 import { mkdir, rename } from 'node:fs/promises';
 import { dirname, join, sep } from 'node:path';
+import { foldersIn } from './folders.js';
 import { FileBody } from './http.js';
 import { resolveDir, withFoldersIn } from './paths.js';
 import { PICTURE_TYPES, endingOf, picturesIn, pictureAt } from './pictures.js';
@@ -78,7 +79,9 @@ export const SETTING_NAMES = Object.keys(SETTINGS);
 // each is: it refuses, with a ValidationError, those that this deck may not have (see
 // decks.js, which knows of the other decks). `changed` is told each time something of the
 // deck was changed: a setting, or a picture that was excluded, taken in again or deleted.
-export function openDeckSettings({ settings, baseDir, homeDir, env, converters, foldersAllowed = () => {}, changed = () => {} }) {
+// `browseFrom` is the folder that looking for a folder starts in: the home folder, until
+// another is named.
+export function openDeckSettings({ settings, baseDir, homeDir, env, converters, foldersAllowed = () => {}, changed = () => {}, browseFrom = homeDir }) {
   const locate = (written) => resolveDir(written, { baseDir, homeDir, env });
 
   // The endings of the files that are pictures here now: those a browser shows, and those
@@ -285,6 +288,11 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
     return to;
   }
 
+  // Looks into a folder of this computer, for a picture folder to be chosen by going to
+  // it (see folders.js): the folder at `written`, a full path, or the one that looking
+  // starts in, where none is named. The pictures counted are those of this deck.
+  const lookInto = async (written) => foldersIn(written === '' ? browseFrom : written, await pictureEndings());
+
   // What changes the deck says so once it is done (and not when it was refused).
   const telling = (change) => async (...given) => {
     const done = await change(...given);
@@ -302,6 +310,7 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
     pictures,
     fileOf,
     picture,
+    foldersIn: lookInto,
     exclude: telling(exclude),
     include: telling(include),
     discard: telling(discard),

@@ -23,10 +23,13 @@
       </div>
       <div class="fields">
         <label>Folders <textarea id="picture-dirs" class="field path" rows="4" autocomplete="off" spellcheck="false" disabled></textarea></label>
+        <!-- A folder is gone to, where its path cannot be copied from: Digital Deck runs on another computer than this browser. For when the folders are being edited. -->
+        <div class="row-tools start"><button type="button" id="browse" class="secondary" disabled>Browse…</button></div>
         <div class="hints">
           <!-- Where each folder is on this computer and how many pictures it holds, or what is wrong with it. -->
           <ul id="folders-where" class="where small" role="status"></ul>
           <p class="hint small">/Pictures/Holiday, or the same with /* after it, shows the pictures in that folder. /Pictures/Holiday/** shows those in the folders in it as well.</p>
+          <p class="hint small">Browse, once Edit is pressed, goes through the folders of the computer that Digital Deck runs on, and writes the one that is chosen under those that are here.</p>
           <p class="hint small">A full path, a path relative to the app's folder, ~ for your home folder, or $VAR from the environment. A space in a path needs no quotes; a path that is in quotes is read without them.</p>
           <p class="hint small">Hidden files and folders (their names start with a dot) are left out, and links are not followed. Which files are pictures is said under Supported file types.</p>
         </div>
