@@ -81,6 +81,24 @@ test('every file that a page or a script of the app names is served', async () =
   for (const address of ['/decks.js', '/deck.js', '/sequence.js', '/settings.js', '/duration.js', '/view.js', '/ui.js', '/style.css', '/favicon.svg']) assert.ok(seen.has(address), address);
 });
 
+test('the version that runs is said in the top right corner of the Settings page and of the page of the decks: in the head of the page, across from its title', async () => {
+  for (const address of ['/personal/settings', '/']) {
+    const page = (await get(address))[2];
+    assert.match(page, /<header class="page-head">\s*<h1>[^<]+<\/h1>\s*<!--[^>]*-->\s*<p id="version" class="muted small version"><\/p>\s*<\/header>/, address);
+    // It is there once: not under the page as well.
+    assert.equal(page.split('id="version"').length, 2, address);
+  }
+  const style = (await get('/style.css'))[2];
+  // The title at the left of the head, the version at its right.
+  assert.match(style, /\.page-head \{[^}]*display: flex;[^}]*justify-content: space-between;/);
+  assert.doesNotMatch(style, /main > \.version/);
+});
+
+test('the page of a deck, which is its pictures and nothing else, does not say the version', async () => {
+  assert.doesNotMatch((await get('/personal/'))[2], /id="version"/);
+  assert.doesNotMatch((await get('/deck.js'))[2], /\$\('version'\)/);
+});
+
 test('GET /api/version says which version runs', async () => {
   assert.deepEqual(await getJson('/api/version'), [200, { version: '1.2.3' }]);
 });
