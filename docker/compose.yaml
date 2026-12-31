@@ -31,11 +31,19 @@ services:
       # The pictures: a folder of the server (DECK_PICTURES in .env), which Digital Deck reads
       # and cannot change. In the container it is /pictures, and that is how it is written
       # under Settings: /pictures/** for all of it, or the folders in it that are wanted
-      # (/pictures/Holiday). Picture folders that are elsewhere on the server are added in
-      # a file compose.override.yaml beside this one (see the README).
+      # (/pictures/Holiday).
       # As the pictures cannot be changed, Delete on the Settings page cannot move one out
       # of the way, and says so; the README says how to hand the pictures over writable.
       - "${DECK_PICTURES:?Write DECK_PICTURES=<the folder the pictures are in> into docker/.env}:/pictures:ro"
+      # Up to three more folders of pictures, elsewhere on the server: DECK_PICTURES_1,
+      # DECK_PICTURES_2 and DECK_PICTURES_3 in .env. In the container they are /pictures-1,
+      # /pictures-2 and /pictures-3, beside /pictures. One that is not named in .env is the
+      # empty folder no-pictures of this folder: Docker has no way to leave a line out.
+      # (For more than three, or for one that is to be written to, there is the file
+      # compose.override.yaml beside this one: see the README.)
+      - "${DECK_PICTURES_1:-./no-pictures}:/pictures-1:ro"
+      - "${DECK_PICTURES_2:-./no-pictures}:/pictures-2:ro"
+      - "${DECK_PICTURES_3:-./no-pictures}:/pictures-3:ro"
     # Digital Deck reads the pictures and writes its settings as this user of the server
     # (id -u and id -g there; set DECK_UID and DECK_GID in .env when they are not 1000).
     user: "${DECK_UID:-1000}:${DECK_GID:-1000}"

@@ -212,7 +212,7 @@ Digital Deck can run on a server at home (with Docker) and be opened from any sc
   deck.settings.json       the server's settings, written from the Settings page
 ```
 
-All that Docker needs is in the folder `docker/`: `deck.Dockerfile` (Node, pinned by digest, the code, and ImageMagick for the pictures that have to be converted, from Alpine's own packages), `deck.Dockerfile.dockerignore` (what of the repository is sent to Docker: the code, never the data), `compose.yaml`, and `.env.example`.
+All that Docker needs is in the folder `docker/`: `deck.Dockerfile` (Node, pinned by digest, the code, and ImageMagick for the pictures that have to be converted, from Alpine's own packages), `deck.Dockerfile.dockerignore` (what of the repository is sent to Docker: the code, never the data), `compose.yaml`, `.env.example`, and the empty folder `no-pictures` (what a picture folder that is not named in `.env` is in the container).
 
 On the server:
 
@@ -230,13 +230,15 @@ What goes into `.env`:
 ```
 DECK_DIR=/home/you/digital-deck
 DECK_PICTURES=/home/you/Pictures
+DECK_PICTURES_1=/mnt/disk2/Scans
 DECK_UID=1002
 DECK_GID=1002
 DECK_PORT=3300
 ```
 
 - `DECK_DIR` is the folder for the settings file.
-- `DECK_PICTURES` is the folder the pictures are in.
+- `DECK_PICTURES` is the folder the pictures are in. In the container it is `/pictures`.
+- `DECK_PICTURES_1`, `DECK_PICTURES_2` and `DECK_PICTURES_3` are up to three more folders of pictures, elsewhere on the server. In the container they are `/pictures-1`, `/pictures-2` and `/pictures-3`, read only as `/pictures` is. Those that are not needed are left out: in the container such a one is an empty folder.
 - `DECK_UID` and `DECK_GID` are the numbers of the user Digital Deck runs as: one that can read the pictures and write in `DECK_DIR`. `id` shows your own (`uid=1002(you) gid=1002(you)`), and `ls -ln` shows those of the pictures in the third and fourth column. They can be left out when both are 1000.
 - `DECK_PORT` is the port Digital Deck is reached at on the server. It can be left out when that is 3300. For another one, write it here (`DECK_PORT=8080`) and run `sudo docker compose up -d` again: Digital Deck is then at `http://<the server>:8080/`. In the container Digital Deck listens on 3300 whatever is written here (`PORT=3300` in `deck.Dockerfile`, which is not for changing): `compose.yaml` publishes that port of the container as `DECK_PORT` of the server (`"${DECK_PORT:-3300}:3300"`).
 
@@ -250,7 +252,7 @@ Then Digital Deck is at `http://<the server>:3300/` from the network at home: th
       volumes:
         - "${DECK_PICTURES}:/pictures"
   ```
-- **Picture folders elsewhere on the server.** The container sees only what is handed to it. For a folder that is not in `DECK_PICTURES`, write a file `compose.override.yaml` beside `compose.yaml` (Docker reads it by itself; it is not in git), run `sudo docker compose up -d` again, and add the folder under Settings by the name it has in the container (`/pictures-scans`):
+- **Picture folders elsewhere on the server.** The container sees only what is handed to it. A folder that is not in `DECK_PICTURES` is named in `.env` as `DECK_PICTURES_1`, `DECK_PICTURES_2` or `DECK_PICTURES_3`: run `sudo docker compose up -d` again, and add it under Settings by the name it has in the container (`/pictures-1/**`). In *Browse…*, which starts in `/pictures`, it is one *Up* away, beside `pictures`. For more than three, write a file `compose.override.yaml` beside `compose.yaml` (Docker reads it by itself; it is not in git), run `sudo docker compose up -d` again, and add the folder under Settings by the name it is given there (`/pictures-scans`):
   ```yaml
   services:
     deck:
