@@ -10,6 +10,13 @@ import { FAKES, folderOfTools } from './fake-tools.js';
 const main = fileURLToPath(new URL('../src/main.js', import.meta.url));
 const dir = () => realpathSync(mkdtempSync(join(tmpdir(), 'deck-main-')));
 
+// A settings file with the decks named, each with what is set of it.
+function settingsWith(decks) {
+  const path = join(dir(), 'settings.json');
+  writeFileSync(path, JSON.stringify({ decks }));
+  return path;
+}
+
 // Every Digital Deck a test started is stopped when the test ends, also one that failed half-way:
 // none is left running. It is told to stop, and not killed, so that it can take away the
 // folder it made in the temporary folder.
@@ -58,24 +65,39 @@ test('the version it says is the one of the package', async () => {
 });
 
 test('the settings are those of the file that DECK_SETTINGS names, and are changed there', async () => {
-  const folder = dir();
-  const settingsPath = join(folder, 'settings.json');
-  writeFileSync(settingsPath, JSON.stringify({ secondsPerPicture: 42 }));
+  const settingsPath = settingsWith({ personal: { secondsPerPicture: 42 } });
   const address = await start(settingsPath).up;
-  assert.equal((await (await fetch(`${address}/api/deck`)).json()).secondsPerPicture, 42);
+  assert.equal((await (await fetch(`${address}/personal/api/deck`)).json()).secondsPerPicture, 42);
   // A folder written without a start is seen from the app's folder: "test" is this one.
-  const put = await fetch(`${address}/api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pictureDirs: ['test'] }) });
+  const put = await fetch(`${address}/personal/api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pictureDirs: ['test'] }) });
   assert.equal(put.status, 200);
-  assert.deepEqual(JSON.parse(readFileSync(settingsPath, 'utf8')), { secondsPerPicture: 42, pictureDirs: ['test'] });
+  assert.deepEqual(JSON.parse(readFileSync(settingsPath, 'utf8')), { decks: { personal: { secondsPerPicture: 42, pictureDirs: ['test'] } } });
+});
+
+test('a deck that is added on the page of the decks is kept in that file', async () => {
+  const settingsPath = join(dir(), 'settings.json');
+  const address = await start(settingsPath).up;
+  const added = await fetch(`${address}/api/decks`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'work' }) });
+  assert.deepEqual([added.status, await added.json()], [200, { decks: [{ name: 'work' }] }]);
+  assert.deepEqual(JSON.parse(readFileSync(settingsPath, 'utf8')), { decks: { work: {} } });
+  assert.equal((await fetch(`${address}/work/`)).status, 200);
 });
 
 test('Digital Deck does not start on a settings file that it cannot make sense of, and says why', async () => {
+  const deck = start(settingsWith({ personal: {}, work: { secondsPerPicture: 'fast' } }));
+  assert.equal(await deck.exited, 1);
+  assert.match(deck.output(), /^Digital Deck did not start\. The deck work in the settings file .*settings\.json has a secondsPerPicture/m);
+  assert.doesNotMatch(deck.output(), /at .*\.js:\d+/);
+});
+
+test('Digital Deck does not start on a settings file of the time before there were several decks, and says what to do', async () => {
   const settingsPath = join(dir(), 'settings.json');
-  writeFileSync(settingsPath, JSON.stringify({ secondsPerPicture: 'fast' }));
+  writeFileSync(settingsPath, JSON.stringify({ pictureDirs: ['test'], secondsPerPicture: 42 }));
   const deck = start(settingsPath);
   assert.equal(await deck.exited, 1);
-  assert.match(deck.output(), /^Digital Deck did not start\. The settings file .*settings\.json has a secondsPerPicture/m);
-  assert.doesNotMatch(deck.output(), /at .*\.js:\d+/);
+  assert.match(deck.output(), /^Digital Deck did not start\. The settings file .*settings\.json has the settings of one deck at its top \(pictureDirs, secondsPerPicture\).*"decks".*"personal"/m);
+  // The file is as it was: nothing is made of it.
+  assert.deepEqual(JSON.parse(readFileSync(settingsPath, 'utf8')), { pictureDirs: ['test'], secondsPerPicture: 42 });
 });
 
 test('Digital Deck does not start when the folder its settings file is to be in is not there', async () => {
@@ -106,8 +128,8 @@ test('Digital Deck does not start on a port that is taken, and says so', async (
 
 test('the copies of converted pictures are kept in a folder of Digital Deck\'s own in the temporary folder, which is gone when it stops', async () => {
   const temporary = dir();
-  const deck = start(join(dir(), 'settings.json'), { TMPDIR: temporary });
-  const { converters } = await (await fetch(`${await deck.up}/api/settings`)).json();
+  const deck = start(settingsWith({ personal: {} }), { TMPDIR: temporary });
+  const { converters } = await (await fetch(`${await deck.up}/personal/api/settings`)).json();
   assert.deepEqual(readdirSync(temporary).map((name) => join(temporary, name)), [converters.directory]);
   assert.match(converters.directory, /deck-\w+$/);
   deck.child.kill('SIGTERM');
@@ -119,8 +141,8 @@ test('the tools that convert pictures are looked for where programs are: on the 
   const tools = folderOfTools({ sips: FAKES.sips() });
   // (The stand-in is a shell script, which needs the system's programs; its folder comes
   // first, so that it is found before a Mac's own sips.)
-  const deck = start(join(dir(), 'settings.json'), { PATH: `${tools}:/usr/bin:/bin` });
-  const { converters } = await (await fetch(`${await deck.up}/api/settings`)).json();
+  const deck = start(settingsWith({ personal: {} }), { PATH: `${tools}:/usr/bin:/bin` });
+  const { converters } = await (await fetch(`${await deck.up}/personal/api/settings`)).json();
   assert.deepEqual(converters.kinds.map((kind) => kind.tool), [join(tools, 'sips'), join(tools, 'sips')]);
 });
 
@@ -141,8 +163,18 @@ test('a Digital Deck that does not start leaves no folder behind in the temporar
   assert.deepEqual(readdirSync(temporary), []);
 });
 
-test('Digital Deck remembers what the screens show, from the start: nothing yet', async () => {
-  const deck = start(join(dir(), 'settings.json'));
-  const answer = await fetch(`${await deck.up}/api/showing`);
+test('Digital Deck remembers what the screens of a deck show, from the start: nothing yet', async () => {
+  const deck = start(settingsWith({ personal: {} }));
+  const answer = await fetch(`${await deck.up}/personal/api/showing`);
   assert.deepEqual([answer.status, await answer.json()], [200, { pictures: [] }]);
+});
+
+test('Digital Deck also stops, and takes its folder away, when the terminal it was started in is closed', async () => {
+  const temporary = dir();
+  const deck = start(join(dir(), 'settings.json'), { TMPDIR: temporary });
+  await deck.up;
+  assert.equal(readdirSync(temporary).length, 1);
+  deck.child.kill('SIGHUP');
+  assert.equal(await deck.exited, 0);
+  assert.deepEqual(readdirSync(temporary), []);
 });

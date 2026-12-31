@@ -1,5 +1,6 @@
-// The app's settings on this computer: a small JSON file. What each setting is and what it
-// may hold is looked after by deck-settings.js; changing one leaves the others as they are.
+// The app's settings on this computer: a small JSON file. What it holds is looked after by
+// others: the decks by decks.js, the settings of a deck by deck-settings.js. Changing one
+// thing leaves the others as they are.
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 
 export function openSettingsFile(path) {
@@ -19,6 +20,10 @@ export function openSettingsFile(path) {
 
   return {
     path,
+    // What this is, for saying where something wrong was found.
+    where: `The settings file ${path}`,
+    // All that is written.
+    values: read,
     // What is written under `name`, as it is; undefined when nothing is.
     value: (name) => read()[name],
     change: (values) => writeFileSync(path, `${JSON.stringify({ ...read(), ...values }, null, 2)}\n`),

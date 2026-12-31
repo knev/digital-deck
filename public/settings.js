@@ -1,5 +1,7 @@
-// Settings: the picture folders, the time per picture, and the order of the pictures.
-import { $, el, api, ask, showNotice, editThenSave, mountShell } from '/ui.js';
+// The Settings of a deck: its picture folders, the time per picture, and the order of the
+// pictures. The page is at the deck's address (/personal/settings), and what it asks the
+// server for is written from there: api/settings is /personal/api/settings.
+import { $, el, api, ask, deckName, showNotice, editThenSave, mountShell } from '/ui.js';
 import { UNITS, asAmount, asSeconds } from '/duration.js';
 
 const counted = (pictures) => (pictures === 0 ? 'no pictures' : pictures === 1 ? '1 picture' : `${pictures} pictures`);
@@ -59,7 +61,7 @@ function pictureRow(picture, note, buttons, { drawn, wrapped }) {
 }
 const button = (className, textContent, onclick) => el('button', { type: 'button', className, textContent, onclick });
 // Shows a picture by itself, with the file it is in full, in a new tab or window of the browser.
-const openIt = (picture) => el('a', { className: 'secondary', textContent: 'Open', href: `/view?${new URLSearchParams({ file: picture.file })}`, target: '_blank', rel: 'noopener' });
+const openIt = (picture) => el('a', { className: 'secondary', textContent: 'Open', href: `view?${new URLSearchParams({ file: picture.file })}`, target: '_blank', rel: 'noopener' });
 
 // Does what a button asks for, and says so on the page when it could not be done.
 async function act(work) {
@@ -84,7 +86,7 @@ function showExcluded({ excluded }) {
 // draws them anew only when they are others than before: a picture is not loaded twice.
 let shownNow = null;
 async function showShown() {
-  const { pictures } = await api('GET', '/api/showing');
+  const { pictures } = await api('GET', 'api/showing');
   const asText = JSON.stringify(pictures);
   if (asText === shownNow) return;
   shownNow = asText;
@@ -96,11 +98,11 @@ async function showShown() {
 }
 
 const exclude = (picture) => act(async () => {
-  showExcluded(await api('POST', '/api/excluded', { file: picture.file }));
+  showExcluded(await api('POST', 'api/excluded', { file: picture.file }));
   await showShown();
 });
 const include = (picture) => act(async () => {
-  showExcluded(await api('DELETE', '/api/excluded', { file: picture.file }));
+  showExcluded(await api('DELETE', 'api/excluded', { file: picture.file }));
   await showShown();
 });
 // Deleting is asked about first, with the picture in view: the list above may have moved
@@ -112,9 +114,9 @@ const remove = (picture) => act(async () => {
     el('p', { textContent: `Delete this picture? Its file is moved into the folder ${deletedDir} of its picture folder, out of the deck. Nothing is erased: it can be moved back from there.` }),
   ], 'Delete', { danger: true });
   if (!sure) return;
-  await api('POST', '/api/deleted', { file: picture.file });
+  await api('POST', 'api/deleted', { file: picture.file });
   // One picture fewer in its folder, and none of it among the excluded.
-  const settings = await api('GET', '/api/settings');
+  const settings = await api('GET', 'api/settings');
   showFolderStatus(settings);
   showExcluded(settings);
   await showShown();
@@ -146,11 +148,13 @@ function showTime({ secondsPerPicture }) {
 }
 const showShuffle = ({ shuffle }) => { $('shuffle').checked = shuffle; };
 
-const change = (values) => api('PUT', '/api/settings', values);
+const change = (values) => api('PUT', 'api/settings', values);
 // The lines of the box that have something on them.
 const foldersWritten = () => $('picture-dirs').value.split('\n').map((each) => each.trim()).filter((each) => each !== '');
 
-mountShell('/settings');
+mountShell();
+// The tab is called as the deck is.
+document.title = `Settings · ${deckName()} · Digital Deck`;
 // A form is not sent anywhere: its setting is saved with its own button.
 for (const form of document.forms) form.onsubmit = (event) => event.preventDefault();
 $('folders-buttons').replaceWith(editThenSave([$('picture-dirs')], async () => showFolders(await change({ pictureDirs: foldersWritten() }))));
@@ -173,7 +177,7 @@ $('shuffle').onchange = async () => {
 async function start() {
   try {
     $('version').textContent = `Version ${(await api('GET', '/api/version')).version}`;
-    const settings = await api('GET', '/api/settings');
+    const settings = await api('GET', 'api/settings');
     deletedDir = settings.deletedDir;
     showFolders(settings);
     showExcluded(settings);

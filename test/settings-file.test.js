@@ -31,3 +31,16 @@ test('a file that holds something else than settings is an error', () => {
   writeFileSync(path, '["/pictures"]');
   assert.throws(() => openSettingsFile(path).value('pictureDirs'), /does not hold settings/);
 });
+
+test('all that the file holds can be had at once', () => {
+  const path = fileIn();
+  const file = openSettingsFile(path);
+  assert.deepEqual(file.values(), {});
+  file.change({ decks: { personal: {} }, other: 1 });
+  assert.deepEqual(file.values(), { decks: { personal: {} }, other: 1 });
+});
+
+test('the file says what it is, for saying where something wrong was found', () => {
+  const path = fileIn();
+  assert.equal(openSettingsFile(path).where, `The settings file ${path}`);
+});

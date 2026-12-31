@@ -49,28 +49,55 @@ export async function readJson(req, maxBytes = MAX_BODY_BYTES) {
 }
 
 // `statics` maps an address to the file it serves (see asset). `routes` maps "METHOD /path"
-// to a handler (req, url) that returns [status, body]: the body is sent as JSON, or as the
-// file it names (see FileBody).
+// to a handler (req, url, parts) that returns [status, body], or [status, body, headers]
+// when it has headers to send along: the body is sent as JSON, or as the file it names
+// (see FileBody). A part of a path that is written with a colon (/:deck/api/deck) stands
+// for whatever is there, and the handler is given it under that name, in `parts`. A route
+// that is written out comes before one with such a part.
 export function createHttpServer({ statics, routes }) {
+  const varying = (route) => route.parts.filter((part) => part.startsWith(':')).length;
   const table = Object.entries(routes).map(([key, handler]) => {
     const [method, path] = key.split(' ');
-    return { method, path, handler };
-  });
+    return { method, parts: path.split('/'), handler };
+  }).sort((a, b) => varying(a) - varying(b));
+
+  // What the parts of an address are to a route: each part that varies, by its name. Null
+  // when the route is not one of that address.
+  function fit(route, given) {
+    if (route.parts.length !== given.length) return null;
+    const named = {};
+    for (const [at, part] of route.parts.entries()) {
+      if (!part.startsWith(':')) {
+        if (part !== given[at]) return null;
+      } else {
+        // (Nothing stands for nothing; and what is no text, as an address writes it, is no part.)
+        if (given[at] === '') return null;
+        try {
+          named[part.slice(1)] = decodeURIComponent(given[at]);
+        } catch (error) {
+          if (!(error instanceof URIError)) throw error;
+          return null;
+        }
+      }
+    }
+    return named;
+  }
 
   function match(method, pathname) {
-    const sameAddress = table.filter((route) => route.path === pathname);
-    const route = sameAddress.find((candidate) => candidate.method === method);
-    if (route) return route.handler;
+    const given = pathname.split('/');
+    const sameAddress = table.map((route) => ({ route, parts: fit(route, given) })).filter((found) => found.parts !== null);
+    const found = sameAddress.find(({ route }) => route.method === method);
+    if (found) return (req, url) => found.route.handler(req, url, found.parts);
     throw new HttpError(sameAddress.length > 0 ? 405 : 404, sameAddress.length > 0 ? 'Method not allowed' : 'Not found');
   }
 
-  async function answer(res, [status, body]) {
+  async function answer(res, [status, body, headers = {}]) {
     if (!(body instanceof FileBody)) {
-      res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify(body));
+      res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...headers }).end(JSON.stringify(body));
       return;
     }
     const { size } = await stat(body.path);
-    res.writeHead(status, { 'content-type': body.type, 'content-length': size, 'cache-control': 'no-cache' });
+    res.writeHead(status, { 'content-type': body.type, 'content-length': size, 'cache-control': 'no-cache', ...headers });
     await pipeline(createReadStream(body.path), res);
   }
 

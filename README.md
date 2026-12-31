@@ -1,22 +1,33 @@
 # Digital Deck
 
-A small local app that shows the pictures of one or more folders on a web page, one after the other, on the whole of the screen. The page has one address, which never changes.
+A small local app that shows the pictures of one or more folders on a web page, one after the other, on the whole of the screen. It shows several *decks*, each with folders of its own, at an address of its own that never changes: `/personal/`, `/work/`.
 
 It runs on Node.js (22.13 or newer) with no dependencies. Pictures of a kind that a browser cannot show (HEIC, RAW) take a tool of the computer, where there is one: see [HEIC and RAW](#heic-and-raw-pictures-a-browser-cannot-show).
 
 | Start | Address | Keeps |
 |---|---|---|
-| `npm start` | http://127.0.0.1:3300 | its settings: the picture folders, the time per picture, the order (`data/deck.settings.<computer>.json`) |
+| `npm start` | http://127.0.0.1:3300 for the decks, and each deck at its name: http://127.0.0.1:3300/personal/ | the decks and their settings: of each the picture folders, the time per picture, the order (`data/deck.settings.<computer>.json`) |
 
 The pictures themselves are only read, with one exception that a person asks for: *Delete* on the Settings page moves a picture's file out of the way, into a hidden folder of its picture folder (see [Pictures that are excluded or deleted](#pictures-that-are-excluded-or-deleted)). Nothing is ever erased or changed.
 
 `npm test` runs the tests. The tests do not run the pages' scripts; `npm run check:pages` does: it opens the pages of Digital Deck, which has to be running, in a headless Chrome and reports a script that threw, an error on the console or a request that failed. It only looks, and clicks what changes nothing.
 
-## The page
+## Decks
 
-`/` shows the deck, the pictures of the folders that are set: one picture, as large as fits the window whole, on black, and after its time the next one fades in.
+One Digital Deck shows several decks, so that there is no need to run it more than once.
 
-**Its address stays as it is.** A picture is changed in the page: nothing is added to the address, and nothing leads on to another one. A screen that is pointed at `http://<the computer>:3300/` once stays there.
+- **`/` is the page of the decks:** it lists them, adds one and takes one away. A new deck has no folders yet; they are set on its Settings page.
+- **A deck is at its name:** `/personal/` shows its pictures and `/personal/settings` is its Settings page. The name is part of the address, so it is small letters, digits and dashes, 32 at most, starting with a letter or a digit. `api` is not a name: it is an address of Digital Deck itself.
+- **Each deck has its own** picture folders, time per picture, order, excluded pictures, and its own list of what its screens showed last.
+- **All decks share** the tools that convert pictures and the copies they make, and the pictures on the disk: two decks may show the same folder. A picture that is excluded in one deck is still shown in the other; one that is *deleted* is moved away, and so is gone from both.
+- **Removing a deck** takes its settings away, after a question. The pictures and their folders are not touched.
+- **`/personal` without the `/` at its end** leads to `/personal/`.
+
+## The page of a deck
+
+`/personal/`, the address of a deck, shows it: the pictures of the folders that are set for it, one picture, as large as fits the window whole, on black, and after its time the next one fades in.
+
+**Its address stays as it is.** A picture is changed in the page: nothing is added to the address, and nothing leads on to another one. A screen that is pointed at `http://<the computer>:3300/personal/` once stays there.
 
 **What changes elsewhere reaches a page that is open.** Once a minute the page asks what there is to show. So, without anyone touching the screen:
 
@@ -39,12 +50,12 @@ The pictures themselves are only read, with one exception that a person asks for
 ### Full screen
 
 - **By hand:** the full screen button, `f`, or a double click. A browser allows a page to take the screen only at a click or a key, never by itself.
-- **A screen that starts by itself** (a television, a small computer behind a display): start the browser in its kiosk mode with Digital Deck's address, for example `chromium --kiosk http://<the computer>:3300/` or `firefox --kiosk http://<the computer>:3300/`. The page then has the whole screen from the start; left alone it shows nothing but the picture.
+- **A screen that starts by itself** (a television, a small computer behind a display): start the browser in its kiosk mode with Digital Deck's address, for example `chromium --kiosk http://<the computer>:3300/personal/` or `firefox --kiosk http://<the computer>:3300/personal/`. The page then has the whole screen from the start; left alone it shows nothing but the picture.
 - **A phone or a tablet:** put the page on the home screen (*Add to Home Screen*). Opened from there it has no browser around it. (Where a browser does not let a page take the screen, as on an iPhone, the page has no full screen button.)
 
 ## Settings
 
-`/settings`, also reached from the deck's controls.
+`/personal/settings` for the deck called personal: each deck has a Settings page of its own, also reached from the deck's controls and from the page of the decks.
 
 | Setting | What it is |
 |---|---|
@@ -59,18 +70,23 @@ The pictures themselves are only read, with one exception that a person asks for
 - **Stars mean something only at the end, after a `/`.** Anywhere else a star is part of a name: there are no patterns such as `2026-*`.
 - **A folder has to be there when it is set.** Save refuses one that does not exist or cannot be read, and says which.
 
-The settings are kept in a small file, per computer: `data/deck.settings.<computer>.json` in the app's folder, or the file that `DECK_SETTINGS` names. It can also be written by hand, while Digital Deck runs:
+The decks and their settings are kept in one small file, per computer: `data/deck.settings.<computer>.json` in the app's folder, or the file that `DECK_SETTINGS` names. Each deck is under its name. The file can also be written by hand, while Digital Deck runs:
 
 ```json
 {
-  "pictureDirs": ["~/Pictures/Holiday", "$PHOTOS/Family"],
-  "secondsPerPicture": 10,
-  "shuffle": true,
-  "excluded": ["/Users/you/Pictures/Holiday/blurred.jpg"]
+  "decks": {
+    "personal": {
+      "pictureDirs": ["~/Pictures/Holiday/**", "$PHOTOS/Family"],
+      "secondsPerPicture": 10,
+      "shuffle": true,
+      "excluded": ["/Users/you/Pictures/Holiday/blurred.jpg"]
+    },
+    "work": {}
+  }
 }
 ```
 
-A file that holds something that cannot be a setting is an error: Digital Deck does not start on it, and says what is wrong.
+A file that holds something that cannot be is an error: Digital Deck does not start on it, and says what is wrong and in which deck. That goes for a file of the time before there were several decks too, which has the settings of the one deck at its top: they have to be put under `"decks"`, by the name the deck is to have. Digital Deck does not do that by itself.
 
 ## Pictures that are excluded or deleted
 
@@ -168,9 +184,9 @@ DECK_GID=1002
 - `DECK_PICTURES` is the folder the pictures are in.
 - `DECK_UID` and `DECK_GID` are the numbers of the user Digital Deck runs as: one that can read the pictures and write in `DECK_DIR`. `id` shows your own (`uid=1002(you) gid=1002(you)`), and `ls -ln` shows those of the pictures in the third and fourth column. They can be left out when both are 1000.
 
-Then Digital Deck is at `http://<the server>:3300/` from the network at home, and its settings at `http://<the server>:3300/settings`.
+Then Digital Deck is at `http://<the server>:3300/` from the network at home: the page of the decks. Add a deck there, `personal` say; it is at `http://<the server>:3300/personal/`, and its settings at `http://<the server>:3300/personal/settings`.
 
-- **Set the picture folders once, under Settings, as the container sees them:** `/pictures/**` for all of it, or one line for each folder in it that is wanted (`/pictures/Holiday` for the pictures in that folder, `/pictures/Family 2026/**` for those in the folders in it as well).
+- **Set the picture folders of a deck once, on its Settings page, as the container sees them:** `/pictures/**` for all of it, or one line for each folder in it that is wanted (`/pictures/Holiday` for the pictures in that folder, `/pictures/Family 2026/**` for those in the folders in it as well).
 - **Delete needs pictures that can be written to.** The container is handed the pictures to read only, so Delete answers that the picture could not be moved, and Exclude is what there is. To have Delete, hand the pictures over writable in `compose.override.yaml` (the same file as below; this line takes the place of the one in `compose.yaml`), and run `sudo docker compose up -d` again:
   ```yaml
   services:
@@ -198,15 +214,17 @@ Then Digital Deck is at `http://<the server>:3300/` from the network at home, an
 ```
 src/main.js            starts Digital Deck: checks the settings file, then listens
 src/config.js          what the environment says: the settings file, the address, the port
-src/server.js          the two pages and what they ask for (/api/deck, /api/picture, /api/settings, /api/showing, /api/excluded, /api/deleted, /api/version)
+src/server.js          the page of the decks (/, /api/decks) and, at its name, the pages of each deck and what they ask for (/personal/api/deck, …/picture, …/settings, …/showing, …/excluded, …/deleted)
+src/decks.js           the decks there are, each kept under its name in the settings file
 src/shown.js           what the screens showed last
-src/deck-settings.js   the settings: what each may hold, the folders as they are on this computer, the deck made of them, and excluding and deleting a picture
+src/deck-settings.js   the settings of a deck: what each may hold, the folders as they are on this computer, the deck made of them, and excluding and deleting a picture
 src/pictures.js        which files of a folder are pictures, and the file of one of them
 src/converters.js      the tools that convert HEIC and RAW pictures: which there are, and the JPEG copies they make
 src/http.js            the HTTP plumbing; with paths.js, settings-file.js and validation.js
-public/index.html      the deck (deck.js; the order of the pictures is sequence.js)
+public/decks.html      the page of the decks, at / (decks.js)
+public/index.html      the page of a deck (deck.js; the order of the pictures is sequence.js)
 public/view.html       one picture by itself, with the file it is (view.js): what Open on the Settings page shows
-public/settings.html   Settings (settings.js; a time written in seconds, minutes or hours is duration.js)
+public/settings.html   the Settings of a deck (settings.js; a time written in seconds, minutes or hours is duration.js)
 docker/                Digital Deck on a server
 tools/check-pages.mjs  looks at the pages in a headless Chrome
 ```

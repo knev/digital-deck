@@ -2,9 +2,8 @@ import { accessSync, constants, mkdirSync, mkdtempSync, rmSync, statSync } from 
 import { dirname, join } from 'node:path';
 import { config } from './config.js';
 import { openConverters } from './converters.js';
-import { openDeckSettings } from './deck-settings.js';
+import { openDecks } from './decks.js';
 import { createServer } from './server.js';
-import { openShown } from './shown.js';
 
 // Says why Digital Deck cannot start, to the person starting it, and ends.
 function refuse(why) {
@@ -39,16 +38,16 @@ try {
 process.once('exit', () => rmSync(copiesDir, { recursive: true, force: true }));
 const converters = openConverters({ searchPath, directory: copiesDir });
 
-// The settings are read at each request, so that they can also be changed in the file
-// while Digital Deck runs; what the file holds that cannot be a setting is said now.
-const settings = openDeckSettings({ ...config.settings, converters });
+// The decks and their settings are read at each request, so that they can also be changed
+// in the file while Digital Deck runs; what the file holds that cannot be is said now.
+const decks = openDecks({ ...config.settings, converters });
 try {
-  settings.values();
+  decks.check();
 } catch (error) {
   refuse(error.message);
 }
 
-const server = createServer({ settings, shown: openShown(), version: config.version });
+const server = createServer({ decks, version: config.version });
 // (The port is taken, or the address is not one of this computer.)
 server.once('error', (error) => refuse(`${error.message}.`));
 server.listen(config.port, config.host, () => {
@@ -59,5 +58,5 @@ function stop() {
   server.closeAllConnections();
   server.close(() => process.exit(0));
 }
-process.once('SIGINT', stop);
-process.once('SIGTERM', stop);
+// Ctrl+C, being told to stop, and the closing of the terminal it was started in.
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, stop);

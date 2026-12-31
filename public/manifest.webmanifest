@@ -1,7 +1,7 @@
 {
   "name": "Digital Deck",
   "short_name": "Digital Deck",
-  "start_url": "/",
+  "start_url": "./",
   "display": "fullscreen",
   "background_color": "#000000",
   "theme_color": "#000000",

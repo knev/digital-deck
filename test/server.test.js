@@ -4,9 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameS
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createServer } from '../src/server.js';
-import { openDeckSettings } from '../src/deck-settings.js';
+import { openDecks } from '../src/decks.js';
 import { openConverters } from '../src/converters.js';
-import { openShown } from '../src/shown.js';
 import { FAKES, folderOfTools } from './fake-tools.js';
 
 let server; let base;
@@ -21,10 +20,12 @@ for (const file of ['holiday/a.jpg', `holiday/${AWKWARD}`, 'family/c.PNG', 'fami
 // The folder for the copies of what is converted.
 mkdirSync(join(root, 'copies'));
 const converters = openConverters({ searchPath: folderOfTools({ sips: FAKES.sips() }), directory: join(root, 'copies') });
-const settings = openDeckSettings({ path: join(root, 'settings.json'), baseDir: root, homeDir: root, env: {}, converters });
+// The decks: one, called personal, which most of these tests are about.
+const decks = openDecks({ path: join(root, 'settings.json'), baseDir: root, homeDir: root, env: {}, converters });
+decks.add('personal');
 
 before(async () => {
-  server = createServer({ settings, shown: openShown(), version: '1.2.3' });
+  server = createServer({ decks, version: '1.2.3' });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -45,20 +46,21 @@ const send = async (method, path, body) => {
 const put = (path, body) => send('PUT', path, body);
 const post = (path, body) => send('POST', path, body);
 
-test('the page at / shows the deck, and the one at /settings is Settings', async () => {
-  const [status, type, deck] = await get('/');
+test('the page at /personal/ shows that deck, and the one at /personal/settings is its Settings', async () => {
+  const [status, type, deck] = await get('/personal/');
   assert.deepEqual([status, type], [200, 'text/html; charset=utf-8']);
   assert.match(deck, /<script type="module" src="\/deck\.js">/);
-  const [settingsStatus, , page] = await get('/settings');
+  const [settingsStatus, , page] = await get('/personal/settings');
   assert.equal(settingsStatus, 200);
   assert.match(page, /<script type="module" src="\/settings\.js">/);
 });
 
 test('the app is called Digital Deck: in the title of its pages, in its menu, and on a home screen', async () => {
   assert.match((await get('/'))[2], /<title>Digital Deck<\/title>/);
-  assert.match((await get('/settings'))[2], /<title>Settings · Digital Deck<\/title>/);
-  assert.match((await get('/ui.js'))[2], /\['Digital Deck', \[\['Pictures', '\/'\]\]\]/);
-  const { name, short_name: shortName } = JSON.parse((await get('/manifest.webmanifest'))[2]);
+  assert.match((await get('/personal/'))[2], /<title>Digital Deck<\/title>/);
+  assert.match((await get('/personal/settings'))[2], /<title>Settings · Digital Deck<\/title>/);
+  assert.match((await get('/ui.js'))[2], /\['Digital Deck', \[\['Decks', '\/'\]\]\]/);
+  const { name, short_name: shortName } = JSON.parse((await get('/personal/manifest.webmanifest'))[2]);
   assert.deepEqual([name, shortName], ['Digital Deck', 'Digital Deck']);
 });
 
@@ -66,7 +68,7 @@ test('every file that a page or a script of the app names is served', async () =
   // What a page names with src or href, and what a script imports: the addresses that start with /.
   const named = (text) => [...text.matchAll(/(?:src|href)="(\/[^"]*)"|from '(\/[^']*)'/g)].map((found) => found[1] ?? found[2]);
   const seen = new Set();
-  const toSee = ['/', '/settings', '/view'];
+  const toSee = ['/', '/personal/', '/personal/settings', '/personal/view'];
   while (toSee.length > 0) {
     const address = toSee.pop();
     if (seen.has(address)) continue;
@@ -75,19 +77,19 @@ test('every file that a page or a script of the app names is served', async () =
     assert.equal(status, 200, address);
     if (/html|javascript/.test(type)) toSee.push(...named(text));
   }
-  for (const address of ['/deck.js', '/sequence.js', '/settings.js', '/duration.js', '/view.js', '/ui.js', '/style.css', '/favicon.svg', '/manifest.webmanifest']) assert.ok(seen.has(address), address);
+  for (const address of ['/decks.js', '/deck.js', '/sequence.js', '/settings.js', '/duration.js', '/view.js', '/ui.js', '/style.css', '/favicon.svg']) assert.ok(seen.has(address), address);
 });
 
 test('GET /api/version says which version runs', async () => {
   assert.deepEqual(await getJson('/api/version'), [200, { version: '1.2.3' }]);
 });
 
-test('GET /api/deck is empty until folders are set', async () => {
-  assert.deepEqual(await getJson('/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true }]);
+test('GET /personal/api/deck is empty until folders are set', async () => {
+  assert.deepEqual(await getJson('/personal/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true }]);
 });
 
-test('PUT /api/settings changes what it is sent, and GET /api/settings shows it', async () => {
-  const [status, described] = await put('/api/settings', { pictureDirs: ['holiday/**', 'family'], secondsPerPicture: 5 });
+test('PUT /personal/api/settings changes what it is sent, and GET /personal/api/settings shows it', async () => {
+  const [status, described] = await put('/personal/api/settings', { pictureDirs: ['holiday/**', 'family'], secondsPerPicture: 5 });
   assert.equal(status, 200);
   const { pictureDirs, secondsPerPicture, shuffle } = described;
   assert.deepEqual({ pictureDirs, secondsPerPicture, shuffle }, {
@@ -98,26 +100,26 @@ test('PUT /api/settings changes what it is sent, and GET /api/settings shows it'
     secondsPerPicture: 5,
     shuffle: true,
   });
-  assert.deepEqual(await getJson('/api/settings'), [200, described]);
+  assert.deepEqual(await getJson('/personal/api/settings'), [200, described]);
 });
 
-test('GET /api/settings says what converts the pictures that a browser cannot show', async () => {
-  const [, described] = await getJson('/api/settings');
+test('GET /personal/api/settings says what converts the pictures that a browser cannot show', async () => {
+  const [, described] = await getJson('/personal/api/settings');
   assert.deepEqual(described.converters, await converters.status());
   assert.deepEqual(described.converters.kinds.map(({ name, tool }) => [name, tool.endsWith('/sips')]), [['HEIC', true], ['RAW', true]]);
   assert.ok(described.pictureEndings.includes('jpg') && described.pictureEndings.includes('heic'));
 });
 
-test('PUT /api/settings answers 400 with the reason for what cannot be set', async () => {
-  const [status, { error }] = await put('/api/settings', { pictureDirs: ['holiday/**', 'gone'] });
+test('PUT /personal/api/settings answers 400 with the reason for what cannot be set', async () => {
+  const [status, { error }] = await put('/personal/api/settings', { pictureDirs: ['holiday/**', 'gone'] });
   assert.equal(status, 400);
   assert.match(error, /gone does not exist/);
-  assert.equal((await put('/api/settings', { secondsPerPicture: 0 }))[0], 400);
-  assert.equal((await getJson('/api/settings'))[1].pictureDirs.length, 2);
+  assert.equal((await put('/personal/api/settings', { secondsPerPicture: 0 }))[0], 400);
+  assert.equal((await getJson('/personal/api/settings'))[1].pictureDirs.length, 2);
 });
 
-test('GET /api/deck gives an address for every picture, at which the picture is', async () => {
-  const [status, deck] = await getJson('/api/deck');
+test('GET /personal/api/deck gives an address for every picture, at which the picture is', async () => {
+  const [status, deck] = await getJson('/personal/api/deck');
   assert.deepEqual([status, deck.pictures.length, deck.secondsPerPicture, deck.shuffle], [200, 4, 5, true]);
   const fetched = await Promise.all(deck.pictures.map(get));
   assert.deepEqual(fetched, [
@@ -129,17 +131,17 @@ test('GET /api/deck gives an address for every picture, at which the picture is'
   ]);
 });
 
-test('GET /api/picture answers 500 for a picture that cannot be converted, and the log says which and why', async (t) => {
+test('GET /personal/api/picture answers 500 for a picture that cannot be converted, and the log says which and why', async (t) => {
   const logged = t.mock.method(console, 'error', () => {});
-  assert.equal((await put('/api/settings', { pictureDirs: ['holiday/**', 'family', 'spoilt'] }))[0], 200);
-  t.after(() => put('/api/settings', { pictureDirs: ['holiday/**', 'family'] }));
-  const [status, , text] = await get(`/api/picture?${new URLSearchParams({ folder: 2, path: 'cannot be read.heic' })}`);
+  assert.equal((await put('/personal/api/settings', { pictureDirs: ['holiday/**', 'family', 'spoilt'] }))[0], 200);
+  t.after(() => put('/personal/api/settings', { pictureDirs: ['holiday/**', 'family'] }));
+  const [status, , text] = await get(`/personal/api/picture?${new URLSearchParams({ folder: 2, path: 'cannot be read.heic' })}`);
   assert.deepEqual([status, text], [500, '{"error":"Internal error"}']);
   assert.match(logged.mock.calls[0].arguments[0].message, /sips could not convert .*spoilt\/cannot be read\.heic: .*cannot be read/);
 });
 
-test('GET /api/picture answers 404 for what is no picture of the deck', async () => {
-  const address = (query) => `/api/picture?${new URLSearchParams(query)}`;
+test('GET /personal/api/picture answers 404 for what is no picture of the deck', async () => {
+  const address = (query) => `/personal/api/picture?${new URLSearchParams(query)}`;
   for (const query of [{ folder: 0, path: 'gone.jpg' }, { folder: 2, path: 'a.jpg' }, { folder: 'x', path: 'a.jpg' }, { folder: '0.0', path: 'a.jpg' }, { folder: -1, path: 'a.jpg' },
     { path: 'a.jpg' }, { folder: 0 }, { folder: 1, path: 'notes.txt' }, { folder: 0, path: '../secret.jpg' }, { folder: 0, path: join(root, 'secret.jpg') }]) {
     const [status, , text] = await get(address(query));
@@ -147,126 +149,126 @@ test('GET /api/picture answers 404 for what is no picture of the deck', async ()
   }
 });
 
-test('GET /api/deck answers 400 with the reason while a folder that is set is not there', async (t) => {
+test('GET /personal/api/deck answers 400 with the reason while a folder that is set is not there', async (t) => {
   renameSync(join(root, 'family'), join(root, 'family-away'));
   t.after(() => renameSync(join(root, 'family-away'), join(root, 'family')));
-  const [status, { error }] = await getJson('/api/deck');
+  const [status, { error }] = await getJson('/personal/api/deck');
   assert.equal(status, 400);
   assert.match(error, /family does not exist.*Settings/);
 });
 
 // ---- What the screens show, and what is excluded or deleted of it ----
 
-const A = '/api/picture?folder=0&path=a.jpg';
+const A = '/personal/api/picture?folder=0&path=a.jpg';
 const fileOfA = join(root, 'holiday', 'a.jpg');
 const fileOfC = join(root, 'family', 'c.PNG');
 
 test('a screen says which picture it shows, and the pictures shown last are told, the latest first', async () => {
-  const [, deck] = await getJson('/api/deck');
-  assert.deepEqual(await getJson('/api/showing'), [200, { pictures: [] }]);
-  for (const picture of [A, deck.pictures[2], A]) assert.deepEqual(await post('/api/showing', { picture }), [200, {}]);
-  assert.deepEqual(await getJson('/api/showing'), [200, { pictures: [{ file: fileOfA, picture: A }, { file: fileOfC, picture: deck.pictures[2] }] }]);
+  const [, deck] = await getJson('/personal/api/deck');
+  assert.deepEqual(await getJson('/personal/api/showing'), [200, { pictures: [] }]);
+  for (const picture of [A, deck.pictures[2], A]) assert.deepEqual(await post('/personal/api/showing', { picture }), [200, {}]);
+  assert.deepEqual(await getJson('/personal/api/showing'), [200, { pictures: [{ file: fileOfA, picture: A }, { file: fileOfC, picture: deck.pictures[2] }] }]);
 });
 
 test('what is no picture of the deck cannot be said to show', async () => {
-  for (const picture of ['/api/picture?folder=0&path=gone.jpg', '/api/picture?folder=9&path=a.jpg', '/api/deck?folder=0&path=a.jpg', '/settings', 'http://[', 7, null, undefined]) {
-    const [status, { error }] = await post('/api/showing', { picture });
+  for (const picture of ['/personal/api/picture?folder=0&path=gone.jpg', '/personal/api/picture?folder=9&path=a.jpg', '/personal/api/deck?folder=0&path=a.jpg', '/settings', 'http://[', 7, null, undefined]) {
+    const [status, { error }] = await post('/personal/api/showing', { picture });
     assert.deepEqual([status, error], [400, 'That is no picture of the deck'], String(picture));
   }
-  assert.equal((await getJson('/api/showing'))[1].pictures.length, 2);
+  assert.equal((await getJson('/personal/api/showing'))[1].pictures.length, 2);
 });
 
-test('POST /api/excluded leaves a picture out of the deck, and DELETE /api/excluded takes it in again', async () => {
-  const [status, { excluded }] = await post('/api/excluded', { file: fileOfA });
+test('POST /personal/api/excluded leaves a picture out of the deck, and DELETE /personal/api/excluded takes it in again', async () => {
+  const [status, { excluded }] = await post('/personal/api/excluded', { file: fileOfA });
   assert.deepEqual([status, excluded], [200, [{ file: fileOfA, picture: A }]]);
   // It is not of the deck, nor among the pictures shown last; it is still to be had, for the Settings page to show.
-  assert.equal((await getJson('/api/deck'))[1].pictures.includes(A), false);
-  assert.deepEqual((await getJson('/api/showing'))[1].pictures.map((each) => each.file), [fileOfC]);
+  assert.equal((await getJson('/personal/api/deck'))[1].pictures.includes(A), false);
+  assert.deepEqual((await getJson('/personal/api/showing'))[1].pictures.map((each) => each.file), [fileOfC]);
   assert.deepEqual(await get(A), [200, 'image/jpeg', 'the picture holiday/a.jpg']);
-  assert.deepEqual((await getJson('/api/settings'))[1].excluded, excluded);
-  assert.deepEqual(await send('DELETE', '/api/excluded', { file: fileOfA }), [200, { excluded: [] }]);
-  assert.equal((await getJson('/api/deck'))[1].pictures.includes(A), true);
-  assert.deepEqual((await getJson('/api/showing'))[1].pictures.map((each) => each.file), [fileOfA, fileOfC]);
+  assert.deepEqual((await getJson('/personal/api/settings'))[1].excluded, excluded);
+  assert.deepEqual(await send('DELETE', '/personal/api/excluded', { file: fileOfA }), [200, { excluded: [] }]);
+  assert.equal((await getJson('/personal/api/deck'))[1].pictures.includes(A), true);
+  assert.deepEqual((await getJson('/personal/api/showing'))[1].pictures.map((each) => each.file), [fileOfA, fileOfC]);
 });
 
 test('what cannot be excluded, or is not excluded, answers 400 with the reason', async () => {
-  const [status, { error }] = await post('/api/excluded', { file: join(root, 'secret.jpg') });
+  const [status, { error }] = await post('/personal/api/excluded', { file: join(root, 'secret.jpg') });
   assert.deepEqual([status, /secret\.jpg is not a picture of the folders/.test(error)], [400, true]);
-  assert.equal((await post('/api/excluded', {}))[0], 400);
-  const [included, { error: why }] = await send('DELETE', '/api/excluded', { file: fileOfA });
+  assert.equal((await post('/personal/api/excluded', {}))[0], 400);
+  const [included, { error: why }] = await send('DELETE', '/personal/api/excluded', { file: fileOfA });
   assert.deepEqual([included, /a\.jpg is not excluded/.test(why)], [400, true]);
 });
 
 test('an excluded picture that is gone is listed without an address to have it at', async () => {
   const file = join(root, 'holiday', 'short-lived.jpg');
   writeFileSync(file, 'a picture');
-  await post('/api/excluded', { file });
+  await post('/personal/api/excluded', { file });
   renameSync(file, join(root, 'short-lived.jpg'));
-  assert.deepEqual((await getJson('/api/settings'))[1].excluded, [{ file, picture: null }]);
-  assert.deepEqual(await send('DELETE', '/api/excluded', { file }), [200, { excluded: [] }]);
+  assert.deepEqual((await getJson('/personal/api/settings'))[1].excluded, [{ file, picture: null }]);
+  assert.deepEqual(await send('DELETE', '/personal/api/excluded', { file }), [200, { excluded: [] }]);
 });
 
-test('POST /api/deleted moves a picture into the hidden folder of its picture folder, out of the deck', async () => {
-  const [status, answer] = await post('/api/deleted', { file: fileOfC });
+test('POST /personal/api/deleted moves a picture into the hidden folder of its picture folder, out of the deck', async () => {
+  const [status, answer] = await post('/personal/api/deleted', { file: fileOfC });
   assert.deepEqual([status, answer], [200, { movedTo: join(root, 'family', '.digital-deck-deleted', 'c.PNG') }]);
   assert.deepEqual([existsSync(fileOfC), readFileSync(answer.movedTo, 'utf8')], [false, 'the picture family/c.PNG']);
-  assert.equal((await getJson('/api/deck'))[1].pictures.some((picture) => picture.includes('c.PNG')), false);
-  assert.deepEqual((await getJson('/api/showing'))[1].pictures.map((each) => each.file), [fileOfA]);
+  assert.equal((await getJson('/personal/api/deck'))[1].pictures.some((picture) => picture.includes('c.PNG')), false);
+  assert.deepEqual((await getJson('/personal/api/showing'))[1].pictures.map((each) => each.file), [fileOfA]);
   // What is among the deleted is not to be had.
-  assert.equal((await get(`/api/picture?${new URLSearchParams({ folder: 1, path: '.digital-deck-deleted/c.PNG' })}`))[0], 404);
+  assert.equal((await get(`/personal/api/picture?${new URLSearchParams({ folder: 1, path: '.digital-deck-deleted/c.PNG' })}`))[0], 404);
 });
 
 test('what is no picture of the folders cannot be deleted, and stays where it is', async () => {
-  const [status, { error }] = await post('/api/deleted', { file: join(root, 'secret.jpg') });
+  const [status, { error }] = await post('/personal/api/deleted', { file: join(root, 'secret.jpg') });
   assert.deepEqual([status, /secret\.jpg is not a picture of the folders/.test(error)], [400, true]);
   assert.equal(existsSync(join(root, 'secret.jpg')), true);
-  assert.equal((await post('/api/deleted', {}))[0], 400);
+  assert.equal((await post('/personal/api/deleted', {}))[0], 400);
 });
 
-test('GET /api/settings names the folder that deleted pictures are moved into', async () => {
-  assert.equal((await getJson('/api/settings'))[1].deletedDir, '.digital-deck-deleted');
+test('GET /personal/api/settings names the folder that deleted pictures are moved into', async () => {
+  assert.equal((await getJson('/personal/api/settings'))[1].deletedDir, '.digital-deck-deleted');
 });
 
 test('the Settings page lists what was shown last under the heading "On screen"', async () => {
-  assert.match((await get('/settings'))[2], /<h2>On screen<\/h2>\s*<p class="muted">The pictures that were shown last/);
+  assert.match((await get('/personal/settings'))[2], /<h2>On screen<\/h2>\s*<p class="muted">The pictures that were shown last/);
 });
 
 test('the sections of the Settings page: the picture folders, the supported file types right under them, then what was shown last and what is excluded', async () => {
-  const page = (await get('/settings'))[2];
+  const page = (await get('/personal/settings'))[2];
   const places = ['Picture folders', 'Supported file types', 'On screen', 'Excluded pictures', 'Time per picture', 'Order'].map((heading) => page.indexOf(`<h2>${heading}</h2>`));
   assert.ok(places.every((place) => place > 0), 'each heading is on the page');
   assert.deepEqual(places, [...places].sort((a, b) => a - b));
 });
 
 test('a folder that is set alone gives out none of the pictures of the folders in it', async (t) => {
-  await put('/api/settings', { pictureDirs: ['holiday', 'family'] });
-  t.after(() => put('/api/settings', { pictureDirs: ['holiday/**', 'family'] }));
-  const inside = `/api/picture?${new URLSearchParams({ folder: 0, path: AWKWARD })}`;
-  assert.equal((await getJson('/api/deck'))[1].pictures.includes(inside), false);
+  await put('/personal/api/settings', { pictureDirs: ['holiday', 'family'] });
+  t.after(() => put('/personal/api/settings', { pictureDirs: ['holiday/**', 'family'] }));
+  const inside = `/personal/api/picture?${new URLSearchParams({ folder: 0, path: AWKWARD })}`;
+  assert.equal((await getJson('/personal/api/deck'))[1].pictures.includes(inside), false);
   assert.equal((await get(inside))[0], 404);
-  assert.deepEqual(await post('/api/showing', { picture: inside }), [400, { error: 'That is no picture of the deck' }]);
+  assert.deepEqual(await post('/personal/api/showing', { picture: inside }), [400, { error: 'That is no picture of the deck' }]);
 });
 
 // ---- One picture by itself, as Open on the Settings page shows it ----
 
-test('the page at /view shows one picture by itself', async () => {
-  const [status, type, page] = await get('/view');
+test('the page at /personal/view shows one picture of that deck by itself', async () => {
+  const [status, type, page] = await get('/personal/view');
   assert.deepEqual([status, type], [200, 'text/html; charset=utf-8']);
   assert.match(page, /<script type="module" src="\/view\.js">/);
 });
 
-test('GET /api/picture-of tells the picture that a file is: the file, and the address to have it at', async () => {
-  const of = (file) => getJson(`/api/picture-of?${new URLSearchParams({ file })}`);
+test('GET /personal/api/picture-of tells the picture that a file is: the file, and the address to have it at', async () => {
+  const of = (file) => getJson(`/personal/api/picture-of?${new URLSearchParams({ file })}`);
   assert.deepEqual(await of(fileOfA), [200, { file: fileOfA, picture: A }]);
   // Also of a picture that is excluded: it is still a picture of its folder.
-  await post('/api/excluded', { file: fileOfA });
+  await post('/personal/api/excluded', { file: fileOfA });
   assert.deepEqual(await of(fileOfA), [200, { file: fileOfA, picture: A }]);
-  await send('DELETE', '/api/excluded', { file: fileOfA });
+  await send('DELETE', '/personal/api/excluded', { file: fileOfA });
 });
 
-test('GET /api/picture-of answers 404 for a file that is no picture of the folders', async () => {
+test('GET /personal/api/picture-of answers 404 for a file that is no picture of the folders', async () => {
   for (const query of [{ file: join(root, 'secret.jpg') }, { file: join(root, 'holiday', 'gone.jpg') }, { file: '' }, {}]) {
-    const [status, { error }] = await getJson(`/api/picture-of?${new URLSearchParams(query)}`);
+    const [status, { error }] = await getJson(`/personal/api/picture-of?${new URLSearchParams(query)}`);
     assert.deepEqual([status, /is not a picture of the folders that are set$/.test(error)], [404, true], JSON.stringify(query));
   }
 });
@@ -274,4 +276,66 @@ test('GET /api/picture-of answers 404 for a file that is no picture of the folde
 test('the button that takes an excluded picture back into the deck says "Include"', async () => {
   const script = (await get('/settings.js'))[2];
   assert.match(script, /button\('secondary', 'Include', \(\) => include\(picture\)\)/);
+});
+
+// ---- Several decks, each at its own address ----
+
+const names = async () => (await getJson('/api/decks'))[1].decks.map((deck) => deck.name);
+
+test('the page at / is where decks are added and taken away', async () => {
+  const [status, type, page] = await get('/');
+  assert.deepEqual([status, type], [200, 'text/html; charset=utf-8']);
+  assert.match(page, /<script type="module" src="\/decks\.js">/);
+});
+
+test('GET /api/decks lists the decks by their names', async () => {
+  assert.deepEqual(await getJson('/api/decks'), [200, { decks: [{ name: 'personal' }] }]);
+});
+
+test('POST /api/decks adds a deck, which has pages and settings of its own at its address', async () => {
+  assert.deepEqual(await post('/api/decks', { name: 'work' }), [200, { decks: [{ name: 'personal' }, { name: 'work' }] }]);
+  for (const page of ['/work/', '/work/settings', '/work/view', '/work/manifest.webmanifest']) assert.equal((await get(page))[0], 200, page);
+  assert.deepEqual(await getJson('/work/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true }]);
+  // What is set in one deck is not set in the other, and a picture is had at the address of its deck.
+  await put('/work/api/settings', { pictureDirs: ['holiday'], secondsPerPicture: 20 });
+  assert.deepEqual((await getJson('/work/api/deck'))[1], { pictures: ['/work/api/picture?folder=0&path=a.jpg'], secondsPerPicture: 20, shuffle: true });
+  assert.deepEqual(await get('/work/api/picture?folder=0&path=a.jpg'), [200, 'image/jpeg', 'the picture holiday/a.jpg']);
+  assert.equal((await getJson('/personal/api/deck'))[1].secondsPerPicture, 5);
+});
+
+test('what the screens of one deck show is not what those of another show', async () => {
+  await post('/work/api/showing', { picture: '/work/api/picture?folder=0&path=a.jpg' });
+  assert.deepEqual((await getJson('/work/api/showing'))[1].pictures, [{ file: fileOfA, picture: '/work/api/picture?folder=0&path=a.jpg' }]);
+  assert.deepEqual((await getJson('/personal/api/showing'))[1].pictures.map((each) => each.picture), [A]);
+  // A picture is said to show at the address of the deck that shows it.
+  assert.equal((await post('/work/api/showing', { picture: A }))[0], 400);
+});
+
+test('a name that cannot be a deck\'s, or is taken, answers 400 with the reason', async () => {
+  for (const [name, why] of [['My Deck', /name of a deck is part of its address/], ['api', /api cannot be the name of a deck/], ['work', /There is a deck called work already/], [undefined, /name/]]) {
+    const [status, { error }] = await post('/api/decks', { name });
+    assert.deepEqual([status, why.test(error)], [400, true], String(name));
+  }
+  assert.deepEqual(await names(), ['personal', 'work']);
+});
+
+test('the address of a deck without the / at its end leads to the one with it', async () => {
+  const answer = await fetch(`${base}/personal`, { redirect: 'manual' });
+  assert.deepEqual([answer.status, answer.headers.get('location')], [308, '/personal/']);
+  assert.equal((await fetch(`${base}/nowhere`, { redirect: 'manual' })).status, 404);
+});
+
+test('DELETE /api/decks takes a deck away: its addresses are gone, the pictures are not', async () => {
+  assert.deepEqual(await send('DELETE', '/api/decks', { name: 'work' }), [200, { decks: [{ name: 'personal' }] }]);
+  for (const address of ['/work/', '/work/settings', '/work/api/deck', '/work/api/settings', '/work/api/picture?folder=0&path=a.jpg']) {
+    const [status, , text] = await get(address);
+    assert.deepEqual([status, text], [404, '{"error":"There is no deck called work"}'], address);
+  }
+  assert.equal(existsSync(fileOfA), true);
+  const [status, { error }] = await send('DELETE', '/api/decks', { name: 'work' });
+  assert.deepEqual([status, error], [400, 'There is no deck called work']);
+});
+
+test('what was at the top before there were decks is no longer there', async () => {
+  for (const address of ['/settings', '/view', '/api/deck', '/api/settings', '/manifest.webmanifest']) assert.equal((await get(address))[0], 404, address);
 });

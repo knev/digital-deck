@@ -1,7 +1,9 @@
-// The page of the deck: shows the pictures one after the other, on the one page. The address of the
-// page stays as it is: a picture is changed in the page, and what is changed under
-// Settings reaches a page that is open without it being loaded from anywhere else.
-import { $, api } from '/ui.js';
+// The page of a deck: shows its pictures one after the other, on the one page. The
+// address of the page stays as it is: a picture is changed in the page, and what is
+// changed under Settings reaches a page that is open without it being loaded from
+// anywhere else. The page is at the deck's address (/personal/), and what it asks the
+// server for is written from there: api/deck is /personal/api/deck.
+import { $, api, deckName } from '/ui.js';
 import { openSequence } from '/sequence.js';
 
 // How often the page asks what there is to show. It is how a screen that nobody touches
@@ -55,7 +57,7 @@ async function show(address) {
   showing = address;
   // The server is told, for the Settings page to list what the screens show. (The page
   // goes on showing pictures whether that was heard or not.)
-  api('POST', '/api/showing', { picture: address }).catch(() => {});
+  api('POST', 'api/showing', { picture: address }).catch(() => {});
   return true;
 }
 
@@ -101,7 +103,7 @@ async function refresh() {
       return;
     }
     version = running;
-    said = await api('GET', '/api/deck');
+    said = await api('GET', 'api/deck');
   } catch (error) {
     // The server answered, and said why there is nothing to show (a folder that is not
     // there). When it did not answer at all (it is being started anew, say), the page
@@ -190,5 +192,7 @@ $('full-screen').onclick = toggleFullScreen;
 // A double click on the picture does the same as the full screen button.
 for (const layer of layers) layer.ondblclick = toggleFullScreen;
 
+// The tab is called as the deck is.
+document.title = `${deckName()} · Digital Deck`;
 wake();
 keepFresh();

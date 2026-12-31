@@ -1,14 +1,13 @@
-// What is set about the deck on this computer, kept in its settings file: the folders the
-// pictures are in, how long each picture is shown, whether they are shuffled, and which
-// pictures are left out. And the deck that is made of it: the pictures of those folders,
-// and the file of each.
+// What is set about a deck on this computer: the folders the pictures are in, how long
+// each picture is shown, whether they are shuffled, and which pictures are left out. And
+// the deck that is made of it: the pictures of those folders, and the file of each.
+// Where the settings are kept is said by who opens them (see decks.js).
 import { lstatSync, statSync } from 'node:fs';
 import { mkdir, rename } from 'node:fs/promises';
 import { dirname, join, sep } from 'node:path';
 import { FileBody } from './http.js';
 import { resolveDir, withFoldersIn } from './paths.js';
 import { PICTURE_TYPES, endingOf, picturesIn, pictureAt } from './pictures.js';
-import { openSettingsFile } from './settings-file.js';
 import { ValidationError, invalid } from './validation.js';
 
 // The settings: what each is until it is set, whether a value can be one, and what to say
@@ -49,12 +48,16 @@ const DELETED_DIR = '.digital-deck-deleted';
 
 const isDirectory = (path) => Boolean(statSync(path, { throwIfNoEntry: false })?.isDirectory());
 
-// `path` is the settings file; `baseDir`, `homeDir` and `env` are what a written folder is
+// The names of the settings of a deck.
+export const SETTING_NAMES = Object.keys(SETTINGS);
+
+// `settings` is where the settings are kept: what is written there under a name (`value`),
+// a way to change some of it (`change`), and what it is, for saying where something wrong
+// was found (`where`). `baseDir`, `homeDir` and `env` are what a written folder is
 // resolved with. `converters` is what converts the pictures that a browser cannot show
 // (see converters.js).
-export function openDeckSettings({ path, baseDir, homeDir, env, converters }) {
+export function openDeckSettings({ settings, baseDir, homeDir, env, converters }) {
   const locate = (written) => resolveDir(written, { baseDir, homeDir, env });
-  const settings = openSettingsFile(path);
 
   // The endings of the files that are pictures here now: those a browser shows, and those
   // that a tool of this computer converts. The others are passed over.
@@ -65,7 +68,7 @@ export function openDeckSettings({ path, baseDir, homeDir, env, converters }) {
   const stored = () => Object.fromEntries(Object.entries(SETTINGS).map(([name, { unset, fits, form }]) => {
     const written = settings.value(name);
     if (written === undefined) return [name, unset];
-    if (!fits(written)) throw new Error(`The settings file ${settings.path} has a ${name} that cannot be one. ${form}`);
+    if (!fits(written)) throw new Error(`${settings.where} has a ${name} that cannot be one. ${form}`);
     return [name, written];
   }));
 

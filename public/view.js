@@ -15,7 +15,7 @@ function say(message) {
 async function start() {
   try {
     // The server says where the picture of that file is to be had: only a picture of the folders is.
-    const { picture } = await api('GET', `/api/picture-of?${new URLSearchParams({ file })}`);
+    const { picture } = await api('GET', `api/picture-of?${new URLSearchParams({ file })}`);
     $('picture').onerror = () => say('This picture could not be shown.');
     $('picture').src = picture;
     $('picture').hidden = false;

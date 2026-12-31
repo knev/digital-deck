@@ -20,11 +20,12 @@ const CHROMES = [
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
 ].filter(Boolean);
 
-// The pages of Digital Deck, and on some, what to click to see more of the page's script run.
-// A step is a selector to click; one that is not there (or hidden) is passed over.
+// The pages of Digital Deck: the page of the decks, and of each deck its own two. On some,
+// what to click to see more of the page's script run: a step is a selector to click; one
+// that is not there (or hidden) is passed over.
 const BASE = 'http://127.0.0.1:3300';
 const EDIT_THEN_CANCEL = ['.row-tools .secondary', '.row-tools .link'];
-const PAGES = [['/'], ['/settings', EDIT_THEN_CANCEL]];
+const pagesOf = (decks) => [['/'], ...decks.flatMap(({ name }) => [[`/${name}/`], [`/${name}/settings`, EDIT_THEN_CANCEL]])];
 
 const args = process.argv.slice(2);
 const shots = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null;
@@ -114,9 +115,9 @@ async function check({ send, listeners }, url, steps = []) {
 // The pages to check: those given, or the pages of Digital Deck, which has to be running.
 async function pagesToCheck() {
   if (given.length > 0) return given.map((url) => [url, []]);
-  const up = await fetch(BASE, { signal: AbortSignal.timeout(3000) }).then((answer) => answer.ok, () => false);
-  if (!up) throw new Error(`Digital Deck is not running at ${BASE}: start it with npm start, or name the pages to check`);
-  return PAGES.map(([path, steps = []]) => [BASE + path, steps]);
+  const decks = await fetch(`${BASE}/api/decks`, { signal: AbortSignal.timeout(3000) }).then((answer) => (answer.ok ? answer.json() : null), () => null);
+  if (decks === null) throw new Error(`Digital Deck is not running at ${BASE}: start it with npm start, or name the pages to check`);
+  return pagesOf(decks.decks).map(([path, steps = []]) => [BASE + path, steps]);
 }
 
 const pages = await pagesToCheck();

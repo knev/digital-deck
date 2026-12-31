@@ -84,18 +84,26 @@ export function editThenSave(fields, save) {
   return el('div', { className: 'row-tools start' }, [edit, cancel, store, said]);
 }
 
-const NAV = [
-  ['Digital Deck', [['Pictures', '/']]],
-  ['Manage', [['Settings', '/settings']]],
-];
+// The deck that a page is of: the name its address starts with (/personal/settings is of
+// personal). Null on the page of the decks, at /.
+export function deckName() {
+  const [, first] = location.pathname.split('/');
+  return first === '' ? null : decodeURIComponent(first);
+}
 
-// Puts the navigation left of <main>; `current` is the address of the page shown.
-export function mountShell(current) {
-  const menu = el('nav', { className: 'sidebar' }, NAV.flatMap(([group, links]) => [
+// The way to what is not of one deck.
+const APP = ['Digital Deck', [['Decks', '/']]];
+
+// Puts the navigation left of <main>: on a page of a deck, that deck's pages by its name,
+// and under them the way to the decks.
+export function mountShell() {
+  const deck = deckName();
+  const nav = deck === null ? [APP] : [[deck, [['Pictures', `/${deck}/`], ['Settings', `/${deck}/settings`]]], APP];
+  const menu = el('nav', { className: 'sidebar' }, nav.flatMap(([group, links]) => [
     el('div', { className: 'nav-group', textContent: group }),
     ...links.map(([label, href]) => {
       const link = el('a', { textContent: label, href });
-      if (href === current) link.setAttribute('aria-current', 'page');
+      if (href === location.pathname) link.setAttribute('aria-current', 'page');
       return link;
     }),
   ]));

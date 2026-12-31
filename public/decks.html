@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Digital Deck</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/decks.js"></script>
+</head>
+<body>
+<main>
+  <header class="page-head">
+    <h1>Decks</h1>
+  </header>
+  <p id="notice" class="notice" role="alert" hidden></p>
+  <!-- The decks there are: each with the way to its pictures and to its Settings, and the button that takes it away. -->
+  <div class="panel">
+    <section class="split">
+      <div class="about">
+        <h2>Decks</h2>
+        <p class="muted">Each deck shows the pictures of its own folders, at an address of its own.</p>
+        <p class="muted"><strong>Remove</strong> takes a deck away with its settings. The pictures and their folders are not touched.</p>
+      </div>
+      <div class="fields wide">
+        <ul id="decks" class="pictures"></ul>
+        <p id="decks-none" class="hint small" hidden>There is no deck yet. Add one below.</p>
+      </div>
+    </section>
+  </div>
+  <form id="add-form" class="panel" novalidate>
+    <section class="split">
+      <div class="about">
+        <h2>Add a deck</h2>
+        <p class="muted">The name of a deck is part of its address: small letters, digits and dashes, such as personal or work-2.</p>
+      </div>
+      <div class="fields">
+        <label>Name <input id="deck-name" class="field" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32"></label>
+        <div class="row-tools start"><button type="submit" class="primary">Add</button></div>
+      </div>
+    </section>
+  </form>
+  <!-- Under it all: the version of the app that is running. -->
+  <p id="version" class="muted small version"></p>
+</main>
+</body>
+</html>

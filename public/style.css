@@ -88,6 +88,9 @@ main > .version { margin: 0; padding: 4px 24px 24px; text-align: right; }
 .path.one-line { display: flex; min-width: 0; white-space: pre; overflow-wrap: normal; }
 .path.one-line .start { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .path.one-line .end { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* The address of a deck, in the list of the decks. */
+.what a.path { color: var(--accent); text-decoration: none; }
+.what a.path:hover { text-decoration: underline; }
 /* (A link that is a button: Open.) */
 .picture-tools a.secondary { display: inline-flex; align-items: center; color: var(--ink); text-decoration: none; }
 

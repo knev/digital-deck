@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { openDeckSettings } from '../src/deck-settings.js';
 import { openConverters } from '../src/converters.js';
+import { openSettingsFile } from '../src/settings-file.js';
 import { ValidationError } from '../src/validation.js';
 import { FAKES, folderOfTools } from './fake-tools.js';
 
@@ -21,7 +22,7 @@ function computer(files = [], tools = {}) {
   }
   const path = join(root, 'settings.json');
   const converters = openConverters({ searchPath: folderOfTools(tools), directory: copies });
-  return { root, home, photos, copies, path, converters, settings: openDeckSettings({ path, baseDir: root, homeDir: home, env: { PHOTOS: photos }, converters }) };
+  return { root, home, photos, copies, path, converters, settings: openDeckSettings({ settings: openSettingsFile(path), baseDir: root, homeDir: home, env: { PHOTOS: photos }, converters }) };
 }
 const written = (path) => JSON.parse(readFileSync(path, 'utf8'));
 // What a person can correct, with a message that says `what`.

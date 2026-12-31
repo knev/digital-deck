@@ -105,3 +105,43 @@ test('a browser that goes away while a file is being sent does not stop the serv
 test('a file whose kind is not known cannot be a static address', () => {
   assert.throws(() => asset('./notes.txt', import.meta.url), /notes\.txt/);
 });
+
+// ---- Addresses with a part that varies, and answers that lead elsewhere ----
+
+test('a part of a route written with a colon stands for whatever is there, and the handler is given it by that name', async () => {
+  const routes = {
+    'GET /:deck/api/thing': (req, url, { deck }) => [200, { deck }],
+    'GET /:deck/': (req, url, { deck }) => [200, { page: deck }],
+    'PUT /:deck/things/:thing': (req, url, parts) => [200, parts],
+  };
+  await serving(routes, async (base) => {
+    assert.deepEqual(await (await fetch(`${base}/personal/api/thing`)).json(), { deck: 'personal' });
+    assert.deepEqual(await (await fetch(`${base}/work/`)).json(), { page: 'work' });
+    assert.deepEqual(await (await fetch(`${base}/a%20b/things/7`, { method: 'PUT' })).json(), { deck: 'a b', thing: '7' });
+    // Nothing stands for nothing, and a part is one part.
+    assert.equal((await fetch(`${base}//api/thing`)).status, 404);
+    assert.equal((await fetch(`${base}/personal/more/api/thing`)).status, 404);
+    assert.equal((await fetch(`${base}/personal/api/thing`, { method: 'DELETE' })).status, 405);
+  });
+});
+
+test('a route that is written out comes before one with a part that varies', async () => {
+  const routes = {
+    'GET /:deck/api/thing': () => [200, 'of a deck'],
+    'GET /api/thing': () => [200, 'of the app'],
+    'GET /:deck': (req, url, { deck }) => [200, `the deck ${deck}`],
+  };
+  await serving(routes, async (base) => {
+    assert.equal(await (await fetch(`${base}/api/thing`)).json(), 'of the app');
+    assert.equal(await (await fetch(`${base}/personal`)).json(), 'the deck personal');
+    // A static address is the file it serves, whatever a route would make of it.
+    assert.match((await fetch(`${base}/page`)).headers.get('content-type'), /javascript/);
+  });
+});
+
+test('an answer can come with headers, such as where to go instead', async () => {
+  await serving({ 'GET /:deck': (req, url, { deck }) => [308, {}, { location: `/${deck}/` }] }, async (base) => {
+    const answer = await fetch(`${base}/personal`, { redirect: 'manual' });
+    assert.deepEqual([answer.status, answer.headers.get('location')], [308, '/personal/']);
+  });
+});
