@@ -106,7 +106,8 @@ main > .version { margin: 0; padding: 4px 24px 24px; text-align: right; }
 .pictures.compact > li { min-height: 26px; margin: 0 -6px; padding: 0 6px; border-radius: 4px; }
 .pictures.compact > li:hover { background: #f1efec; }
 .pictures.compact .picture-tools { gap: 16px; }
-.pictures.compact .link { padding: 0; font-size: 13px; text-decoration: none; cursor: pointer; }
+/* (The words are of the colour that the words on the buttons are.) */
+.pictures.compact .link { padding: 0; color: var(--ink); font-size: 13px; text-decoration: none; cursor: pointer; }
 .pictures.compact .link:hover { text-decoration: underline; }
 /* A picture drawn small, whole, on black as on the screen. */
 .thumb { flex: none; width: 96px; height: 64px; border-radius: 4px; background: #000; object-fit: contain; }

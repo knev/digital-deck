@@ -351,6 +351,8 @@ test('the excluded pictures are listed close together, a line of text each: what
   assert.match(style, /\.pictures\.compact \{[^}]*gap: 0;/);
   const [, high] = /\.pictures\.compact > li \{[^}]*min-height: (\d+)px;/.exec(style);
   assert.ok(Number(high) <= 28, high);
+  // The words are of the colour that the words on the buttons are.
+  assert.match(style, /\.pictures\.compact \.link \{[^}]*color: var\(--ink\);/);
   // The row under the pointer is marked: its words are far from its file.
   assert.match(style, /\.pictures\.compact > li:hover \{[^}]*background:/);
   const script = (await get('/settings.js'))[2];
