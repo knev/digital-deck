@@ -559,7 +559,7 @@ test('under Timing the Ken Burns effect is on one line: a field for the zoom, fo
   const line = /<div class="row one-line">([\s\S]*?)<\/div>/.exec(timing)[1];
   // The field comes first, and after it its name over what it is a number of.
   const fields = [...line.matchAll(/<label class="beside"><input id="([a-z-]+)"[^>]*> <span class="wrapped">([^<]+)<br>([^<]+)<\/span><\/label>/g)].map(([, id, name, unit]) => [id, name, unit]);
-  assert.deepEqual(fields, [['ken-burns-zoom', 'zoom', 'percent'], ['ken-burns-horizontal', 'horizontal', 'px/s'], ['ken-burns-vertical', 'vertical', 'px/s']]);
+  assert.deepEqual(fields, [['ken-burns-zoom', 'zoom', '%'], ['ken-burns-horizontal', 'horizontal', 'px/s'], ['ken-burns-vertical', 'vertical', 'px/s']]);
   assert.match(timing, /Ken Burns<\/div>\s*<div class="row one-line">[\s\S]*<div class="hints">[\s\S]*<div id="timing-buttons">/);
   const style = (await get('/style.css'))[2];
   assert.match(style, /\.row\.one-line \{[^}]*flex-wrap: nowrap/);
