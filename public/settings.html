@@ -27,12 +27,26 @@
           <!-- Where each folder is on this computer and how many pictures it holds, or what is wrong with it. -->
           <ul id="folders-where" class="where small" role="status"></ul>
           <p class="hint small">A full path, a path relative to the app's folder, ~ for your home folder, or $VAR from the environment. A space in a path needs no quotes; a path that is in quotes is read without them.</p>
-          <p id="counted" class="hint small"></p>
+          <p class="hint small">Hidden files and folders (their names start with a dot) are left out, and links are not followed. Which files are pictures is said under Supported file types.</p>
         </div>
         <div id="folders-buttons"></div>
       </div>
     </section>
   </form>
+  <!-- Nothing to set here: which kinds of file are pictures on this computer, and what it has to convert the others with, as that was found. -->
+  <div class="panel">
+    <section class="split">
+      <div class="about">
+        <h2>Supported file types</h2>
+        <p class="muted">The kinds of file that are pictures here, by the ending of their names. Some a browser shows as they are. HEIC pictures (a phone's) and RAW pictures (a camera's) it cannot show: of those Digital Deck shows a JPEG copy, which a tool of this computer makes when a picture is first asked for. The pictures themselves are not changed.</p>
+      </div>
+      <div class="fields">
+        <!-- The kinds that are shown as they are; then each kind that is converted, with the tool that does it here, or with what it takes. -->
+        <ul id="converters" class="where kinds small" role="status"></ul>
+        <p id="copies" class="hint small"></p>
+      </div>
+    </section>
+  </div>
   <!-- What the screens showed last: to exclude or to delete a picture that was just seen. -->
   <div class="panel">
     <section class="split">
@@ -56,20 +70,6 @@
       <div class="fields">
         <ul id="excluded" class="pictures"></ul>
         <p id="excluded-none" class="hint small" hidden>No picture is excluded.</p>
-      </div>
-    </section>
-  </div>
-  <!-- Nothing to set here: what this computer has to convert pictures with, as it was found. -->
-  <div class="panel">
-    <section class="split">
-      <div class="about">
-        <h2>Other kinds of picture</h2>
-        <p class="muted">A browser cannot show HEIC pictures (a phone's) or RAW pictures (a camera's). Digital Deck shows a JPEG copy of them, which a tool of this computer makes when a picture is first asked for. The pictures themselves are not changed.</p>
-      </div>
-      <div class="fields">
-        <!-- Each kind with the tool that converts it here, or with what it takes. -->
-        <ul id="converters" class="where kinds small" role="status"></ul>
-        <p id="copies" class="hint small"></p>
       </div>
     </section>
   </div>
