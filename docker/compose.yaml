@@ -28,8 +28,10 @@ services:
       # (see the volumes below). Digital Deck leaves it out of what it says and keeps: a
       # picture folder is written under Settings as the server has it (/home/you/Pictures).
       DECK_MAPPED_PREFIX: "${DECK_MAPPED_PREFIX:-/mapped-dirs}"
-      # Where Browse on the Settings page starts: the top of what is handed over.
-      DECK_BROWSE_FROM: /
+      # Where Browse on the Settings page starts: where the pictures are, in the folder
+      # numbered 0, by its path on the server. (Up from there leads through the folders
+      # it is in, to the top of what is handed over, where the other folders are found.)
+      DECK_BROWSE_FROM: "${DECK_MAPPED_DIRECTORY_0}"
     volumes:
       # The folder Digital Deck keeps its settings file in. Where that is on the server is
       # DECK_DIR, which ./compose says: digital-deck in the configuration folder of the

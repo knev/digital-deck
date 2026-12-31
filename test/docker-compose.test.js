@@ -239,9 +239,10 @@ test('up to four folders of the server are handed to the container, named in .en
   }
   // They are handed over to be written to: Exclude keeps its list in the picture folder, and Delete moves the file there.
   for (const mount of mounts) assert.doesNotMatch(mount, /:ro"$/, mount);
-  // Digital Deck is told the folder they are under, which it leaves out of what it says and keeps; and Browse starts at the top of what is handed over.
+  // Digital Deck is told the folder they are under, which it leaves out of what it says and keeps.
   assert.match(composeFile, /^\s*DECK_MAPPED_PREFIX: "\$\{DECK_MAPPED_PREFIX:-\/mapped-dirs\}"$/m);
-  assert.match(composeFile, /^\s*DECK_BROWSE_FROM: \/$/m);
+  // Browse on a Settings page starts where the pictures are: in the folder numbered 0, by its path on the server. (Not at the top of what is handed over, which is some folders above it, each with one folder in it.)
+  assert.match(composeFile, /^\s*DECK_BROWSE_FROM: "\$\{DECK_MAPPED_DIRECTORY_0\}"$/m);
   // Nothing is called as it was before.
   assert.doesNotMatch(composeFile, /DECK_PICTURES|\/pictures|mapped-dir-\d/);
 });
