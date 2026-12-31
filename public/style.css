@@ -99,18 +99,20 @@ main > .version { margin: 0; padding: 4px 24px 24px; text-align: right; }
 .pictures { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
 .pictures:empty { display: none; }
 .pictures > li { display: flex; align-items: center; gap: 12px; }
-/* A list that may be long (the excluded pictures) is no higher than ten of its rows and
-   half of the eleventh, which says that there are more: the rest is scrolled to. (The
+/* A list that may be long (the excluded pictures) is no higher than seven of its rows and
+   half of the eighth, which says that there are more: the rest is scrolled to. (The
    room around it is for the mark of what has the focus, and of the row under the
    pointer, which would be cut off.) */
-.pictures.scrolls { max-height: 279px; overflow-y: auto; padding: 3px 6px; margin: -3px -6px; }
+.pictures.scrolls { max-height: 284px; overflow-y: auto; padding: 3px 6px; margin: -3px -6px; }
 /* (A row keeps its height where there are more than fit.) */
 .pictures.scrolls > li { flex: none; }
-/* Rows close together, a line of text each. What can be done with a row is a word to
-   press at its right end, not a button, which is as high as two lines; the row under the
-   pointer is marked, its words being far from its file. */
+/* Rows close together: the file of a picture and, right under it, the list that names
+   it, which are nearer to each other than to the rows above and below. What can be done
+   with a row is a word to press at its right end, not a button, which would make the row
+   higher; the row under the pointer is marked, its words being far from its file. */
 .pictures.compact { gap: 0; }
 .pictures.compact > li { min-height: 26px; margin: 0 -6px; padding: 0 6px; border-radius: 4px; }
+.pictures.compact .what { gap: 1px; padding: 4px 0; }
 .pictures.compact > li:hover { background: #f1efec; }
 .pictures.compact .picture-tools { gap: 16px; }
 /* (The words are of the colour that the words on the buttons are.) */
@@ -135,6 +137,9 @@ main > .version { margin: 0; padding: 4px 24px 24px; text-align: right; }
 /* A file on one line: its start gives way, with "…", where there is no room for all of
    it; its end, the name of the file, stays (and gives way only when it is all there is). */
 .path.one-line { display: flex; min-width: 0; white-space: pre; overflow-wrap: normal; }
+/* The list that names an excluded picture, under the file of the picture: smaller, and
+   in a lighter grey than what else the page says in grey. */
+.path.of-list { font-size: 11px; color: #94929b; }
 .path.one-line .start { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .path.one-line .end { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 /* The address of a deck, in the list of the decks. */

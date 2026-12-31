@@ -24,8 +24,9 @@ const HOLDS = 'a list of pictures, each as its path in the folder: ["blurred.jpg
 // which no part is hidden (which is also every way of writing "here" and "up").
 export const canBeListed = (name) => typeof name === 'string' && name.split('/').every((part) => part !== '' && !isHidden(part));
 
-// The list in `directory`: where it is, the pictures it names, in the order they were put
-// on it, and when it was written. Null when the folder has none. A list that cannot be
+// The list in `directory`: where it is (the folder, and the file that the list is), the
+// pictures it names, in the order they were put on it, and when it was written. Null when
+// the folder has none. A list that cannot be
 // one is something to correct: it is said which, and it is left as it is.
 export function listIn(directory) {
   const file = join(directory, EXCLUDED_LIST);
@@ -41,7 +42,7 @@ export function listIn(directory) {
     invalid(`The list of excluded pictures ${file} cannot be read: ${error.message}. It holds ${HOLDS}`);
   }
   if (!Array.isArray(names) || !names.every(canBeListed)) invalid(`The list of excluded pictures ${file} does not hold ${HOLDS}`);
-  return { directory, names, writtenMs: found.mtimeMs };
+  return { directory, file, names, writtenMs: found.mtimeMs };
 }
 
 // A list is written anew with every change. One that names nothing is taken away.

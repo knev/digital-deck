@@ -66,7 +66,7 @@ test('what is excluded is kept in the picture folder, not with a deck: it is exc
   await decks.get('personal').settings.exclude(join(root, 'holiday', 'a.jpg'));
   assert.deepEqual((await decks.get('personal').settings.deck()).pictures, []);
   assert.deepEqual((await decks.get('work').settings.deck()).pictures, [{ folder: 0, path: 'b.jpg' }]);
-  assert.deepEqual(await decks.get('work').settings.excluded(), [{ file: join(root, 'holiday', 'a.jpg'), folder: 1, path: 'a.jpg' }]);
+  assert.deepEqual(await decks.get('work').settings.excluded(), [{ file: join(root, 'holiday', 'a.jpg'), folder: 1, path: 'a.jpg', lists: [join(root, 'holiday', '.digital-deck-excluded')] }]);
   assert.deepEqual(written(path), { decks: { personal: { pictureDirs: ['holiday'] }, work: { pictureDirs: ['office', 'holiday'] } } });
   await decks.get('work').settings.include(join(root, 'holiday', 'a.jpg'));
   assert.deepEqual((await decks.get('personal').settings.deck()).pictures, [{ folder: 0, path: 'a.jpg' }]);

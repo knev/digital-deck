@@ -87,10 +87,13 @@ export function createServer({ decks, version }) {
     const withAddress = ({ file, folder, path }) => ({ file, picture: folder === null ? null : addressOf({ folder, path }) });
     return handler({ ...deck, pictureAt, addressOf, withAddress }, req, url);
   };
+  // An excluded picture as the Settings page is given it: as any picture, and with the
+  // lists that name it, each as the file it is.
+  const excludedWith = (withAddress) => (picture) => ({ ...withAddress(picture), lists: picture.lists });
   // The settings as the Settings page is given them: with whether the deck has a PIN, never the PIN.
-  const described = ({ excluded, ...others }, { name, withAddress }) => ({ ...others, excluded: excluded.map(withAddress), hasPin: decks.locked(name) });
+  const described = ({ excluded, ...others }, { name, withAddress }) => ({ ...others, excluded: excluded.map(excludedWith(withAddress)), hasPin: decks.locked(name) });
   // The pictures of a deck that are excluded now.
-  const excludedOf = async ({ settings, withAddress }) => ({ excluded: (await settings.excluded()).map(withAddress) });
+  const excludedOf = async ({ settings, withAddress }) => ({ excluded: (await settings.excluded()).map(excludedWith(withAddress)) });
 
   const routes = {
     // The pages ask for it again and again: with another version the page of a deck loads itself anew.

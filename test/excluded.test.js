@@ -31,6 +31,8 @@ test('a picture that is put on the list of its folder is named by it, as its pat
   assert.deepEqual(written(directory), ['day 2/b.png', 'a.jpg']);
   assert.deepEqual(listIn(directory).names, ['day 2/b.png', 'a.jpg']);
   assert.equal(listIn(directory).directory, directory);
+  // (And the file that the list is.)
+  assert.equal(listIn(directory).file, listOf(directory));
   // The file is one that a person can read and write: a name on each line.
   assert.equal(readFileSync(listOf(directory), 'utf8'), '[\n  "day 2/b.png",\n  "a.jpg"\n]\n');
 });

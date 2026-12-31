@@ -176,9 +176,10 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
 
   // The excluded pictures of `folders` (each as `look` tells it): every file that a list
   // names, with where it is among the folders (nowhere, when it is no picture of its
-  // folder: not there any more, or in a folder of it that is not meant). They come in the
-  // order they were excluded in, as far as that is known: the lists by when they were
-  // written, the pictures of a list as it has them. A file that two lists name comes once.
+  // folder: not there any more, or in a folder of it that is not meant), and with the
+  // lists that name it, each as the file it is. They come in the order they were excluded
+  // in, as far as that is known: the lists by when they were written, the pictures of a
+  // list as it has them. A file that two lists name comes once, with both.
   function excludedOf(folders) {
     const lists = folders.flatMap((folder, index) => (folder.lists ?? []).map((list) => ({ list, folder: index })))
       .sort((a, b) => a.list.writtenMs - b.list.writtenMs);
@@ -187,8 +188,9 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
     for (const { list, folder } of lists) {
       for (const file of filesNamedBy([list])) {
         const path = file.slice(folders[folder].directory.length + 1).split(sep).join('/');
+        const lists = [...(named.get(file)?.lists ?? []), list.file];
         named.delete(file);
-        named.set(file, picturesOf[folder].has(path) ? { file, folder, path } : { file, folder: null, path: null });
+        named.set(file, picturesOf[folder].has(path) ? { file, folder, path, lists } : { file, folder: null, path: null, lists });
       }
     }
     return [...named.values()];

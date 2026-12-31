@@ -65,14 +65,22 @@ const opens = (picture, looks, inside = []) => el('a', { ...looks, href: `view?$
 const openIt = (picture) => opens(picture, { className: 'link', textContent: 'Open' });
 const openThumb = (picture) => (picture.picture === null ? thumb(picture) : opens(picture, { className: 'thumb-link', title: 'Open' }, [thumb(picture)]));
 
-// A picture in a list: the file it is, on one line (with a word about it under that, when
-// there is one to say), and at the right edge the buttons for what can be done with it;
-// before them, where `drawn` says so, what the picture looks like, which opens it.
-function pictureRow(picture, note, buttons, { drawn }) {
-  const what = [onOneLine(picture.file)];
-  if (note !== null) what.push(el('span', { className: 'hint small', textContent: note }));
-  return el('li', {}, [...(drawn ? [openThumb(picture)] : []), el('div', { className: 'what' }, what), el('div', { className: 'picture-tools' }, buttons)]);
+// A picture in a list: the file it is, on one line, with what there is to say of it
+// `under` that; and at the right edge the buttons for what can be done with it; before
+// them, where `drawn` says so, what the picture looks like, which opens it.
+function pictureRow(picture, under, buttons, { drawn }) {
+  return el('li', {}, [...(drawn ? [openThumb(picture)] : []), el('div', { className: 'what' }, [onOneLine(picture.file), ...under]), el('div', { className: 'picture-tools' }, buttons)]);
 }
+// A word about a picture, under its file.
+const word = (textContent) => el('span', { className: 'hint small', textContent });
+// The list that names an excluded picture (the file it is, at the top of a picture
+// folder), under the file of the picture: a path on one line as that is, smaller and
+// lighter, being of less weight.
+const listPath = (list) => {
+  const path = onOneLine(list);
+  path.classList.add('of-list');
+  return path;
+};
 const button = (className, textContent, onclick) => el('button', { type: 'button', className, textContent, onclick });
 
 // Does what a button asks for, and says so on the page when it could not be done.
@@ -91,8 +99,8 @@ function showExcluded({ excluded }) {
   // They are kept in the order they were excluded in: the one excluded last comes first
   // here, at the top of a list that is only a few rows high.
   $('excluded').replaceChildren(...[...excluded].reverse().map((picture) => (picture.picture === null
-    ? pictureRow(picture, 'This file is not a picture of the folders any more.', [button('link', 'Take off the list', () => include(picture))], { drawn: false })
-    : pictureRow(picture, null, [openIt(picture), button('link', 'Include', () => include(picture))], { drawn: false }))));
+    ? pictureRow(picture, [...picture.lists.map(listPath), word('This file is not a picture of the folders any more.')], [button('link', 'Take off the list', () => include(picture))], { drawn: false })
+    : pictureRow(picture, picture.lists.map(listPath), [openIt(picture), button('link', 'Include', () => include(picture))], { drawn: false }))));
   $('excluded-count').textContent = excluded.length === 1 ? '1 picture is excluded.' : `${excluded.length} pictures are excluded, the one excluded last first.`;
   $('excluded-count').hidden = excluded.length === 0;
   $('excluded-none').hidden = excluded.length > 0;
@@ -106,7 +114,7 @@ async function showShown() {
   const asText = JSON.stringify(pictures);
   if (asText === shownNow) return;
   shownNow = asText;
-  $('shown').replaceChildren(...pictures.map((picture, place) => pictureRow(picture, place === 0 ? 'The latest.' : null, [
+  $('shown').replaceChildren(...pictures.map((picture, place) => pictureRow(picture, place === 0 ? [word('The latest.')] : [], [
     button('secondary', 'Exclude', () => exclude(picture)),
     button('secondary', 'Delete', () => remove(picture)),
   ], { drawn: true })));

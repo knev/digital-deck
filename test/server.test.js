@@ -181,7 +181,8 @@ test('what is no picture of the deck cannot be said to show', async () => {
 
 test('POST /personal/api/excluded leaves a picture out of the deck, and DELETE /personal/api/excluded takes it in again', async () => {
   const [status, { excluded }] = await post('/personal/api/excluded', { file: fileOfA });
-  assert.deepEqual([status, excluded], [200, [{ file: fileOfA, picture: A }]]);
+  // (Each with the list that names it: the file at the top of its picture folder.)
+  assert.deepEqual([status, excluded], [200, [{ file: fileOfA, picture: A, lists: [join(root, 'holiday', '.digital-deck-excluded')] }]]);
   // It is not of the deck, nor among the pictures shown last; it is still to be had, for the Settings page to show.
   assert.equal((await getJson('/personal/api/deck'))[1].pictures.includes(A), false);
   assert.deepEqual((await getJson('/personal/api/showing'))[1].pictures.map((each) => each.file), [fileOfC]);
@@ -254,7 +255,7 @@ test('an excluded picture that is gone is listed without an address to have it a
   writeFileSync(file, 'a picture');
   await post('/personal/api/excluded', { file });
   renameSync(file, join(root, 'short-lived.jpg'));
-  assert.deepEqual((await getJson('/personal/api/settings'))[1].excluded, [{ file, picture: null }]);
+  assert.deepEqual((await getJson('/personal/api/settings'))[1].excluded, [{ file, picture: null, lists: [join(root, 'holiday', '.digital-deck-excluded')] }]);
   assert.deepEqual(await send('DELETE', '/personal/api/excluded', { file }), [200, { excluded: [] }]);
 });
 
@@ -346,7 +347,7 @@ test('under On screen a picture is listed as an excluded one is: its file on one
   for (const list of ['shown', 'excluded']) assert.match(page, new RegExp(`<div class="fields wide">\\s*${over[list]}\\s*<ul id="${list}" class="pictures[^"]*"></ul>`), list);
   // A file is on one line in a list, its middle giving way where there is no room: there is no other way to list one.
   const script = (await get('/settings.js'))[2];
-  assert.match(script, /const what = \[onOneLine\(picture\.file\)\];/);
+  assert.match(script, /el\('div', \{ className: 'what' \}, \[onOneLine\(picture\.file\), \.\.\.under\]\)/);
   assert.doesNotMatch(script, /wrapped/);
 });
 
@@ -361,7 +362,21 @@ test('the list of the excluded pictures is no higher than a few rows, however ma
   assert.match(script, /\$\('excluded-count'\)\.textContent = /);
 });
 
-test('the excluded pictures are listed close together, a line of text each: what can be done with one is a word to press, not a button', async () => {
+test('under the file of each excluded picture is the list that names it, smaller and in a lighter grey: the file .digital-deck-excluded of its picture folder', async () => {
+  const script = (await get('/settings.js'))[2];
+  // Each list that names the picture, as a path on one line, as the file is.
+  assert.match(script, /picture\.lists\.map\(listPath\)/);
+  assert.match(script, /const listPath = \(list\) => \{\s*const path = onOneLine\(list\);\s*path\.classList\.add\('of-list'\);\s*return path;\s*\};/);
+  const style = (await get('/style.css'))[2];
+  const [, size, colour] = /\.path\.of-list \{[^}]*font-size: (\d+)px;[^}]*color: (#[0-9a-f]{6});/.exec(style);
+  // Smaller than the file over it (13), and lighter than what is said in grey elsewhere on the page.
+  assert.ok(Number(size) < 13, size);
+  const [, muted] = /--muted: (#[0-9a-f]{6});/.exec(style);
+  const light = (hex) => [1, 3, 5].reduce((sum, at) => sum + parseInt(hex.slice(at, at + 2), 16), 0);
+  assert.ok(light(colour) > light(muted), `${colour} is not lighter than ${muted}`);
+});
+
+test('the excluded pictures are listed close together, the file and under it the list that names it: what can be done with one is a word to press, not a button', async () => {
   const page = (await get('/personal/settings'))[2];
   assert.match(page, /<ul id="excluded" class="pictures scrolls compact"><\/ul>/);
   const style = (await get('/style.css'))[2];
@@ -369,6 +384,9 @@ test('the excluded pictures are listed close together, a line of text each: what
   assert.match(style, /\.pictures\.compact \{[^}]*gap: 0;/);
   const [, high] = /\.pictures\.compact > li \{[^}]*min-height: (\d+)px;/.exec(style);
   assert.ok(Number(high) <= 28, high);
+  // A file and the list under it are one: they are closer to each other than to the rows above and below.
+  const [, between, around] = /\.pictures\.compact \.what \{[^}]*gap: (\d+)px;[^}]*padding: (\d+)px 0;/.exec(style);
+  assert.ok(Number(between) < 2 * Number(around), `${between} between, ${around} above and below`);
   // The words are of the colour that the words on the buttons are.
   assert.match(style, /\.pictures\.compact \.link \{[^}]*color: var\(--ink\);/);
   // The row under the pointer is marked: its words are far from its file.
