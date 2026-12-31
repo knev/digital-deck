@@ -391,6 +391,19 @@ test('the Settings page has a button to browse for a folder, which is for when F
   assert.match((await get('/style.css'))[2], /\.pictures\.browse-folders:empty \{[^}]*display: flex;/);
 });
 
+test('the button to browse for a folder is to the right of the box of the folders, at the right edge, as the buttons of the lists are', async () => {
+  const page = (await get('/personal/settings'))[2];
+  const folders = page.slice(page.indexOf('<h2>Picture folders</h2>'), page.indexOf('<h2>Supported file types</h2>'));
+  // As wide as there is room, as the lists are; the box and the button in one row, under what the box is called.
+  assert.match(folders, /<div class="fields wide">\s*<div class="group">\s*<label for="picture-dirs">Folders<\/label>\s*<div class="with-tool">\s*<textarea id="picture-dirs"[^>]*><\/textarea>\s*(<!--[\s\S]*?-->\s*)?<button type="button" id="browse" class="secondary" disabled>Browse…<\/button>\s*<\/div>/);
+  const style = (await get('/style.css'))[2];
+  assert.match(style, /\.with-tool \{[^}]*display: flex;/);
+  // The box takes the room there is, which puts the button at the right edge.
+  assert.match(style, /\.with-tool > \.field \{[^}]*flex: 1 1 0;/);
+  // What is said under the box stays as wide as it is easy to read.
+  assert.match(style, /\.fields\.wide > \.hints \{[^}]*max-width: 620px;/);
+});
+
 // ---- Several decks, each at its own address ----
 
 const names = async () => (await getJson('/api/decks'))[1].decks.map((deck) => deck.name);

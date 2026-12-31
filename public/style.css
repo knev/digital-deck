@@ -45,6 +45,13 @@ textarea.field { resize: vertical; line-height: 1.6; }
 .field.amount { width: 8em; }
 /* What a number is a number of, beside its field. */
 .unit-words { padding-bottom: 10px; font-size: 15px; }
+/* A field with a button to the right of it: the field takes the room there is, which
+   puts the button at the right edge, and the button stands at the top of the field. */
+.with-tool { display: flex; align-items: flex-start; gap: 12px; }
+.with-tool > .field { flex: 1 1 0; min-width: 0; }
+.with-tool > .secondary { flex: none; height: 32px; font-size: 13px; }
+/* (What is said under a field is no wider than is easy to read, where the field is.) */
+.fields.wide > .hints { max-width: 620px; }
 /* Fields that belong together, under what they are of. */
 .group { display: flex; flex-direction: column; gap: 8px; }
 .label { font-size: 15px; font-weight: 500; }
