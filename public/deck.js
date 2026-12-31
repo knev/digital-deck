@@ -4,7 +4,7 @@
 // anywhere else. The page is at the deck's address (/personal/), and what it asks the
 // server for is written from there: api/deck is /personal/api/deck.
 import { $, api, deckName } from '/ui.js';
-import { openSequence } from '/sequence.js';
+import { markOf, openSequence } from '/sequence.js';
 import { motion } from '/motion.js';
 
 // How often the page asks what there is to show, which has the server look through the
@@ -74,6 +74,47 @@ function move(layer) {
   movements.set(layer, both);
 }
 
+// ---- The round that is on, as the browser remembers it ----
+
+// Shuffled, each picture comes once before any comes again: a round. A page that is
+// loaded anew goes on with the round that was on, and does not start one: the browser
+// remembers the pictures that were shown in it, each by a short mark (see sequence.js),
+// for each deck by itself. (A browser that keeps nothing for a page, as a private window
+// may not, has every load start a round.)
+const roundPlace = `digital-deck.round.${deckName()}`;
+// The mark of a picture: of its address without the key of the deck, which is not the
+// picture's, and is another once the PIN is.
+function markOfPicture(address) {
+  const url = new URL(address, location.href);
+  url.searchParams.delete('key');
+  return markOf(url.pathname + url.search);
+}
+// Those of `pictures` that the browser remembers as shown in the round that is on.
+function remembered(pictures) {
+  let written;
+  try {
+    written = localStorage.getItem(roundPlace);
+  } catch (error) {
+    // The browser keeps nothing for this page.
+    return [];
+  }
+  if (written === null) return [];
+  // What is there is what this page wrote: a list of marks. What is anything else is not
+  // made do with (see where this is asked for).
+  const marks = JSON.parse(written);
+  if (!Array.isArray(marks) || marks.some((mark) => typeof mark !== 'string')) throw new Error('it is not a list of marks');
+  const shown = new Set(marks);
+  return pictures.filter((picture) => shown.has(markOfPicture(picture)));
+}
+// Has the browser remember `pictures` as those shown in the round that is on.
+function remember(pictures) {
+  try {
+    localStorage.setItem(roundPlace, JSON.stringify(pictures.map(markOfPicture)));
+  } catch (error) {
+    // The browser keeps nothing for this page, or has no room: the round is this page's alone.
+  }
+}
+
 // Lets the picture that shows have its time, and then shows the next; while the deck is
 // paused, it stays.
 function giveTime() {
@@ -102,6 +143,8 @@ async function show(address) {
   layer.classList.add('showing');
   front = 1 - front;
   showing = address;
+  // The browser is told how far the round has come, for a page that is loaded anew.
+  if (sequence !== null) remember(sequence.shown());
   // The server is told, for the Settings page to list what the screens show. (The page
   // goes on showing pictures whether that was heard or not.)
   api('POST', 'api/showing', { picture: address }).catch(() => {});
@@ -169,8 +212,21 @@ async function refresh() {
     stop('There are no pictures to show. Choose the picture folders under Settings.');
     return;
   }
+  // The round that is on is gone on with, and not started anew: with what this page
+  // showed in it, or, where the page has no order yet (it was just loaded), with what the
+  // browser remembers of it.
+  let shown;
+  try {
+    shown = sequence === null ? remembered(deck.pictures) : sequence.shown();
+  } catch (error) {
+    // What the browser holds is not what this page wrote there. It is not made do with:
+    // the page says so, and asks again later.
+    deck = null;
+    stop(`What this browser remembers of the pictures that were shown is not what Digital Deck wrote there (${error.message}). Clear what the browser keeps for this address, and load the page again.`);
+    return;
+  }
   $('message').hidden = true;
-  sequence = openSequence({ pictures: deck.pictures, shuffle: deck.shuffle, after: showing, were });
+  sequence = openSequence({ pictures: deck.pictures, shuffle: deck.shuffle, after: showing, were, shown });
   // The picture that shows stays for its time, as long as it is still one of the deck.
   // One that is not (it was excluded, or deleted) gives way at once.
   if (showing !== null && deck.pictures.includes(showing)) giveTime();

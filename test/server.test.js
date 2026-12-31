@@ -221,7 +221,20 @@ test('the page of a deck asks every few seconds whether something of the deck wa
   const [, seconds] = /const CHANGES_SECONDS = (\d+);/.exec(script);
   assert.ok(Number(seconds) >= 1 && Number(seconds) <= 5);
   assert.match(script, /api\('GET', 'api\/changes'\)/);
-  assert.match(script, /openSequence\(\{ pictures: deck\.pictures, shuffle: deck\.shuffle, after: showing, were \}\)/);
+  assert.match(script, /openSequence\(\{ pictures: deck\.pictures, shuffle: deck\.shuffle, after: showing, were, shown \}\)/);
+});
+
+test('the page of a deck goes on with the round that is on: with what it showed, when the deck is changed, and with what the browser remembers of it, when the page is loaded anew', async () => {
+  const script = (await get('/deck.js'))[2];
+  assert.match(script, /import \{ markOf, openSequence \} from '\/sequence\.js';/);
+  // What this page showed in the round, where it has an order; what the browser remembers, where it has none yet.
+  assert.match(script, /shown = sequence === null \? remembered\(deck\.pictures\) : sequence\.shown\(\);/);
+  // Kept in the browser, for each deck by itself, at each picture that is shown.
+  assert.match(script, /localStorage\.getItem\(roundPlace\)/);
+  assert.match(script, /localStorage\.setItem\(roundPlace, /);
+  assert.match(script, /const roundPlace = `digital-deck\.round\.\$\{deckName\(\)\}`;/);
+  // A picture is remembered without the key of the deck, which is not the picture's.
+  assert.match(script, /searchParams\.delete\('key'\)/);
 });
 
 test('what cannot be excluded, or is not excluded, answers 400 with the reason', async () => {
