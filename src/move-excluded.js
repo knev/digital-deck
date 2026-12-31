@@ -11,12 +11,16 @@
 // take (DECK_SETTINGS names another), and it can be run again.
 import { join, sep } from 'node:path';
 import { config } from './config.js';
+import { openDisk } from './disk.js';
 import { EXCLUDED_LIST, canBeListed, putOnList } from './excluded.js';
 import { resolveDir, withFoldersIn } from './paths.js';
 import { openSettingsFile } from './settings-file.js';
 import { ValidationError } from './validation.js';
 
-const { path, baseDir, homeDir, env } = config.settings;
+const { path, baseDir, homeDir, env, mappedPrefix } = config.settings;
+// (Where the pictures are mapped under a folder, as in a container, the files are named
+// without it, as Digital Deck names them: see disk.js.)
+const disk = openDisk(mappedPrefix);
 const isPlain = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const say = (line) => console.log(line);
 
@@ -58,7 +62,7 @@ function move(files, places) {
     }
     const list = join(found.directory, EXCLUDED_LIST);
     try {
-      putOnList(found.directory, found.at);
+      putOnList(found.directory, found.at, disk);
       lists.add(list);
     } catch (error) {
       // A list that cannot be one says so itself; what the file system refuses has a code.

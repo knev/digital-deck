@@ -41,18 +41,18 @@ refuse() {
 }
 
 # The folders of pictures were called DECK_PICTURES and DECK_PICTURES_1 to _3, and were
-# /pictures and /pictures-1 to /pictures-3 in the container. One that is still named so,
+# /pictures and /pictures-1 to /pictures-3 in Digital Deck. One that is still named so,
 # in .env or where this is called, would not be handed to the container at all, and
 # nothing would say so: it is said here.
 called_before() {
   if [ -n "$(said "$1")" ] || [ -n "$(printenv "$1" || true)" ]; then
-    refuse "$1 is called $2 now, and the folder is $3 in the container (the picture folders of the decks are written so under Settings). Call it so in docker/.env."
+    refuse "$1 is called $2 now. Call it so in docker/.env. And the folder is not $3 in Digital Deck any more: a picture folder is written under Settings by the path it has on the server."
   fi
 }
-called_before DECK_PICTURES DECK_MAPPED_DIRECTORY_0 /mapped-dir-0
-called_before DECK_PICTURES_1 DECK_MAPPED_DIRECTORY_1 /mapped-dir-1
-called_before DECK_PICTURES_2 DECK_MAPPED_DIRECTORY_2 /mapped-dir-2
-called_before DECK_PICTURES_3 DECK_MAPPED_DIRECTORY_3 /mapped-dir-3
+called_before DECK_PICTURES DECK_MAPPED_DIRECTORY_0 /pictures
+called_before DECK_PICTURES_1 DECK_MAPPED_DIRECTORY_1 /pictures-1
+called_before DECK_PICTURES_2 DECK_MAPPED_DIRECTORY_2 /pictures-2
+called_before DECK_PICTURES_3 DECK_MAPPED_DIRECTORY_3 /pictures-3
 
 # There are four folders, numbered 0 to 3 (compose.yaml hands those to the container). One
 # that is named with another number, in .env or where this is called, would not be handed
@@ -67,6 +67,23 @@ for name in $(named_folders); do
     *) refuse "$name is not one of the folders that are handed to the container: they are DECK_MAPPED_DIRECTORY_0 to DECK_MAPPED_DIRECTORY_3. For a fifth folder there is the file compose.override.yaml (see the README)." ;;
   esac
 done
+
+# A folder is in the container by the path it has on the server, under one folder there,
+# and that path is the one it has in Digital Deck: so it has to be named by its full
+# path, and so has the folder of the container. (What .env says goes before what is said
+# where this is called, as "docker compose" has it.)
+full_path() {
+  value=$(said "$1")
+  if [ -z "$value" ]; then value=$(printenv "$1" || true); fi
+  case $value in
+    ''|/*) ;;
+    *) refuse "$1 has to name a folder by its full path, from / on: \"$value\" is not one. $2" ;;
+  esac
+}
+for number in 0 1 2 3; do
+  full_path "DECK_MAPPED_DIRECTORY_$number" 'It is the path of the folder on the server, and the path it has in Digital Deck.'
+done
+full_path DECK_MAPPED_PREFIX 'It is the folder of the container that the folders of the server are handed over under.'
 
 # Who this runs as, and who called: not the same when it was called with sudo.
 me=$(id -u)

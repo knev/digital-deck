@@ -156,6 +156,27 @@ test('a deck that is renamed takes what it has shown with it, and of a deck that
   assert.equal(existsSync(keptAt(path, 'home')), false);
 });
 
+test('where the folders of a server are mapped under a folder, every deck has its picture folders by the paths of the server', async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'deck-decks-mapped-')));
+  for (const file of ['mapped-dirs/TorrentSync/Fotos/a.jpg', 'mapped-dirs/srv/office/b.jpg']) {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(join(root, file), file);
+  }
+  mkdirSync(join(root, 'copies'));
+  const decks = openDecks({ path: join(root, 'settings.json'), baseDir: '/app', homeDir: '/home/node', env: {}, converters: openConverters({ searchPath: folderOfTools(), directory: join(root, 'copies') }), mappedPrefix: join(root, 'mapped-dirs'), browseFrom: '/' });
+  decks.add('personal');
+  decks.add('work');
+  await decks.get('personal').settings.set({ pictureDirs: ['/TorrentSync/Fotos'] });
+  await decks.get('work').settings.set({ pictureDirs: ['/srv/office'] });
+  assert.deepEqual((await decks.get('personal').settings.playable()).pictures, [{ file: '/TorrentSync/Fotos/a.jpg', folder: 0, path: 'a.jpg' }]);
+  assert.deepEqual((await decks.get('work').settings.playable()).pictures, [{ file: '/srv/office/b.jpg', folder: 0, path: 'b.jpg' }]);
+  assert.deepEqual((await decks.get('work').settings.foldersIn('')).folders.map((folder) => folder.directory), ['/srv', '/TorrentSync']);
+  // What a deck has shown is kept by those paths too.
+  assert.equal(await ask(decks.get('personal')), '/TorrentSync/Fotos/a.jpg');
+  decks.close();
+  assert.deepEqual(written(join(root, 'settings.playing.personal.json')), { times: { '/TorrentSync/Fotos/a.jpg': 1 }, round: ['/TorrentSync/Fotos/a.jpg'] });
+});
+
 test('each deck counts by itself what is set of it', async () => {
   const { decks } = computer({ files: ['holiday/a.jpg'] });
   decks.add('personal');

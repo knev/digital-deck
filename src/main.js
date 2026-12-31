@@ -1,5 +1,5 @@
 import { accessSync, constants, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { config } from './config.js';
 import { openConverters } from './converters.js';
 import { openDecks } from './decks.js';
@@ -23,6 +23,14 @@ try {
   accessSync(toWrite, constants.W_OK);
 } catch {
   refuse(`${toWrite} cannot be written to by the user Digital Deck runs as: the settings could not be changed.`);
+}
+
+// Where the pictures are mapped under a folder (in a container: see disk.js), the folder
+// has to be there: one that is not, is a container that was handed nothing.
+const { mappedPrefix } = config.settings;
+if (mappedPrefix !== '') {
+  if (!isAbsolute(mappedPrefix)) refuse(`DECK_MAPPED_PREFIX has to name a folder by its full path: ${mappedPrefix} is not one.`);
+  if (!statSync(mappedPrefix, { throwIfNoEntry: false })?.isDirectory()) refuse(`The folder ${mappedPrefix}, which the pictures are mapped under (DECK_MAPPED_PREFIX), does not exist.`);
 }
 
 // The copies of the pictures that are converted are kept in a folder of Digital Deck's

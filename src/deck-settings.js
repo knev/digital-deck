@@ -3,9 +3,8 @@
 // the pictures of those folders that are not excluded, and the file of each. Which
 // pictures are excluded is kept in the picture folders themselves (see excluded.js).
 // Where the settings are kept is said by who opens them (see decks.js).
-import { lstatSync, statSync } from 'node:fs';
-import { mkdir, rename } from 'node:fs/promises';
 import { dirname, join, sep } from 'node:path';
+import { PLAIN_DISK } from './disk.js';
 import { EXCLUDED_LIST, filesNamedBy, listsOver, putOnList, takeOffLists } from './excluded.js';
 import { foldersIn } from './folders.js';
 import { FileBody } from './http.js';
@@ -71,8 +70,6 @@ const EXCLUDED_BEFORE = 'excluded';
 // Its name starts with a dot, so what is in it is hidden: no picture of the folder.
 const DELETED_DIR = '.digital-deck-deleted';
 
-const isDirectory = (path) => Boolean(statSync(path, { throwIfNoEntry: false })?.isDirectory());
-
 // The names of the settings of a deck.
 export const SETTING_NAMES = Object.keys(SETTINGS);
 
@@ -86,9 +83,13 @@ export const SETTING_NAMES = Object.keys(SETTINGS);
 // deck was changed, and `picturesChanged` each time a picture was excluded, taken in
 // again or deleted: that is so for whoever shows the folder, not for this deck alone.
 // (Where none is given, `changed` is told of that too.) `browseFrom` is the folder that
-// looking for a folder starts in: the home folder, until another is named.
-export function openDeckSettings({ settings, baseDir, homeDir, env, converters, foldersAllowed = () => {}, changed = () => {}, picturesChanged = changed, browseFrom = homeDir }) {
+// looking for a folder starts in: the home folder, until another is named. `disk` is the
+// disk as Digital Deck sees the pictures on it (see disk.js): where the folders of a
+// server are mapped under a folder, a path is one of the server all the way, here and in
+// what is said and kept, and the disk knows where it really is.
+export function openDeckSettings({ settings, baseDir, homeDir, env, converters, foldersAllowed = () => {}, changed = () => {}, picturesChanged = changed, browseFrom = homeDir, disk = PLAIN_DISK }) {
   const locate = (written) => resolveDir(written, { baseDir, homeDir, env });
+  const isDirectory = (path) => Boolean(disk.statSync(path, { throwIfNoEntry: false })?.isDirectory());
 
   // The endings of the files that are pictures here now: those a browser shows, and those
   // that a tool of this computer converts. The others are passed over.
@@ -132,8 +133,8 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
     const withProblem = (problem) => ({ written, ...at, pictures: null, problem });
     if (!isDirectory(at.directory)) return withProblem(`The folder ${at.directory} does not exist`);
     try {
-      const pictures = await picturesIn(at.directory, endings, at);
-      return { written, ...at, pictures, lists: listsOver(at.directory, pictures, at), problem: null };
+      const pictures = await picturesIn(at.directory, endings, { ...at, disk });
+      return { written, ...at, pictures, lists: listsOver(at.directory, pictures, { ...at, disk }), problem: null };
     } catch (error) {
       if (error instanceof ValidationError) return withProblem(error.message);
       // What the file system refuses (no permission, a disk that is gone) has a code.
@@ -168,7 +169,7 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
       for (const [folder, at] of places.entries()) {
         if (at === null || !file.startsWith(at.directory + sep)) continue;
         const path = file.slice(at.directory.length + 1).split(sep).join('/');
-        if (await pictureAt(at.directory, path, endings, at) !== null) return { file, folder, path, excluded: filesNamedBy(listsOver(at.directory, [path], at)).includes(file) };
+        if (await pictureAt(at.directory, path, endings, { ...at, disk }) !== null) return { file, folder, path, excluded: filesNamedBy(listsOver(at.directory, [path], { ...at, disk })).includes(file) };
       }
       return picture;
     }));
@@ -281,7 +282,7 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
     const { pictureDirs } = stored();
     if (!Number.isInteger(folder) || folder < 0 || folder >= pictureDirs.length) return null;
     const { directory, ...which } = place(pictureDirs[folder]);
-    return pictureAt(directory, at, await pictureEndings(), which);
+    return pictureAt(directory, at, await pictureEndings(), { ...which, disk });
   }
 
   // What to send for that picture; null when there is none. A picture that a browser
@@ -291,7 +292,8 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
     const found = await fileOf(folder, at);
     if (found === null) return null;
     const type = PICTURE_TYPES[endingOf(found)];
-    return type ? new FileBody(found, type) : new FileBody(await converters.converted(found), 'image/jpeg');
+    // (What is sent, and what is converted, is the file where it really is.)
+    return type ? new FileBody(disk.real(found), type) : new FileBody(await converters.converted(disk.real(found)), 'image/jpeg');
   }
 
   // The picture at `file`, which has to be one of the folders that are set.
@@ -308,7 +310,7 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
     if (excluded) return;
     const directory = locate(stored().pictureDirs[folder]);
     try {
-      putOnList(directory, at);
+      putOnList(directory, at, disk);
     } catch (error) {
       // What the file system refuses (a folder that may only be read) has a code.
       if (typeof error.code !== 'string') throw error;
@@ -319,7 +321,7 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
   // Takes `file` off those of `lists` that name it, and says whether one did.
   function offTheLists(lists, file) {
     try {
-      return takeOffLists(lists, file);
+      return takeOffLists(lists, file, disk);
     } catch (error) {
       if (typeof error.code !== 'string') throw error;
       return invalid(`${file} could not be taken off the list of the excluded pictures of its folder: ${error.message}`);
@@ -341,12 +343,12 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
     const { folder, path: at } = await pictureOfTheFolders(file);
     const { directory, ...which } = place(stored().pictureDirs[folder]);
     const to = join(directory, DELETED_DIR, ...at.split('/'));
-    if (lstatSync(to, { throwIfNoEntry: false })) invalid(`${file} is among the deleted already, as ${to}: move that one away first`);
+    if (disk.lstatSync(to, { throwIfNoEntry: false })) invalid(`${file} is among the deleted already, as ${to}: move that one away first`);
     // The lists that count for it are looked for while it is still a picture of its folder.
-    const lists = listsOver(directory, [at], which);
+    const lists = listsOver(directory, [at], { ...which, disk });
     try {
-      await mkdir(dirname(to), { recursive: true });
-      await rename(file, to);
+      await disk.mkdir(dirname(to), { recursive: true });
+      await disk.rename(file, to);
     } catch (error) {
       // What the file system refuses (a folder that may only be read) has a code.
       if (typeof error.code !== 'string') throw error;
@@ -360,7 +362,7 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
   // Looks into a folder of this computer, for a picture folder to be chosen by going to
   // it (see folders.js): the folder at `written`, a full path, or the one that looking
   // starts in, where none is named. The pictures counted are those of this deck.
-  const lookInto = async (written) => foldersIn(written === '' ? browseFrom : written, await pictureEndings());
+  const lookInto = async (written) => foldersIn(written === '' ? browseFrom : written, await pictureEndings(), disk);
 
   // What changes the deck says so once it is done (and not when it was refused), to
   // whoever is to be told of it (`tell`).

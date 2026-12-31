@@ -233,7 +233,7 @@ The Settings page shows, under *Supported file types*, which tool converts each 
 
 ## Who can reach it
 
-- `npm start` answers on this computer only (`127.0.0.1`). `DECK_HOST` names another address to listen on (`0.0.0.0` for all of them), `PORT` another port. `DECK_BROWSE_FROM` names the folder that *Browse…* on a Settings page starts in, where that is not to be the home folder.
+- `npm start` answers on this computer only (`127.0.0.1`). `DECK_HOST` names another address to listen on (`0.0.0.0` for all of them), `PORT` another port. `DECK_BROWSE_FROM` names the folder that *Browse…* on a Settings page starts in, where that is not to be the home folder. `DECK_MAPPED_PREFIX` names a folder that all the pictures are under, as they are in a container (see [Digital Deck on a server](#digital-deck-on-a-server)): the paths of picture folders are then written, said and kept without it, and nothing outside it is to be seen.
 - **Digital Deck has no login.** Whoever can reach its address can add a deck and set which folders it shows: any folder that the user Digital Deck runs as can read, except the folders of a deck with a PIN. Of those folders it gives out pictures only, never other files. *Browse…* on a Settings page tells the names of the folders that this user can look into, anywhere on the computer, and how many pictures each has: no file, and no name of one. Whoever can reach a deck can also press its controls, for all its screens, and exclude pictures in it, which writes the list of the excluded in their folder, and delete them, which moves them into the hidden folder and erases nothing. A deck with a PIN is reached only with that PIN, which is no more than it is said to be above. Put Digital Deck on a network at home and nowhere else.
 
 ## Digital Deck on a server
@@ -241,7 +241,7 @@ The Settings page shows, under *Supported file types*, which tool converts each 
 Digital Deck can run on a server at home (with Docker) and be opened from any screen in a browser. The code is in the image. Outside it are the pictures and one folder for the settings file:
 
 ```
-/home/you/Pictures/                the pictures; in the container it is /mapped-dir-0
+/home/you/Pictures/                the pictures; in the container, /mapped-dirs/home/you/Pictures
 /home/you/.config/digital-deck/    the settings folder; in the container it is /data
   deck.settings.json               the server's settings, written from the Settings page
   deck.settings.playing.<deck>.json   what a deck has shown: one for each deck, written by Digital Deck
@@ -282,27 +282,29 @@ DECK_DIR=/home/you/.config/digital-deck
 DECK_PORT=3300
 ```
 
-- `DECK_MAPPED_DIRECTORY_0` to `DECK_MAPPED_DIRECTORY_3` are the folders the pictures are in: up to four folders of the server, wherever they are. In the container they are `/mapped-dir-0` to `/mapped-dir-3`, the number being the same. The one numbered 0 has to be named. The others that are not needed are left out: in the container such a one is an empty folder. `./compose` does not go on with a `.env` that names a folder with another number (`DECK_MAPPED_DIRECTORY_4`), which would not be handed to the container, or as the folders were called before (`DECK_PICTURES`, which is `DECK_MAPPED_DIRECTORY_0` now, and `DECK_PICTURES_1` to `_3`, which have kept their numbers; in the container they were `/pictures` and `/pictures-1` to `/pictures-3`). It says what to write. The picture folders of the decks are written with the new names under Settings.
+- `DECK_MAPPED_DIRECTORY_0` to `DECK_MAPPED_DIRECTORY_3` are the folders the pictures are in: up to four folders of the server, wherever they are, each named by its full path. The one numbered 0 has to be named; the others that are not needed are left out. `./compose` does not go on with a `.env` that names a folder with another number (`DECK_MAPPED_DIRECTORY_4`), which would not be handed to the container, that names one otherwise than by its full path, or as the folders were called before (`DECK_PICTURES`, which is `DECK_MAPPED_DIRECTORY_0` now, and `DECK_PICTURES_1` to `_3`, which have kept their numbers). It says what to write.
+- `DECK_MAPPED_PREFIX` is the folder of the container that those folders are handed over under: `/mapped-dirs` when left out, and there is seldom a reason to name another. Each folder is there by the path it has on the server: `/home/you/Pictures` is `/mapped-dirs/home/you/Pictures` in the container. Digital Deck is told the folder, and leaves it out of all that it says and keeps (see below).
 - `DECK_UID` and `DECK_GID` are the numbers of the user Digital Deck runs as, where that is not to be the one who calls `./compose`: the user whose pictures they are, who has to be able to read them, and to write in their folders for Exclude and Delete to work. `id -u them` and `id -g them` show the numbers, and `ls -ln` shows those of the pictures in the third and fourth column; 0 and 0 are root. Pictures of several users are shown where this one user can read them all.
 - `DECK_DIR` is the folder for the settings file, where it is not to be `digital-deck` in the configuration folder of that user. It is needed where the server has no home folder for the user that `DECK_UID` names: `./compose` says so. A folder that is named and is not there is made as well, as that user.
 - `DECK_PORT` is the port Digital Deck is reached at on the server. It can be left out when that is 3300. For another one, write it here (`DECK_PORT=8080`) and run `./compose up -d` again: Digital Deck is then at `http://<the server>:8080/`. In the container Digital Deck listens on 3300 whatever is written here (`PORT=3300` in `deck.Dockerfile`, which is not for changing): `compose.yaml` publishes that port of the container as `DECK_PORT` of the server (`"${DECK_PORT:-3300}:3300"`).
 
 Then Digital Deck is at `http://<the server>:3300/` from the network at home: the page of the decks. Add a deck there, `personal` say; it is at `http://<the server>:3300/personal/`, and its settings at `http://<the server>:3300/personal/settings`.
 
-- **Set the picture folders of a deck once, on its Settings page, as the container sees them:** `/mapped-dir-0/**` for all of the folder numbered 0, or one line for each folder in it that is wanted (`/mapped-dir-0/Holiday` for the pictures in that folder, `/mapped-dir-0/Family 2026/**` for those in the folders in it as well). *Browse…* on the Settings page starts in `/mapped-dir-0`, which is what `DECK_MAPPED_DIRECTORY_0` is in the container, and shows the folders that are there.
+- **A picture folder is written under Settings by the path it has on the server:** `/home/you/Pictures/**` for all of that folder, or one line for each folder in it that is wanted (`/home/you/Pictures/Holiday` for the pictures in that folder, `/home/you/Pictures/Family 2026/**` for those in the folders in it as well). *Browse…* on the Settings page starts at the top of what is handed over, and shows that and nothing else: of the container itself there is nothing to be seen, and nothing of it can be set as a picture folder.
+- **What is set of a deck does not depend on `.env`.** A deck keeps its picture folders by their paths on the server, and so do the lists of the excluded and what a deck has shown: nowhere is a name that only the container has. So a folder can be handed over as another of the four, or the folder around it can be handed over in its place (`/home/you` for `/home/you/Pictures`), and every deck finds its pictures as before. And a `.env` that was lost is written again from what the decks say: a deck whose folder is not handed over says "The folder /home/you/Pictures/Holiday does not exist", which is the folder to name. (The container sees the folders under `/mapped-dirs`; Digital Deck puts that in front only where it touches the disk: `src/disk.js`.)
 - **Exclude and Delete write in the picture folders.** Exclude keeps the list of the excluded at the top of the picture folder, and Delete moves the file into a hidden folder there. So the container is handed the pictures to write to, and the user Digital Deck runs as has to be able to write in those folders. No picture is changed. To hand the pictures over to be read only, say so in `compose.override.yaml` (the same file as below; this line takes the place of the one in `compose.yaml`), and run `./compose up -d` again. Exclude and Delete then answer that it could not be done; the lists that are in the folders still count.
   ```yaml
   services:
     deck:
       volumes:
-        - "${DECK_MAPPED_DIRECTORY_0}:/mapped-dir-0:ro"
+        - "${DECK_MAPPED_DIRECTORY_0}:/mapped-dirs${DECK_MAPPED_DIRECTORY_0}:ro"
   ```
-- **Picture folders elsewhere on the server.** The container sees only what is handed to it. A folder that is not in `DECK_MAPPED_DIRECTORY_0` is named in `.env` as `DECK_MAPPED_DIRECTORY_1`, `DECK_MAPPED_DIRECTORY_2` or `DECK_MAPPED_DIRECTORY_3`: run `./compose up -d` again, and add it under Settings by the name it has in the container (`/mapped-dir-1/**`). In *Browse…*, which starts in `/mapped-dir-0`, it is one *Up* away, beside `mapped-dir-0`. For more than four, write a file `compose.override.yaml` beside `compose.yaml` (Docker reads it by itself; it is not in git), run `./compose up -d` again, and add the folder under Settings by the name it is given there (`/mapped-dir-4`):
+- **Picture folders elsewhere on the server.** The container sees only what is handed to it. A folder that is not in `DECK_MAPPED_DIRECTORY_0` is named in `.env` as `DECK_MAPPED_DIRECTORY_1`, `DECK_MAPPED_DIRECTORY_2` or `DECK_MAPPED_DIRECTORY_3`: run `./compose up -d` again, and add it under Settings by its path on the server (`/mnt/disk2/Scans/**`). In *Browse…* it is found from the top. For more than four, write a file `compose.override.yaml` beside `compose.yaml` (Docker reads it by itself; it is not in git), with the folder under `/mapped-dirs` by its own path, and run `./compose up -d` again:
   ```yaml
   services:
     deck:
       volumes:
-        - "/mnt/disk2/Scans:/mapped-dir-4"
+        - "/mnt/disk3/Slides:/mapped-dirs/mnt/disk3/Slides"
   ```
 - **The address stays.** It is the server's name and the port. The port is `DECK_PORT` in `.env` (3300 when left out); a restart, a rebuilt container or a new version does not change it.
 - **Who can reach it.** Digital Deck has no login, and a PIN is only in front of the deck it is set on (see above). `compose.yaml` publishes the port on all of the server's addresses, which is right for a network at home and nowhere else. With Tailscale on the server, publish it on the Tailscale address only: write that address in front of the port in `compose.yaml`, `"100.x.y.z:${DECK_PORT:-3300}:3300"` (see the comment there).
@@ -329,6 +331,7 @@ src/deck-settings.js   the settings of a deck: what each may hold, the folders a
 src/excluded.js        the list of the excluded pictures that a picture folder keeps at its top
 src/move-excluded.js   run by hand, once: moves the excluded pictures that a settings file still names to the lists of their picture folders
 src/pictures.js        which files of a folder are pictures, and the file of one of them
+src/disk.js            the disk as the pictures are seen on it: in a container, the folders of the server under one folder, by the paths they have on the server
 src/folders.js         the folders in a folder, for a picture folder to be chosen by going to it
 src/converters.js      the tools that convert HEIC and RAW pictures: which there are, and the JPEG copies they make
 src/http.js            the HTTP plumbing; with paths.js, settings-file.js and validation.js

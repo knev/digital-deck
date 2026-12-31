@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { openDeckSettings } from '../src/deck-settings.js';
 import { openConverters } from '../src/converters.js';
+import { openDisk } from '../src/disk.js';
 import { openSettingsFile } from '../src/settings-file.js';
 import { ValidationError } from '../src/validation.js';
 import { FAKES, folderOfTools } from './fake-tools.js';
@@ -637,4 +638,104 @@ test('looking into the folders changes nothing of the deck', async () => {
   await settings.foldersIn('');
   await settings.foldersIn(join(home, 'Pictures'));
   assert.equal(told.times, 0);
+});
+
+// ---- The folders of a server, handed to Digital Deck under a folder of its own ----
+
+// Digital Deck as it runs in a container: the folders of the server that are handed to it
+// are under one folder (`prefix`: /TorrentSync/Fotos of the server is there as
+// TorrentSync/Fotos), and nothing else of the server is to be seen.
+function mappedComputer(files = ['TorrentSync/Fotos/b.png', 'TorrentSync/Fotos/Cool/a.jpg', 'TorrentSync/Other/c.jpg']) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'deck-mapped-')));
+  const [prefix, copies] = [join(root, 'mapped-dirs'), join(root, 'copies')];
+  mkdirSync(copies);
+  for (const file of files) {
+    mkdirSync(dirname(join(prefix, file)), { recursive: true });
+    writeFileSync(join(prefix, file), file);
+  }
+  const path = join(root, 'settings.json');
+  const settings = openDeckSettings({ settings: openSettingsFile(path), baseDir: '/app', homeDir: '/home/node', env: {}, converters: openConverters({ searchPath: folderOfTools(), directory: copies }), disk: openDisk(prefix), browseFrom: '/' });
+  return { root, prefix, path, settings };
+}
+// Nothing that is said names the folder the pictures are mapped under.
+const withoutPrefix = (prefix, said) => assert.equal(JSON.stringify(said).includes(prefix), false, JSON.stringify(said));
+
+test('with the pictures mapped under a folder, a picture folder is written, kept and told as the server has it, and its pictures are found where they really are', async () => {
+  const { settings, prefix, path } = mappedComputer();
+  const described = await settings.set({ pictureDirs: ['/TorrentSync/Fotos/**'] });
+  assert.deepEqual(described.pictureDirs, [{ written: '/TorrentSync/Fotos/**', directory: '/TorrentSync/Fotos', withFoldersIn: true, pictures: 2, problem: null }]);
+  assert.deepEqual(written(path), { pictureDirs: ['/TorrentSync/Fotos/**'] });
+  assert.deepEqual((await settings.playable()).pictures, [
+    { file: '/TorrentSync/Fotos/b.png', folder: 0, path: 'b.png' },
+    { file: '/TorrentSync/Fotos/Cool/a.jpg', folder: 0, path: 'Cool/a.jpg' },
+  ]);
+  assert.equal(await settings.fileOf(0, 'Cool/a.jpg'), '/TorrentSync/Fotos/Cool/a.jpg');
+  // The file that is sent for a picture is the one on the disk.
+  assert.equal((await settings.picture(0, 'Cool/a.jpg')).path, join(prefix, 'TorrentSync', 'Fotos', 'Cool', 'a.jpg'));
+  assert.deepEqual(await settings.pictures(['/TorrentSync/Fotos/Cool/a.jpg', '/TorrentSync/Other/c.jpg']), [
+    { file: '/TorrentSync/Fotos/Cool/a.jpg', folder: 0, path: 'Cool/a.jpg', excluded: false },
+    { file: '/TorrentSync/Other/c.jpg', folder: null, path: null, excluded: false },
+  ]);
+  withoutPrefix(prefix, [described, await settings.playable()]);
+});
+
+test('what is under the mapped folder is all there is: a folder of the computer itself is not there, by the path it has there', async () => {
+  const { settings, prefix, root } = mappedComputer();
+  for (const folder of [root, join(prefix, 'TorrentSync', 'Fotos'), '/TorrentSync/Gone']) {
+    await assert.rejects(settings.set({ pictureDirs: [folder] }), correctable(/does not exist/), folder);
+  }
+  // A way out of it that is written with .. leads nowhere but to its top.
+  await assert.rejects(settings.set({ pictureDirs: ['/TorrentSync/../../copies'] }), correctable(/The folder \/copies does not exist/));
+});
+
+test('with the pictures mapped under a folder, excluding and deleting are done where the pictures really are, and said as the server has them', async () => {
+  const { settings, prefix } = mappedComputer();
+  await settings.set({ pictureDirs: ['/TorrentSync/Fotos/**'] });
+  await settings.exclude('/TorrentSync/Fotos/Cool/a.jpg');
+  assert.deepEqual(JSON.parse(readFileSync(join(prefix, 'TorrentSync', 'Fotos', '.digital-deck-excluded'), 'utf8')), ['Cool/a.jpg']);
+  assert.deepEqual(await settings.excluded(), [{ file: '/TorrentSync/Fotos/Cool/a.jpg', folder: 0, path: 'Cool/a.jpg', lists: ['/TorrentSync/Fotos/.digital-deck-excluded'] }]);
+  assert.deepEqual((await settings.pictures(['/TorrentSync/Fotos/Cool/a.jpg']))[0].excluded, true);
+  assert.deepEqual((await settings.deck()).pictures, [{ folder: 0, path: 'b.png' }]);
+  await settings.include('/TorrentSync/Fotos/Cool/a.jpg');
+  assert.equal(existsSync(join(prefix, 'TorrentSync', 'Fotos', '.digital-deck-excluded')), false);
+
+  const movedTo = await settings.discard('/TorrentSync/Fotos/b.png');
+  assert.equal(movedTo, '/TorrentSync/Fotos/.digital-deck-deleted/b.png');
+  assert.deepEqual([existsSync(join(prefix, 'TorrentSync', 'Fotos', 'b.png')), readFileSync(join(prefix, 'TorrentSync', 'Fotos', '.digital-deck-deleted', 'b.png'), 'utf8')], [false, 'TorrentSync/Fotos/b.png']);
+  await assert.rejects(settings.discard('/TorrentSync/Other/c.jpg'), correctable(/^\/TorrentSync\/Other\/c\.jpg is not a picture of the folders/));
+});
+
+test('with the pictures mapped under a folder, what is the matter with a folder is said with the path the server has for it', { skip: process.getuid?.() === 0 }, async (t) => {
+  const { settings, prefix } = mappedComputer();
+  await settings.set({ pictureDirs: ['/TorrentSync/Fotos/**', '/TorrentSync/Other'] });
+  // A list that cannot be one; a folder that cannot be read; a folder that is gone.
+  writeFileSync(join(prefix, 'TorrentSync', 'Other', '.digital-deck-excluded'), '{}');
+  chmodSync(join(prefix, 'TorrentSync', 'Fotos', 'Cool'), 0o000);
+  t.after(() => chmodSync(join(prefix, 'TorrentSync', 'Fotos', 'Cool'), 0o700));
+  const problems = (await settings.describe()).pictureDirs.map((folder) => folder.problem);
+  assert.match(problems[0], /^The folder \/TorrentSync\/Fotos cannot be read: .*EACCES.*'\/TorrentSync\/Fotos\/Cool'/);
+  assert.match(problems[1], /^The list of excluded pictures \/TorrentSync\/Other\/\.digital-deck-excluded does not hold/);
+  withoutPrefix(prefix, problems);
+  await assert.rejects(settings.deck(), (error) => correctable(/\/TorrentSync\/Fotos cannot be read/)(error) && !error.message.includes(prefix));
+  chmodSync(join(prefix, 'TorrentSync', 'Fotos', 'Cool'), 0o700);
+  rmSync(join(prefix, 'TorrentSync', 'Other'), { recursive: true });
+  assert.equal((await settings.describe()).pictureDirs[1].problem, 'The folder /TorrentSync/Other does not exist');
+  // What cannot be written is said so too.
+  chmodSync(join(prefix, 'TorrentSync', 'Fotos'), 0o555);
+  t.after(() => chmodSync(join(prefix, 'TorrentSync', 'Fotos'), 0o755));
+  await settings.set({ pictureDirs: ['/TorrentSync/Fotos/**'] });
+  for (const refused of [settings.exclude('/TorrentSync/Fotos/b.png'), settings.discard('/TorrentSync/Fotos/b.png')]) {
+    await assert.rejects(refused, (error) => correctable(/^\/TorrentSync\/Fotos\/b\.png could not be/)(error) && !error.message.includes(prefix));
+  }
+});
+
+test('with the pictures mapped under a folder, looking for a folder goes through what is mapped, from its top, and no higher', async () => {
+  const { settings, prefix } = mappedComputer();
+  assert.deepEqual(await settings.foldersIn(''), { directory: '/', parent: null, folders: [{ name: 'TorrentSync', directory: '/TorrentSync' }], pictures: 0 });
+  assert.deepEqual(await settings.foldersIn('/TorrentSync'), { directory: '/TorrentSync', parent: '/', folders: [{ name: 'Fotos', directory: '/TorrentSync/Fotos' }, { name: 'Other', directory: '/TorrentSync/Other' }], pictures: 0 });
+  assert.deepEqual(await settings.foldersIn('/TorrentSync/Fotos'), { directory: '/TorrentSync/Fotos', parent: '/TorrentSync', folders: [{ name: 'Cool', directory: '/TorrentSync/Fotos/Cool' }], pictures: 1 });
+  // What is above the mapped folder is not looked into: a way up from the top leads to the top.
+  assert.deepEqual((await settings.foldersIn('/..')).directory, '/');
+  await assert.rejects(settings.foldersIn(prefix), (error) => correctable(/does not exist/)(error));
+  await assert.rejects(settings.foldersIn('/TorrentSync/Gone'), correctable(/^The folder \/TorrentSync\/Gone does not exist$/));
 });

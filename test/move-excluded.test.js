@@ -124,6 +124,16 @@ test('what is no list of files under "excluded" is not moved: the tool says whic
   assert.equal(existsSync(listOf(join(root, 'holiday'))), false);
 });
 
+test('where the pictures are mapped under a folder (DECK_MAPPED_PREFIX), the files are named as the server has them, and the lists are written where the folders really are', () => {
+  const { root, path } = computer(() => ({ personal: { pictureDirs: ['/holiday/**'], excluded: ['/holiday/day 2/b.png'] } }));
+  const { status, stdout, stderr } = spawnSync(process.execPath, [tool], { env: { ...process.env, DECK_SETTINGS: path, DECK_MAPPED_PREFIX: root }, encoding: 'utf8' });
+  assert.equal(status, 0, stdout + stderr);
+  assert.deepEqual(listed(join(root, 'holiday')), ['day 2/b.png']);
+  assert.deepEqual(written(path).decks.personal, { pictureDirs: ['/holiday/**'] });
+  // The list is said by the path it is seen at.
+  assert.ok(stdout.includes('  /holiday/.digital-deck-excluded') && !stdout.includes(root), stdout);
+});
+
 test('with nothing to move, the tool says so and leaves the settings file as it is; also when there is no file', () => {
   const { path } = computer((at) => ({ personal: { pictureDirs: [`${at}/holiday`] } }));
   const before = readFileSync(path, 'utf8');

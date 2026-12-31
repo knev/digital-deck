@@ -10,6 +10,7 @@
 import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { sep } from 'node:path';
 import { SETTING_NAMES, openDeckSettings } from './deck-settings.js';
+import { openDisk } from './disk.js';
 import { openListing } from './listing.js';
 import { isPin, keyFor, newSecret, openRefusals, sameKey } from './pins.js';
 import { openSettingsFile } from './settings-file.js';
@@ -40,8 +41,11 @@ const share = (a, b) => a.directory === b.directory
 // show: the same for every deck. A wrong PIN is answered after `refusalMs`. `browseFrom` is
 // the folder that looking for a picture folder starts in: the home folder, until it is named.
 // What a deck has shown is written down `keepEveryMs` after it changed, and when `close` is called.
-export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs = 1000, browseFrom = homeDir, keepEveryMs = 60_000 }) {
+// `mappedPrefix` is the folder the pictures are mapped under, where they are (see disk.js):
+// the picture folders of every deck are then written, said and kept without it.
+export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs = 1000, browseFrom = homeDir, keepEveryMs = 60_000, mappedPrefix = '' }) {
   const file = openSettingsFile(path);
+  const disk = openDisk(mappedPrefix);
   const refusals = openRefusals({ delayMs: refusalMs });
 
   // What a deck has shown (see playing.js: how often each picture came up, and the round
@@ -163,7 +167,7 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
       // that shows it: each of them counts that.
       const changes = openChanges();
       const picturesChanged = () => { for (const each of open.values()) each.changes.mark(); };
-      const settings = openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters, foldersAllowed, changed: changes.mark, picturesChanged, browseFrom });
+      const settings = openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters, foldersAllowed, changed: changes.mark, picturesChanged, browseFrom, disk });
       // The deck is played here, for all its screens (see playing.js), with what was kept
       // of it; what comes on screen is remembered for its Settings page, and what there
       // is to play is looked up no more often than it has to be (see listing.js).

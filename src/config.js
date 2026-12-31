@@ -22,6 +22,11 @@ export const config = {
     // Where Browse on the Settings page starts looking for a folder: the home folder,
     // until DECK_BROWSE_FROM names another (in a container, where the pictures are).
     browseFrom: process.env.DECK_BROWSE_FROM || homedir(),
+    // The folder that the pictures are mapped under, where Digital Deck runs in a
+    // container: the folders of the server that are handed to it are there, each by the
+    // path it has on the server (see disk.js). Nothing, where Digital Deck runs on the
+    // computer itself. (A / at its end is not part of it.)
+    mappedPrefix: (process.env.DECK_MAPPED_PREFIX || '').replace(/\/+$/, ''),
   },
   // What converts the pictures that a browser cannot show (see converters.js): where the
   // tools for it are looked for, and the temporary folder in which Digital Deck makes a

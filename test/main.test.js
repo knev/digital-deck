@@ -1,7 +1,7 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -138,6 +138,30 @@ test('Digital Deck does not start on a file of what a deck has shown that cannot
   assert.match(deck.output(), /^Digital Deck did not start\. The file .*settings\.playing\.personal\.json, which keeps what the deck personal has shown, does not hold what it has to/m);
   assert.doesNotMatch(deck.output(), /at .*\.js:\d+/);
   assert.equal(readFileSync(kept, 'utf8'), '{ "times": "many" }');
+});
+
+test('with DECK_MAPPED_PREFIX, the pictures are under that folder, and a deck has them by the paths they have without it', async () => {
+  const mapped = dir();
+  mkdirSync(join(mapped, 'TorrentSync', 'Fotos'), { recursive: true });
+  writeFileSync(join(mapped, 'TorrentSync', 'Fotos', 'a.jpg'), 'the picture a');
+  const deck = start(settingsWith({ personal: { pictureDirs: ['/TorrentSync/Fotos'] } }), { DECK_MAPPED_PREFIX: `${mapped}/` });
+  const address = await deck.up;
+  const { picture } = await (await fetch(`${address}/personal/api/playing`)).json();
+  assert.match(picture, /path=a\.jpg$/);
+  assert.equal(await (await fetch(address + picture)).text(), 'the picture a');
+  const settings = await (await fetch(`${address}/personal/api/settings`)).json();
+  assert.deepEqual(settings.pictureDirs.map(({ directory, pictures }) => [directory, pictures]), [['/TorrentSync/Fotos', 1]]);
+  assert.equal(JSON.stringify(settings).includes(mapped), false);
+});
+
+test('Digital Deck does not start when the folder the pictures are to be mapped under is not there, or is not named by its full path', async () => {
+  const gone = start(settingsWith({ personal: {} }), { DECK_MAPPED_PREFIX: join(dir(), 'gone') });
+  assert.equal(await gone.exited, 1);
+  assert.match(gone.output(), /^Digital Deck did not start\. The folder .*gone, which the pictures are mapped under \(DECK_MAPPED_PREFIX\), does not exist/m);
+  const relative = start(settingsWith({ personal: {} }), { DECK_MAPPED_PREFIX: 'mapped-dirs' });
+  assert.equal(await relative.exited, 1);
+  assert.match(relative.output(), /^Digital Deck did not start\. DECK_MAPPED_PREFIX has to name a folder by its full path/m);
+  assert.doesNotMatch(relative.output(), /at .*\.js:\d+/);
 });
 
 test('Digital Deck does not start when the folder its settings file is to be in is not there', async () => {

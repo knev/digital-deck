@@ -228,35 +228,54 @@ test('root does not make do with a user it knows nothing of: it says what to wri
 
 const composeFile = readFileSync(fileURLToPath(new URL('../docker/compose.yaml', import.meta.url)), 'utf8');
 
-test('up to four folders of the server are handed to the container, each named in .env as DECK_MAPPED_DIRECTORY_0 to _3, and each at /mapped-dir-0 to /mapped-dir-3 in the container', () => {
+test('up to four folders of the server are handed to the container, named in .env as DECK_MAPPED_DIRECTORY_0 to _3: each is there by the path it has on the server, under the one folder that DECK_MAPPED_PREFIX names', () => {
   const mounts = composeFile.split('\n').filter((line) => /^\s*- "\$\{DECK_MAPPED_DIRECTORY_\d[:}]/.test(line));
-  assert.deepEqual(mounts.map((mount) => /\$\{(DECK_MAPPED_DIRECTORY_\d)[^}]*\}:(\/mapped-dir-\d)"$/.exec(mount).slice(1)), [
-    ['DECK_MAPPED_DIRECTORY_0', '/mapped-dir-0'], ['DECK_MAPPED_DIRECTORY_1', '/mapped-dir-1'], ['DECK_MAPPED_DIRECTORY_2', '/mapped-dir-2'], ['DECK_MAPPED_DIRECTORY_3', '/mapped-dir-3'],
-  ]);
-  // The one numbered 0 has to be named: Digital Deck has nothing to show without a folder. One of the others that is not named is an empty folder.
-  assert.match(mounts[0], /\$\{DECK_MAPPED_DIRECTORY_0:\?[^}]*DECK_MAPPED_DIRECTORY_0=[^}]*\}/);
-  for (const mount of mounts.slice(1)) assert.match(mount, /:-\.\/no-pictures\}/, mount);
+  assert.equal(mounts.length, 4, mounts.join('\n'));
+  // Under /mapped-dirs, where .env names no other folder, and from there on as on the server: /TorrentSync/Fotos is /mapped-dirs/TorrentSync/Fotos.
+  assert.match(mounts[0], /^\s*- "\$\{DECK_MAPPED_DIRECTORY_0:\?[^}]*DECK_MAPPED_DIRECTORY_0=[^}]*\}:\$\{DECK_MAPPED_PREFIX:-\/mapped-dirs\}\$\{DECK_MAPPED_DIRECTORY_0\}"$/);
+  // One of the others that is not named is an empty folder, hidden there: Browse does not show it.
+  for (const number of [1, 2, 3]) {
+    assert.equal(mounts[number].trim(), `- "\${DECK_MAPPED_DIRECTORY_${number}:-./no-pictures}:\${DECK_MAPPED_PREFIX:-/mapped-dirs}\${DECK_MAPPED_DIRECTORY_${number}:-/.not-mapped-${number}}"`);
+  }
   // They are handed over to be written to: Exclude keeps its list in the picture folder, and Delete moves the file there.
   for (const mount of mounts) assert.doesNotMatch(mount, /:ro"$/, mount);
-  // Browse on a Settings page starts in the one that is always there.
-  assert.match(composeFile, /^\s*DECK_BROWSE_FROM: \/mapped-dir-0$/m);
+  // Digital Deck is told the folder they are under, which it leaves out of what it says and keeps; and Browse starts at the top of what is handed over.
+  assert.match(composeFile, /^\s*DECK_MAPPED_PREFIX: "\$\{DECK_MAPPED_PREFIX:-\/mapped-dirs\}"$/m);
+  assert.match(composeFile, /^\s*DECK_BROWSE_FROM: \/$/m);
   // Nothing is called as it was before.
-  assert.doesNotMatch(composeFile, /DECK_PICTURES|\/pictures|DECK_MAPPED_DIRECTORY_4|mapped-dir-4/);
+  assert.doesNotMatch(composeFile, /DECK_PICTURES|\/pictures|mapped-dir-\d/);
 });
 
-test('the example of .env names the folder numbered 0, and the three others as lines to take the # off', () => {
+test('the example of .env names the folder numbered 0, the three others as lines to take the # off, and the folder of the container they are under, beside the port', () => {
   const example = readFileSync(fileURLToPath(new URL('../docker/.env.example', import.meta.url)), 'utf8');
-  assert.match(example, /^DECK_MAPPED_DIRECTORY_0=\S+$/m);
+  assert.match(example, /^DECK_MAPPED_DIRECTORY_0=\/\S+$/m);
   for (const number of [1, 2, 3]) assert.match(example, new RegExp(`^#DECK_MAPPED_DIRECTORY_${number}=`, 'm'), String(number));
-  assert.doesNotMatch(example, /DECK_PICTURES|\/pictures|DECK_MAPPED_DIRECTORY_4|mapped-dir-4/);
+  assert.match(example, /^#DECK_PORT=3300\n(#[^\n]*\n)*#DECK_MAPPED_PREFIX=\/mapped-dirs$/m);
+  assert.doesNotMatch(example, /DECK_PICTURES|\/pictures|mapped-dir-\d/);
+});
+
+test('a folder is named by its full path on the server, which is also the path it has in Digital Deck: one that is not is said, and Docker is not called', () => {
+  for (const [name, value] of [['DECK_MAPPED_DIRECTORY_0', 'Pictures'], ['DECK_MAPPED_DIRECTORY_0', '~/Pictures'], ['DECK_MAPPED_DIRECTORY_2', './Scans'], ['DECK_MAPPED_DIRECTORY_3', '$HOME/Scans']]) {
+    const made = server({ env: `DECK_MAPPED_DIRECTORY_0=/home/you/Pictures\n${name}=${value}\n` });
+    const { status, output, said } = made.run(['up', '-d']);
+    assert.notEqual(status, 0, value);
+    assert.ok(output.includes(`${name} `) && /full path/.test(output), output);
+    assert.equal(said, null, value);
+  }
+  // So is the folder of the container they are under; one that is named by its full path goes on.
+  const relative = server({ env: 'DECK_MAPPED_DIRECTORY_0=/home/you/Pictures\nDECK_MAPPED_PREFIX=mapped\n' }).run(['up', '-d']);
+  assert.notEqual(relative.status, 0);
+  assert.match(relative.output, /DECK_MAPPED_PREFIX .*full path/);
+  assert.equal(server({ env: 'DECK_MAPPED_DIRECTORY_0=/home/you/My Pictures\nDECK_MAPPED_DIRECTORY_1="/mnt/disk 2/Scans"\nDECK_MAPPED_PREFIX=/srv-folders\n' }).run(['up', '-d']).status, 0);
 });
 
 test('a file .env that still names a folder as it was called before (DECK_PICTURES, DECK_PICTURES_1 to _3) is not made do with: what it is called now is said, and Docker is not called', () => {
-  for (const [before, now, at] of [['DECK_PICTURES', 'DECK_MAPPED_DIRECTORY_0', '/mapped-dir-0'], ['DECK_PICTURES_1', 'DECK_MAPPED_DIRECTORY_1', '/mapped-dir-1'], ['DECK_PICTURES_2', 'DECK_MAPPED_DIRECTORY_2', '/mapped-dir-2'], ['DECK_PICTURES_3', 'DECK_MAPPED_DIRECTORY_3', '/mapped-dir-3']]) {
+  // (With what it was in Digital Deck: a picture folder is written there by its path on the server now.)
+  for (const [before, now, was] of [['DECK_PICTURES', 'DECK_MAPPED_DIRECTORY_0', '/pictures'], ['DECK_PICTURES_1', 'DECK_MAPPED_DIRECTORY_1', '/pictures-1'], ['DECK_PICTURES_2', 'DECK_MAPPED_DIRECTORY_2', '/pictures-2'], ['DECK_PICTURES_3', 'DECK_MAPPED_DIRECTORY_3', '/pictures-3']]) {
     const made = server({ env: `DECK_MAPPED_DIRECTORY_0=/home/you/Pictures\n${before}=/mnt/disk2/Scans\n` });
     const { status, output, said } = made.run(['up', '-d']);
     assert.notEqual(status, 0, before);
-    assert.ok(output.includes(`${before} `) && output.includes(now) && output.includes(at), output);
+    assert.ok(output.includes(`${before} `) && output.includes(`${now} `) && output.includes(`${was} `) && /path it has on the server/.test(output) && !/mapped-dir-\d/.test(output), output);
     assert.equal(said, null, before);
     assert.equal(existsSync(join(made.home, '.config')), false);
   }
