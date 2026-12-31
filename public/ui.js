@@ -168,6 +168,12 @@ export function editThenSave(fields, save) {
   return el('div', { className: 'row-tools start' }, [edit, cancel, store, said]);
 }
 
+// The address of a deck, as it is shown where decks are listed: the way to its pictures.
+// It opens the deck in a tab of its own, as a deck is to be put on a screen; the tab is
+// opened as the page's own, so that it is given what the window holds: the key of a deck
+// that was unlocked there.
+export const deckAddress = (name) => el('a', { className: 'path', href: `/${name}/`, target: '_blank', rel: 'opener', textContent: `${location.origin}/${name}/` });
+
 // The way to what is not of one deck.
 const APP = ['Digital Deck', [['Decks', '/']]];
 

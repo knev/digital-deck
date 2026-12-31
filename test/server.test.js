@@ -472,7 +472,9 @@ test('a deck with a PIN is renamed only with its PIN', async () => {
 
 test('on the page of the decks the address of a deck opens the deck in a tab of its own, and a deck can be renamed there', async () => {
   const script = (await get('/decks.js'))[2];
-  assert.match(script, /className: 'path', href: `\/\$\{deck\.name\}\/`, target: '_blank'/);
+  assert.match(script, /deckAddress\(deck\.name\)/);
+  // (How the address of a deck is shown is said once, for every page that lists decks.)
+  assert.match((await get('/ui.js'))[2], /className: 'path', href: `\/\$\{name\}\/`, target: '_blank', rel: 'opener'/);
   assert.match(script, /api\('PUT', '\/api\/decks'/);
 });
 
@@ -501,4 +503,11 @@ test('on the page of the decks the way to a deck\'s pictures is its address: the
   const script = (await get('/decks.js'))[2];
   assert.doesNotMatch(script, /textContent: 'Pictures'/);
   for (const label of ['Settings', 'Rename', 'Remove']) assert.match(script, new RegExp(`textContent: '${label}'`), label);
+});
+
+test('the page for an address with nothing at it lists the decks as the page of the decks does: the address opens the deck in a tab of its own, and there is no button for its pictures', async () => {
+  const script = (await get('/missing.js'))[2];
+  assert.match(script, /deckAddress\(deck\.name\)/);
+  assert.doesNotMatch(script, /textContent: 'Pictures'/);
+  assert.match(script, /textContent: 'Settings'/);
 });

@@ -2,7 +2,7 @@
 // lists the decks there are, to go on from. The server shows it to a person who went to
 // such an address (a deck that is not there, a page that a deck has not got, or what was
 // at the top before there were decks: /settings).
-import { $, el, api, showNotice, mountShell } from '/ui.js';
+import { $, el, api, deckAddress, showNotice, mountShell } from '/ui.js';
 
 // What the address names: the deck it starts with, and what follows it.
 const [, first = '', ...rest] = location.pathname.split('/');
@@ -17,12 +17,10 @@ async function start() {
     const { decks } = await api('GET', '/api/decks');
     const isDeck = decks.some((deck) => deck.name === name);
     $('what').textContent = isDeck ? `The deck ${name} has nothing at ${after}` : `There is no deck called ${name}`;
+    // Each deck by its address, which is the way to its pictures, and the way to its Settings.
     $('decks').replaceChildren(...decks.map((deck) => el('li', {}, [
-      el('div', { className: 'what' }, [el('a', { className: 'path', href: `/${deck.name}/`, textContent: `${location.origin}/${deck.name}/` })]),
-      el('div', { className: 'picture-tools' }, [
-        el('a', { className: 'secondary', href: `/${deck.name}/`, textContent: 'Pictures' }),
-        el('a', { className: 'secondary', href: `/${deck.name}/settings`, textContent: 'Settings' }),
-      ]),
+      el('div', { className: 'what' }, [deckAddress(deck.name)]),
+      el('div', { className: 'picture-tools' }, [el('a', { className: 'secondary', href: `/${deck.name}/settings`, textContent: 'Settings' })]),
     ])));
     $('decks-none').hidden = decks.length > 0;
   } catch (error) {
