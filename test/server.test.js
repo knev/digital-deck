@@ -496,3 +496,9 @@ test('a person who goes to an address at which there is nothing is shown a page 
   assert.deepEqual(await getJson('/settings'), [404, { error: 'There is no deck called settings' }]);
   assert.equal((await get('/missing.js'))[0], 200);
 });
+
+test('on the page of the decks the way to a deck\'s pictures is its address: there is no button for it beside Settings, Rename and Remove', async () => {
+  const script = (await get('/decks.js'))[2];
+  assert.doesNotMatch(script, /textContent: 'Pictures'/);
+  for (const label of ['Settings', 'Rename', 'Remove']) assert.match(script, new RegExp(`textContent: '${label}'`), label);
+});

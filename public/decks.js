@@ -12,10 +12,10 @@ async function act(work) {
   }
 }
 
-// Each deck by its address, with a word when it has a PIN, the way to its pictures and to
-// its Settings, and Rename and Remove. The address opens the deck in a tab of its own, as
-// a deck is to be put on a screen; the tab is opened as this page's own, so that it is
-// given what this window holds: the key of a deck that was unlocked here.
+// Each deck by its address, with a word when it has a PIN, the way to its Settings, and
+// Rename and Remove. The address is the way to its pictures: it opens the deck in a tab
+// of its own, as a deck is to be put on a screen; the tab is opened as this page's own,
+// so that it is given what this window holds: the key of a deck that was unlocked here.
 function show({ decks }) {
   $('decks').replaceChildren(...decks.map((deck) => el('li', {}, [
     el('div', { className: 'what' }, [
@@ -23,7 +23,6 @@ function show({ decks }) {
       ...(deck.locked ? [el('span', { className: 'hint small', textContent: 'Has a PIN: it is asked for when the deck or its Settings are opened.' })] : []),
     ]),
     el('div', { className: 'picture-tools' }, [
-      el('a', { className: 'secondary', href: `/${deck.name}/`, textContent: 'Pictures' }),
       el('a', { className: 'secondary', href: `/${deck.name}/settings`, textContent: 'Settings' }),
       el('button', { type: 'button', className: 'secondary', textContent: 'Rename', onclick: () => rename(deck) }),
       el('button', { type: 'button', className: 'secondary', textContent: 'Remove', onclick: () => remove(deck) }),
