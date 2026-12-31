@@ -92,6 +92,15 @@ export function createServer({ decks, version }) {
       decks.add((await readJson(req))?.name);
       return [200, listed()];
     },
+    // Gives a deck another name, which is another address. (A deck with a PIN is renamed
+    // only with its PIN.)
+    'PUT /api/decks': async (req) => {
+      const { name, newName, pin } = (await readJson(req)) ?? {};
+      return withPin(async () => {
+        await decks.rename(name, newName, pin);
+        return [200, listed()];
+      });
+    },
     // (A deck with a PIN is taken away only with its PIN.)
     'DELETE /api/decks': async (req) => {
       const { name, pin } = (await readJson(req)) ?? {};

@@ -16,10 +16,11 @@ The pictures themselves are only read, with one exception that a person asks for
 
 One Digital Deck shows several decks, so that there is no need to run it more than once.
 
-- **`/` is the page of the decks:** it lists them, adds one and takes one away. A new deck has no folders yet; they are set on its Settings page.
+- **`/` is the page of the decks:** it lists them, adds one, renames one and takes one away. A new deck has no folders yet; they are set on its Settings page. The address of a deck, in the list, opens the deck in a tab of its own.
 - **A deck is at its name:** `/personal/` shows its pictures and `/personal/settings` is its Settings page. The name is part of the address, so it is small letters, digits and dashes, 32 at most, starting with a letter or a digit. `api` is not a name: it is an address of Digital Deck itself.
 - **Each deck has its own** picture folders, time per picture, order, excluded pictures, and its own list of what its screens showed last.
 - **All decks share** the tools that convert pictures and the copies they make, and the pictures on the disk: two decks may show the same folder. A picture that is excluded in one deck is still shown in the other; one that is *deleted* is moved away, and so is gone from both.
+- **Renaming a deck** gives it another address, as its name is its address: a screen that shows it has to be given the new one, and the old one answers that there is no such deck. All that was set of the deck stays, and what its screens showed is kept.
 - **Removing a deck** takes its settings away, after a question. The pictures and their folders are not touched.
 - **`/personal` without the `/` at its end** leads to `/personal/`.
 - **A deck can have a PIN** in front of it: see [A PIN in front of a deck](#a-pin-in-front-of-a-deck).
@@ -93,13 +94,13 @@ A file that holds something that cannot be is an error: Digital Deck does not st
 
 A deck can be given a PIN, on its Settings page, under *PIN*: 4 to 12 digits. The same place changes it and takes it away.
 
-**What a PIN is in front of:** the deck's pictures, its Settings, the list of what its screens showed, and the deck itself: *Remove* on the page of the decks asks for the PIN of a deck that has one. The pages of the deck are open, as they hold nothing of it: they ask for the PIN.
+**What a PIN is in front of:** the deck's pictures, its Settings, the list of what its screens showed, and the deck itself: *Rename* and *Remove* on the page of the decks ask for the PIN of a deck that has one. (After a rename the windows that were open on the deck are asked for the PIN again, at the new address: the name is part of the key.) The pages of the deck are open, as they hold nothing of it: they ask for the PIN.
 
 **When it is asked for:** once in every window that is opened on the deck (a tab is a window here).
 
 - It is not asked for again when the page is loaded anew in that window, when another version of Digital Deck runs, or when Digital Deck is started anew.
 - A window that is closed has forgotten it.
-- A tab that a page of the deck opens itself is not asked: *Open*, on the Settings page, shows a picture in a new tab, which is given the key along. A window that a person opens, by the deck's address, is asked.
+- A tab that a page opens itself is given what the window holds, the key with it, and is not asked: *Open*, on the Settings page, which shows a picture in a new tab; and the address of a deck on the page of the decks, when the deck was unlocked in that window before. A window that a person opens, by the deck's address, is asked.
 - Another PIN locks every window that was open.
 - A screen that starts by itself needs somebody to give the PIN each time its window is opened.
 

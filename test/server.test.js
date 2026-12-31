@@ -442,3 +442,42 @@ test('a tab that the Settings page opens itself, for one picture, is opened as i
   assert.match(script, /target: '_blank', rel: 'opener'/);
   assert.doesNotMatch(script, /noopener/);
 });
+
+// ---- Another name for a deck, and the way to a deck from the page of the decks ----
+
+test('PUT /api/decks gives a deck another name: it is at the new address, and no longer at the old one', async () => {
+  await post('/api/decks', { name: 'guests' });
+  await put('/guests/api/settings', { pictureDirs: ['vault'], secondsPerPicture: 7 });
+  assert.deepEqual(await put('/api/decks', { name: 'guests', newName: 'visitors' }), [200, { decks: [{ name: 'personal', locked: false }, { name: 'visitors', locked: false }] }]);
+  assert.deepEqual((await getJson('/visitors/api/deck'))[1], { pictures: ['/visitors/api/picture?folder=0&path=v.jpg'], secondsPerPicture: 7, shuffle: true });
+  assert.deepEqual(await getJson('/guests/api/deck'), [404, { error: 'There is no deck called guests' }]);
+  assert.equal((await get('/guests/'))[0], 404);
+});
+
+test('a name that the deck cannot have, or a deck that is not there, answers 400 with the reason', async () => {
+  for (const [body, why] of [[{ name: 'visitors', newName: 'personal' }, /There is a deck called personal already/], [{ name: 'visitors', newName: 'Our Visitors' }, /name of a deck is part of its address/], [{ name: 'nobody', newName: 'somebody' }, /There is no deck called nobody/], [{}, /There is no deck called undefined/]]) {
+    const [status, { error }] = await put('/api/decks', body);
+    assert.deepEqual([status, why.test(error)], [400, true], JSON.stringify(body));
+  }
+});
+
+test('a deck with a PIN is renamed only with its PIN', async () => {
+  const { key: itsKey } = (await put('/visitors/api/pin', { pin: '4711' }))[1];
+  assert.deepEqual(await put('/api/decks', { name: 'visitors', newName: 'callers' }), [401, { error: 'That is not the PIN' }]);
+  assert.deepEqual(await put('/api/decks', { name: 'visitors', newName: 'callers', pin: '4711' }), [200, { decks: [{ name: 'personal', locked: false }, { name: 'callers', locked: true }] }]);
+  // The key that was given at the old name opens nothing at the new one.
+  assert.equal((await withKey(itsKey, 'GET', '/callers/api/deck'))[0], 401);
+  assert.deepEqual(await send('DELETE', '/api/decks', { name: 'callers', pin: '4711' }), [200, { decks: [{ name: 'personal', locked: false }] }]);
+});
+
+test('on the page of the decks the address of a deck opens the deck in a tab of its own, and a deck can be renamed there', async () => {
+  const script = (await get('/decks.js'))[2];
+  assert.match(script, /className: 'path', href: `\/\$\{deck\.name\}\/`, target: '_blank'/);
+  assert.match(script, /api\('PUT', '\/api\/decks'/);
+});
+
+test('in a question that has something to fill in, Enter says yes: the button for it comes first, and is shown last', async () => {
+  const script = (await get('/ui.js'))[2];
+  assert.match(script, /className: 'form-foot ask-foot' \}, \[ok, cancel\]/);
+  assert.match((await get('/style.css'))[2], /\.ask-foot \{[^}]*flex-direction: row-reverse/);
+});

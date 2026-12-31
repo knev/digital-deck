@@ -273,3 +273,52 @@ test('a PIN in the file that cannot be one, or one without the secret that keys 
   decks.check();
   assert.equal(decks.locked('personal'), true);
 });
+
+// ---- Another name for a deck ----
+
+test('a deck that is renamed is at its new name with all that was set of it, in the place it had among the decks', async () => {
+  const { decks, root, path } = await twoDecks();
+  decks.add('guests');
+  await decks.get('personal').settings.set({ secondsPerPicture: 30 });
+  await decks.get('personal').settings.exclude(join(root, 'holiday', 'a.jpg'));
+  await decks.rename('personal', 'home');
+  assert.deepEqual(decks.names(), ['home', 'work', 'guests']);
+  assert.equal(decks.get('personal'), null);
+  assert.deepEqual(written(path).decks.home, { pictureDirs: ['holiday/**'], secondsPerPicture: 30, excluded: [join(root, 'holiday', 'a.jpg')] });
+  assert.deepEqual(await decks.get('home').settings.deck(), { pictures: [{ folder: 0, path: 'day 2/b.jpg' }], secondsPerPicture: 30, shuffle: true });
+  // The other decks are as they were, and what is set from now on is set of the deck at its new name.
+  assert.deepEqual(written(path).decks.work, { pictureDirs: ['office'] });
+  await decks.get('home').settings.set({ shuffle: false });
+  assert.equal(written(path).decks.home.shuffle, false);
+});
+
+test('a deck that is renamed remembers what its screens showed', async () => {
+  const { decks } = await twoDecks();
+  decks.get('personal').shown.show('/pictures/a.jpg');
+  await decks.rename('personal', 'home');
+  assert.deepEqual(decks.get('home').shown.recent(), ['/pictures/a.jpg']);
+});
+
+test('the new name has to be one that a deck can have, and that none has', async () => {
+  const { decks } = await twoDecks();
+  for (const to of ['', 'My Deck', 'a/b', null, undefined]) await assert.rejects(decks.rename('personal', to), correctable(/name of a deck is part of its address/), String(to));
+  await assert.rejects(decks.rename('personal', 'api'), correctable(/api cannot be the name of a deck/));
+  await assert.rejects(decks.rename('personal', 'work'), correctable(/There is a deck called work already/));
+  await assert.rejects(decks.rename('personal', 'personal'), correctable(/There is a deck called personal already/));
+  await assert.rejects(decks.rename('nobody', 'home'), correctable(/There is no deck called nobody/));
+  assert.deepEqual(decks.names(), ['personal', 'work']);
+});
+
+test('a deck with a PIN is renamed only with its PIN; it keeps the PIN, and its key is another', async () => {
+  const { decks, path } = await twoDecks();
+  const key = decks.setPin('personal', '4711');
+  for (const pin of [undefined, '0000']) await assert.rejects(decks.rename('personal', 'home', pin), (error) => error instanceof WrongPin);
+  assert.deepEqual(decks.names(), ['personal', 'work']);
+  await decks.rename('personal', 'home', '4711');
+  assert.deepEqual([decks.names(), written(path).decks.home.pin, decks.locked('home')], [['home', 'work'], '4711', true]);
+  // The name is part of the key: a window that was open on the old name is asked again at the new one.
+  assert.equal(decks.opens('home', key), false);
+  assert.equal(decks.opens('home', await decks.unlock('home', '4711')), true);
+  // Its pictures are still its own.
+  await assert.rejects(decks.get('work').settings.set({ pictureDirs: ['office', 'holiday'] }), correctable(/the deck home shows, which has a PIN/));
+});

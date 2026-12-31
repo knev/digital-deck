@@ -140,12 +140,30 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
     file.change({ decks: { ...decks, [name]: others } });
   }
 
-  function add(name) {
-    const decks = written();
+  // A name that a deck is to have has to be one a deck can have, and one that none has.
+  function free(name) {
     if (typeof name !== 'string' || !NAME.test(name)) invalid(`The name of a deck is part of its address: ${NAME_IS}`);
     if (TAKEN.includes(name)) invalid(`${name} cannot be the name of a deck: it is an address of Digital Deck itself`);
-    if (Object.hasOwn(decks, name)) invalid(`There is a deck called ${name} already`);
-    file.change({ decks: { ...decks, [name]: {} } });
+    if (Object.hasOwn(written(), name)) invalid(`There is a deck called ${name} already`);
+  }
+
+  function add(name) {
+    free(name);
+    file.change({ decks: { ...written(), [name]: {} } });
+  }
+
+  // Gives a deck another name, and with it another address. All that was set of it stays,
+  // in the place it had among the decks, and what its screens showed is kept. A deck with
+  // a PIN is renamed only with its PIN; the name being part of its key, the windows that
+  // were open on it are asked for the PIN again, at the new address.
+  async function rename(name, newName, pin) {
+    if (!Object.hasOwn(written(), name)) invalid(`There is no deck called ${name}`);
+    free(newName);
+    if (pinOf(name) !== null) await unlock(name, pin);
+    file.change({ decks: Object.fromEntries(Object.entries(written()).map(([each, settings]) => [each === name ? newName : each, settings])) });
+    const shown = open.get(name)?.shown;
+    open.delete(name);
+    if (shown) get(newName).shown = shown;
   }
 
   // Takes a deck away: its settings, and what was remembered of it. Its pictures and
@@ -162,6 +180,7 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
     names: () => Object.keys(written()),
     get,
     add,
+    rename,
     remove,
     // Whether a deck has a PIN.
     locked: (name) => pinOf(name) !== null,

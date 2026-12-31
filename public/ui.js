@@ -110,17 +110,22 @@ export function showNotice(message) {
 // elements) as it likes, unlike the browser's. Resolves to true for the button labelled
 // `okLabel`, false for Cancel, Escape or a click beside the dialog. `danger` colours that
 // button as one that takes something away.
+//
+// Where the content has something to fill in (a name, a PIN), that is where the typing
+// starts, and Enter there says yes: Enter in a field presses the first button of its
+// form, so the button that says yes comes first, and the style sheet shows it last.
+// Where there is nothing to fill in, Cancel is what Enter presses.
 export function ask(content, okLabel = 'OK', { danger = false } = {}) {
   return new Promise((resolve) => {
     const ok = el('button', { type: 'submit', className: danger ? 'primary danger' : 'primary', value: 'ok', textContent: okLabel });
     const cancel = el('button', { type: 'submit', className: 'secondary', value: 'cancel', textContent: 'Cancel' });
-    const form = el('form', { method: 'dialog', className: 'ask' }, [el('div', { className: 'ask-body' }, content), el('div', { className: 'form-foot' }, [cancel, ok])]);
+    const form = el('form', { method: 'dialog', className: 'ask' }, [el('div', { className: 'ask-body' }, content), el('div', { className: 'form-foot ask-foot' }, [ok, cancel])]);
     const dialog = el('dialog', {}, [form]);
     dialog.onclick = (event) => { if (event.target === dialog) dialog.close('cancel'); };
     dialog.onclose = () => { dialog.remove(); resolve(dialog.returnValue === 'ok'); };
     document.body.append(dialog);
     dialog.showModal();
-    cancel.focus();
+    (form.querySelector('.ask-body input') ?? cancel).focus();
   });
 }
 
