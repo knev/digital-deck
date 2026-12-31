@@ -145,3 +145,40 @@ test('an answer can come with headers, such as where to go instead', async () =>
     assert.deepEqual([answer.status, answer.headers.get('location')], [308, '/personal/']);
   });
 });
+
+// ---- A page that is not there ----
+
+test('who asks for a page that is not there is shown the page that says so; a script is told in JSON, as before', async () => {
+  const routes = { 'GET /api/thing': () => [200, {}], 'GET /gone': () => { throw new HttpError(404, 'There is no such thing'); }, 'GET /refused': () => invalid('not like this') };
+  const server = createHttpServer({ statics: {}, routes, notFound: asset('./http.test.js', import.meta.url) });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  // As a browser asks when a person goes to an address, and as a script does.
+  const asPerson = { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' };
+  const got = async (path, options = {}) => {
+    const answer = await fetch(base + path, options);
+    return [answer.status, answer.headers.get('content-type').split(';')[0], (await answer.text()).slice(0, 30)];
+  };
+  try {
+    for (const path of ['/nowhere', '/nowhere/at/all', '/gone']) {
+      assert.deepEqual(await got(path, { headers: asPerson }), [404, 'text/javascript', "import { test } from 'node:tes"], path);
+    }
+    assert.deepEqual(await got('/nowhere'), [404, 'application/json', '{"error":"Not found"}']);
+    assert.deepEqual(await got('/gone'), [404, 'application/json', '{"error":"There is no such thi']);
+    // Only what is not there, and only when it is asked for to be looked at.
+    assert.deepEqual(await got('/nowhere', { method: 'POST', headers: asPerson }), [404, 'application/json', '{"error":"Not found"}']);
+    assert.deepEqual(await got('/api/thing', { method: 'DELETE', headers: asPerson }), [405, 'application/json', '{"error":"Method not allowed"}']);
+    assert.deepEqual(await got('/refused', { headers: asPerson }), [400, 'application/json', '{"error":"not like this"}']);
+    assert.deepEqual(await got('/api/thing', { headers: asPerson }), [200, 'application/json', '{}']);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test('where there is no page for it, what is not there is told in JSON to everyone', async () => {
+  await serving({}, async (base) => {
+    const answer = await fetch(`${base}/nowhere`, { headers: { accept: 'text/html' } });
+    assert.deepEqual([answer.status, await answer.json()], [404, { error: 'Not found' }]);
+  });
+});

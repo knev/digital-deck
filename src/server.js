@@ -16,6 +16,7 @@ const STATIC = {
   // The decks: where one is added and one is taken away.
   '/': own('../public/decks.html'),
   '/decks.js': own('../public/decks.js'),
+  '/missing.js': own('../public/missing.js'),
   '/deck.js': own('../public/deck.js'),
   '/sequence.js': own('../public/sequence.js'),
   '/settings.js': own('../public/settings.js'),
@@ -38,6 +39,10 @@ const PAGES = {
   // browser around it. (It starts where it lies, which is the deck's address.)
   'manifest.webmanifest': own('../public/manifest.webmanifest'),
 };
+
+// The page for a person who went to an address at which there is nothing: a deck that is
+// not there, a page that a deck has not got. It says so, and lists the decks there are.
+const NOTHING_HERE = own('../public/missing.html');
 
 // The picture that an address names: its folder (its place among the folders that are
 // set) and its path in that folder.
@@ -180,5 +185,5 @@ export function createServer({ decks, version }) {
     'POST /:deck/api/deleted': ofDeck(async ({ settings }, req) => [200, { movedTo: await settings.discard((await readJson(req))?.file) }]),
   };
 
-  return createHttpServer({ statics: STATIC, routes });
+  return createHttpServer({ statics: STATIC, routes, notFound: NOTHING_HERE });
 }

@@ -54,7 +54,11 @@ export async function readJson(req, maxBytes = MAX_BODY_BYTES) {
 // (see FileBody). A part of a path that is written with a colon (/:deck/api/deck) stands
 // for whatever is there, and the handler is given it under that name, in `parts`. A route
 // that is written out comes before one with such a part.
-export function createHttpServer({ statics, routes }) {
+//
+// What goes wrong is answered in JSON, which is what a page's script reads. `notFound`,
+// where there is one, is the page for a person who went to an address at which there is
+// nothing: a browser says that it is a page it wants, and is given that one.
+export function createHttpServer({ statics, routes, notFound = null }) {
   const varying = (route) => route.parts.filter((part) => part.startsWith(':')).length;
   const table = Object.entries(routes).map(([key, handler]) => {
     const [method, path] = key.split(' ');
@@ -118,6 +122,13 @@ export function createHttpServer({ statics, routes }) {
       }
       const status = error instanceof HttpError ? error.status : error instanceof ValidationError ? 400 : 500;
       if (status === 500) console.error(error);
+      if (status === 404 && notFound !== null && req.method === 'GET' && /\btext\/html\b/.test(req.headers.accept ?? '')) {
+        answer(res, [404, notFound]).catch((failed) => {
+          console.error(failed);
+          res.destroy();
+        });
+        return;
+      }
       res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' })
         .end(JSON.stringify({ error: status === 500 ? 'Internal error' : error.message }));
     });

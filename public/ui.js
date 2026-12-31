@@ -172,9 +172,9 @@ export function editThenSave(fields, save) {
 const APP = ['Digital Deck', [['Decks', '/']]];
 
 // Puts the navigation left of <main>: on a page of a deck, that deck's pages by its name,
-// and under them the way to the decks.
-export function mountShell() {
-  const deck = deckName();
+// and under them the way to the decks. `deck` is the deck that the page is of, where that
+// is not what its address says: none, on the page for an address with nothing at it.
+export function mountShell({ deck = deckName() } = {}) {
   const nav = deck === null ? [APP] : [[deck, [['Pictures', `/${deck}/`], ['Settings', `/${deck}/settings`]]], APP];
   const menu = el('nav', { className: 'sidebar' }, nav.flatMap(([group, links]) => [
     el('div', { className: 'nav-group', textContent: group }),

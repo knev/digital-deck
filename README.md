@@ -23,6 +23,7 @@ One Digital Deck shows several decks, so that there is no need to run it more th
 - **Renaming a deck** gives it another address, as its name is its address: a screen that shows it has to be given the new one, and the old one answers that there is no such deck. All that was set of the deck stays, and what its screens showed is kept.
 - **Removing a deck** takes its settings away, after a question. The pictures and their folders are not touched.
 - **`/personal` without the `/` at its end** leads to `/personal/`.
+- **An address at which there is nothing** (a deck that is not there, or what was at the top before there were decks: `/settings`) shows a page that says so, with the decks there are and the way to their pictures and Settings. A script that asks is told the same in JSON.
 - **A deck can have a PIN** in front of it: see [A PIN in front of a deck](#a-pin-in-front-of-a-deck).
 
 ## The page of a deck
@@ -268,6 +269,7 @@ src/pictures.js        which files of a folder are pictures, and the file of one
 src/converters.js      the tools that convert HEIC and RAW pictures: which there are, and the JPEG copies they make
 src/http.js            the HTTP plumbing; with paths.js, settings-file.js and validation.js
 public/decks.html      the page of the decks, at / (decks.js)
+public/missing.html    the page for an address at which there is nothing (missing.js)
 public/index.html      the page of a deck (deck.js; the order of the pictures is sequence.js)
 public/view.html       one picture by itself, with the file it is (view.js): what Open on the Settings page shows
 public/settings.html   the Settings of a deck (settings.js; a time written in seconds, minutes or hours is duration.js)

@@ -481,3 +481,18 @@ test('in a question that has something to fill in, Enter says yes: the button fo
   assert.match(script, /className: 'form-foot ask-foot' \}, \[ok, cancel\]/);
   assert.match((await get('/style.css'))[2], /\.ask-foot \{[^}]*flex-direction: row-reverse/);
 });
+
+// ---- An address at which there is nothing ----
+
+test('a person who goes to an address at which there is nothing is shown a page that says so; a script is told in JSON', async () => {
+  const asPerson = { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' };
+  // What was at the top before there were decks, a deck that is not there, a page that a deck has not got, and something deeper.
+  for (const address of ['/settings', '/view', '/nowhere/', '/nowhere/settings', '/personal/nothing', '/personal/api/nothing', '/a/b/c/d']) {
+    const answer = await fetch(base + address, { headers: asPerson });
+    const page = await answer.text();
+    assert.deepEqual([answer.status, answer.headers.get('content-type')], [404, 'text/html; charset=utf-8'], address);
+    assert.match(page, /<script type="module" src="\/missing\.js">/, address);
+  }
+  assert.deepEqual(await getJson('/settings'), [404, { error: 'There is no deck called settings' }]);
+  assert.equal((await get('/missing.js'))[0], 200);
+});
