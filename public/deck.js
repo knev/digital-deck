@@ -36,8 +36,8 @@ const movements = new Map();
 // still, whatever is set.
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-// Sets the picture in `layer` moving, as is set for the deck: larger than it fits the
-// window, and across the window and back, for as long as it shows.
+// Sets the picture in `layer` moving, as is set for the deck: larger than the window the
+// ways it goes, and across the window and back, for as long as it shows.
 function move(layer) {
   // (What moved in this layer before, a picture that has gone, moves no more, and the
   // layer is as large as the window again.)
@@ -52,7 +52,9 @@ function move(layer) {
     picture: { width: layer.naturalWidth, height: layer.naturalHeight },
   });
   if (how === null) return;
-  const larger = `scale(${how.zoom})`;
+  // (The layer is as large as the window, and shows its picture whole: so many times as
+  // large, the picture is as large as it is to be.)
+  const larger = `scale(${how.scale})`;
   layer.style.transform = larger;
   // Back and forth without end, at one speed all the way, as the speed is what was set.
   const backAndForth = ({ seconds }) => ({ duration: seconds * 1000, iterations: Infinity, direction: 'alternate', easing: 'linear' });
