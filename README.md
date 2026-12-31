@@ -98,7 +98,8 @@ A deck can be given a PIN, on its Settings page, under *PIN*: 4 to 12 digits. Th
 **When it is asked for:** once in every window that is opened on the deck (a tab is a window here).
 
 - It is not asked for again when the page is loaded anew in that window, when another version of Digital Deck runs, or when Digital Deck is started anew.
-- A window that is closed has forgotten it. *Open*, on the Settings page, shows a picture in a new tab: that is a window that is opened.
+- A window that is closed has forgotten it.
+- A tab that a page of the deck opens itself is not asked: *Open*, on the Settings page, shows a picture in a new tab, which is given the key along. A window that a person opens, by the deck's address, is asked.
 - Another PIN locks every window that was open.
 - A screen that starts by itself needs somebody to give the PIN each time its window is opened.
 

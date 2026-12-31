@@ -436,3 +436,9 @@ test('the pages show the key of their deck with what they ask, and ask for the P
   assert.match(script, /'x-deck-key'/);
   assert.match(script, /api\/unlock/);
 });
+
+test('a tab that the Settings page opens itself, for one picture, is opened as its own: it is given what the page holds, the key with it', async () => {
+  const script = (await get('/settings.js'))[2];
+  assert.match(script, /target: '_blank', rel: 'opener'/);
+  assert.doesNotMatch(script, /noopener/);
+});

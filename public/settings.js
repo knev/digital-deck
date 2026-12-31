@@ -60,8 +60,11 @@ function pictureRow(picture, note, buttons, { drawn, wrapped }) {
   return el('li', {}, [...(drawn ? [thumb(picture)] : []), el('div', { className: 'what' }, what), el('div', { className: 'picture-tools' }, buttons)]);
 }
 const button = (className, textContent, onclick) => el('button', { type: 'button', className, textContent, onclick });
-// Shows a picture by itself, with the file it is in full, in a new tab or window of the browser.
-const openIt = (picture) => el('a', { className: 'secondary', textContent: 'Open', href: `view?${new URLSearchParams({ file: picture.file })}`, target: '_blank', rel: 'noopener' });
+// Shows a picture by itself, with the file it is in full, in a new tab or window of the
+// browser. The tab is opened as this page's own ("opener"): a browser then gives it what
+// this window holds, and with it the key of a deck that has a PIN. So a tab that the page
+// opens is not asked for the PIN again; a window that a person opens is.
+const openIt = (picture) => el('a', { className: 'secondary', textContent: 'Open', href: `view?${new URLSearchParams({ file: picture.file })}`, target: '_blank', rel: 'opener' });
 
 // Does what a button asks for, and says so on the page when it could not be done.
 async function act(work) {
