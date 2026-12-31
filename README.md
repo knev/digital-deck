@@ -73,7 +73,7 @@ A file that holds something that cannot be a setting is an error: Digital Deck d
 
 ## Pictures that are excluded or deleted
 
-A picture that should not come again is taken out from the Settings page, where the top section, *On the screens*, lists the pictures that were shown last: the latest first, each drawn small, with the file it is.
+A picture that should not come again is taken out from the Settings page, where the top section, *On screen*, lists the pictures that were shown last: the latest first, each drawn small, with the file it is.
 
 - **How the page knows.** Every page that shows the deck tells the server which picture it shows, as it shows it. The server remembers the last six, for as long as Digital Deck runs. With several screens they are in one list, in the order they came. The Settings page asks for the list every three seconds.
 - **Why the last few and not only the one that shows:** by the time a button is reached for, the screen has often moved on.

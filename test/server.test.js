@@ -226,3 +226,7 @@ test('what is no picture of the folders cannot be deleted, and stays where it is
 test('GET /api/settings names the folder that deleted pictures are moved into', async () => {
   assert.equal((await getJson('/api/settings'))[1].deletedDir, '.digital-deck-deleted');
 });
+
+test('the Settings page lists what was shown last under the heading "On screen"', async () => {
+  assert.match((await get('/settings'))[2], /<h2>On screen<\/h2>\s*<p class="muted">The pictures that were shown last/);
+});
