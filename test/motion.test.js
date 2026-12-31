@@ -4,53 +4,60 @@ import { motion } from '../public/motion.js';
 
 // Chance as it is told: the numbers given, one after the other.
 const chance = (...numbers) => () => numbers.shift();
-// What a transform says: how much larger the picture is, and how far it is shifted, in parts of a hundred of the window.
-const read = (transform) => /^scale\(([\d.]+)\) translate\((-?[\d.]+)%, (-?[\d.]+)%\)$/.exec(transform).slice(1).map(Number);
-const WHOLE = 'scale(1) translate(0%, 0%)';
+// What a transform says: how far the picture is moved from the middle, across and down, in pixels, and how much larger it is shown.
+const read = (transform) => /^translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)$/.exec(transform).slice(1).map(Number);
 // A picture that fills a window of 1920 by 1080, moving at 10 pixels a second.
 const filling = { pixelsPerSecond: 10, window: { width: 1920, height: 1080 }, picture: { width: 3840, height: 2160 } };
+// An upright picture in that window: as high as the window, 607.5 wide, with the window dark at its sides.
+const upright = { ...filling, picture: { width: 1080, height: 1920 } };
 
 test('a picture with no speed stands still', () => {
   assert.equal(motion({ ...filling, pixelsPerSecond: 0 }), null);
 });
 
-test('a picture comes nearer while it is shown, or goes away: at one end it is whole, at the other a little larger and shifted', () => {
-  const nearer = motion(filling, chance(0.1, 0.1, 0.1));
-  assert.equal(nearer.from, WHOLE);
-  assert.deepEqual(read(nearer.to), [1.1, -3, -3]);
-  const away = motion(filling, chance(0.9, 0.9, 0.9));
-  assert.equal(away.to, WHOLE);
-  assert.deepEqual(read(away.from), [1.1, 3, 3]);
-});
-
-test('to which side it shifts, and whether up or down, is chance too', () => {
-  assert.deepEqual(read(motion(filling, chance(0.1, 0.9, 0.1)).to), [1.1, 3, -3]);
-  assert.deepEqual(read(motion(filling, chance(0.1, 0.1, 0.9)).to), [1.1, -3, 3]);
-});
-
-test('however chance has it, no edge of a picture that fills the window comes into the window', () => {
-  for (let times = 0; times < 200; times += 1) {
+test('a picture that moves is shown larger than it fits the window, by the same amount all the way: it is not drawn nearer or let go', () => {
+  for (let times = 0; times < 50; times += 1) {
     const { from, to } = motion(filling);
-    assert.equal([from, to].filter((end) => end === WHOLE).length, 1);
-    const [scale, sideways, upwards] = read(from === WHOLE ? to : from);
-    assert.ok(scale > 1);
-    for (const shift of [sideways, upwards]) assert.ok(Math.abs(shift) / 100 * scale <= (scale - 1) / 2, `${scale} ${shift}`);
+    assert.deepEqual([read(from)[2], read(to)[2]], [1.15, 1.15]);
   }
 });
 
-test('one way takes as long as the corner of the picture, which moves most, needs at the speed that is set', () => {
-  // The corner goes 0.1 of half the picture's size and 1.1 times 3 of a hundred of the window's, each way: 159.36 across and 89.64 down, 182.84 in all.
-  const travel = Math.hypot(0.1 * 960 + 1.1 * 0.03 * 1920, 0.1 * 540 + 1.1 * 0.03 * 1080);
-  assert.ok(Math.abs(travel - 182.84) < 0.01);
-  assert.ok(Math.abs(motion(filling).seconds - travel / 10) < 1e-9);
-  // Twice as fast, half as long.
-  assert.ok(Math.abs(motion({ ...filling, pixelsPerSecond: 20 }).seconds - travel / 20) < 1e-9);
+test('it goes from one end of the room it has to the other: what of it is outside the window, across and down', () => {
+  // 15 of a hundred larger than a window of 1920 by 1080: 288 across and 162 down are outside, half on each side.
+  const { from, to } = motion(filling, chance(0.1, 0.1));
+  assert.deepEqual([read(from), read(to)], [[-144, -81, 1.15], [144, 81, 1.15]]);
 });
 
-test('a picture that does not fill the window is as large as fits it whole: its corner is nearer the middle, and goes a shorter way', () => {
-  // An upright picture in a wide window is as high as the window, and 607.5 wide.
-  const upright = motion({ ...filling, picture: { width: 1080, height: 1920 } });
-  const travel = Math.hypot(0.1 * 303.75 + 1.1 * 0.03 * 1920, 0.1 * 540 + 1.1 * 0.03 * 1080);
-  assert.ok(Math.abs(upright.seconds - travel / 10) < 1e-9);
-  assert.ok(upright.seconds < motion(filling).seconds);
+test('at which end it starts, across and down, is chance', () => {
+  assert.deepEqual(read(motion(filling, chance(0.9, 0.1)).from).slice(0, 2), [144, -81]);
+  assert.deepEqual(read(motion(filling, chance(0.1, 0.9)).from).slice(0, 2), [-144, 81]);
+  assert.deepEqual(read(motion(filling, chance(0.9, 0.9)).from).slice(0, 2), [144, 81]);
+});
+
+test('one way takes as long as the picture needs for it at the speed that is set: every part of it moves at that speed', () => {
+  const way = Math.hypot(288, 162);
+  assert.ok(Math.abs(motion(filling).seconds - way / 10) < 1e-9);
+  assert.ok(Math.abs(motion({ ...filling, pixelsPerSecond: 20 }).seconds - way / 20) < 1e-9);
+  assert.ok(Math.abs(motion({ ...filling, pixelsPerSecond: 0.5 }).seconds - way / 0.5) < 1e-9);
+});
+
+test('a picture moves only where some of it is outside the window: an upright one in a wide window goes up or down, not across the dark at its sides', () => {
+  // Larger by 15 of a hundred it is 698.625 wide, which the window still holds, and 1242 high: 162 are outside.
+  const { from, to, seconds } = motion(upright, chance(0.1, 0.9));
+  assert.deepEqual([read(from), read(to)], [[0, 81, 1.15], [0, -81, 1.15]]);
+  assert.ok(Math.abs(seconds - 162 / 10) < 1e-9);
+});
+
+test('no edge of the picture comes into the window where the picture fills it', () => {
+  for (const sizes of [filling, upright, { ...filling, picture: { width: 4000, height: 1000 } }, { ...filling, window: { width: 800, height: 1280 } }]) {
+    for (let times = 0; times < 50; times += 1) {
+      const { from, to } = motion(sizes);
+      const fit = Math.min(sizes.window.width / sizes.picture.width, sizes.window.height / sizes.picture.height);
+      for (const [x, y, zoom] of [read(from), read(to)]) {
+        // What is outside on each side, once the picture is moved, is not less than nothing.
+        assert.ok(Math.abs(x) <= Math.max(0, zoom * sizes.picture.width * fit - sizes.window.width) / 2 + 0.01, `${x} across`);
+        assert.ok(Math.abs(y) <= Math.max(0, zoom * sizes.picture.height * fit - sizes.window.height) / 2 + 0.01, `${y} down`);
+      }
+    }
+  }
 });

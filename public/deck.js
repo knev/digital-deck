@@ -35,8 +35,8 @@ const movements = new Map();
 // still, whatever is set.
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-// Sets the picture in `layer` moving, at the speed that is set for the deck: back and
-// forth for as long as it shows.
+// Sets the picture in `layer` moving, at the speed that is set for the deck: across the
+// window and back, for as long as it shows.
 function move(layer) {
   // (What moved in this layer before, a picture that has gone, moves no more.)
   if (movements.has(layer)) movements.get(layer).cancel();
