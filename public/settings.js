@@ -143,13 +143,24 @@ function showFileTypes({ converters, pictureEndings }) {
   $('copies').textContent = `The copies are kept in ${converters.directory} while Digital Deck runs: at most ${Math.round(converters.maxBytes / (1024 * 1024))} MB of them, those longest unused going first. A tool that is installed while Digital Deck runs is found within a minute: load this page again then.`;
 }
 
-// The time in the unit that suits it: 600 seconds are shown as 10 minutes. (It is kept in seconds.)
-function showTime({ secondsPerPicture }) {
+// Timing: how long a picture is shown, in the unit that suits it (600 seconds are shown as
+// 10 minutes; it is kept in seconds), and how it moves meanwhile: how much larger it is
+// shown, and how fast it goes across and up and down.
+function showTiming({ secondsPerPicture, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond }) {
   const { amount, unit } = asAmount(secondsPerPicture);
   $('time-amount').value = amount;
   $('time-unit').value = unit;
+  $('ken-burns-zoom').value = kenBurnsZoomPercent;
+  $('ken-burns-horizontal').value = kenBurnsHorizontalPixelsPerSecond;
+  $('ken-burns-vertical').value = kenBurnsVerticalPixelsPerSecond;
 }
-const showKenBurns = ({ kenBurnsPixelsPerSecond }) => { $('ken-burns').value = kenBurnsPixelsPerSecond; };
+// What the fields of Timing say now, as the settings they are.
+const timingWritten = () => ({
+  secondsPerPicture: asSeconds(Number($('time-amount').value), $('time-unit').value),
+  kenBurnsZoomPercent: Number($('ken-burns-zoom').value),
+  kenBurnsHorizontalPixelsPerSecond: Number($('ken-burns-horizontal').value),
+  kenBurnsVerticalPixelsPerSecond: Number($('ken-burns-vertical').value),
+});
 const showShuffle = ({ shuffle }) => { $('shuffle').checked = shuffle; };
 
 const change = (values) => api('PUT', 'api/settings', values);
@@ -163,8 +174,8 @@ document.title = `Settings · ${deckName()} · Digital Deck`;
 for (const form of document.forms) form.onsubmit = (event) => event.preventDefault();
 $('folders-buttons').replaceWith(editThenSave([$('picture-dirs')], async () => showFolders(await change({ pictureDirs: foldersWritten() }))));
 $('time-unit').append(...UNITS.map(({ name }) => el('option', { value: name, textContent: name })));
-$('time-buttons').replaceWith(editThenSave([$('time-amount'), $('time-unit')], async () => showTime(await change({ secondsPerPicture: asSeconds(Number($('time-amount').value), $('time-unit').value) }))));
-$('ken-burns-buttons').replaceWith(editThenSave([$('ken-burns')], async () => showKenBurns(await change({ kenBurnsPixelsPerSecond: Number($('ken-burns').value) }))));
+// All of Timing is changed in one go, and all of it is taken or none.
+$('timing-buttons').replaceWith(editThenSave(['time-amount', 'time-unit', 'ken-burns-zoom', 'ken-burns-horizontal', 'ken-burns-vertical'].map($), async () => showTiming(await change(timingWritten()))));
 // The switch is stored as it is flipped, and says so.
 $('shuffle').onchange = async () => {
   const asked = $('shuffle').checked;
@@ -215,8 +226,7 @@ async function start() {
     showFolders(settings);
     showExcluded(settings);
     showFileTypes(settings);
-    showTime(settings);
-    showKenBurns(settings);
+    showTiming(settings);
     showShuffle(settings);
     showPin(settings);
     await showShown();

@@ -27,12 +27,24 @@ const SETTINGS = {
     fits: (value) => Number.isInteger(value) && value >= 1 && value <= 86400,
     form: 'The time per picture has to be a whole number of seconds from 1 to 86400 (24 hours)',
   },
-  // How fast a picture moves while it is shown (the Ken Burns effect: see
-  // public/motion.js), in pixels a second. With 0 it stands still.
-  kenBurnsPixelsPerSecond: {
+  // The Ken Burns effect (see public/motion.js): a picture that moves while it is shown.
+  // How much larger than it fits the window it is shown then, in parts of a hundred; and
+  // how fast it moves, across and up and down, in pixels a second. With no speed it
+  // stands still, and is shown whole.
+  kenBurnsZoomPercent: {
+    unset: 15,
+    fits: (value) => typeof value === 'number' && value >= 0 && value <= 100,
+    form: 'The Ken Burns zoom has to be a number of percent from 0 to 100',
+  },
+  kenBurnsHorizontalPixelsPerSecond: {
     unset: 0,
     fits: (value) => typeof value === 'number' && value >= 0 && value <= 1000,
-    form: 'The Ken Burns timing has to be a number of pixels per second from 0 to 1000',
+    form: 'The Ken Burns timing, horizontal, has to be a number of pixels per second from 0 to 1000',
+  },
+  kenBurnsVerticalPixelsPerSecond: {
+    unset: 0,
+    fits: (value) => typeof value === 'number' && value >= 0 && value <= 1000,
+    form: 'The Ken Burns timing, vertical, has to be a number of pixels per second from 0 to 1000',
   },
   // Whether the pictures come in an order of chance, or in that of their folders and names.
   shuffle: {

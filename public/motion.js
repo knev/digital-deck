@@ -1,33 +1,40 @@
 // The Ken Burns effect: a picture that is shown does not stand still. It is shown larger
 // than it fits the window, so that some of it is outside, and is slowly moved across the
 // window, as a film does with a still picture: from one end to the other, and then back,
-// for as long as it shows. How fast is set, in pixels a second. It runs in the page, and
-// is tested by itself.
+// for as long as it shows. How much larger, and how fast across and how fast up and down,
+// is set. It runs in the page, and is tested by itself.
 
-// How much larger than it fits the window a picture is shown while it moves. It stays
-// that size all the way: it is moved, not drawn nearer or let go.
-const ZOOM = 1.15;
-
-// A number as a style sheet has it: to the hundredth, and never "-0".
-const tidy = (number) => Math.round(number * 100) / 100 || 0;
-
-// How a picture moves while it shows: where it starts and where it turns back, as two
-// transforms, and the seconds one way takes. Null when it stands still.
+// One way of the two a picture moves in: `outside` is what of the picture is outside the
+// window that way, which is the room it has, and `mostOutside` what a picture that fills
+// the window would have; `pixelsPerSecond` is the speed set for that way. It goes from
+// one end of the room to the other, starting at the end that `startsLow` says: so far
+// from the middle, in pixels, and so many seconds one way.
 //
-// `pixelsPerSecond` is the speed: every part of the picture moves at it. `window` and
-// `picture` are the sizes of the two. The picture is as large as fits the window whole,
-// and then larger by the zoom: what is outside the window then, across and down, is the
-// room it has to move in. Where nothing is outside (the sides of an upright picture in a
-// wide window, which are dark) it does not move. `random` gives the chance (a number
-// from 0 up to 1): at which end it starts, across and down.
-export function motion({ pixelsPerSecond, window: box, picture }, random = Math.random) {
-  if (pixelsPerSecond === 0) return null;
+// Null when it does not move that way: there is no speed, or not room enough. A picture
+// that is only just wider than the window, once it is larger, has a few pixels outside:
+// to and fro across those would be shaking. Half the room of a picture that fills the
+// window is room enough.
+function way(outside, mostOutside, pixelsPerSecond, startsLow) {
+  if (pixelsPerSecond === 0 || outside === 0 || outside < mostOutside / 2) return null;
+  const from = (startsLow ? -1 : 1) * outside / 2;
+  return { from, to: -from, seconds: outside / pixelsPerSecond };
+}
+
+// How a picture moves while it shows: how much larger it is shown (`zoom`: 1.15 for 15 of
+// a hundred), and how it moves `across` and `down`, each by itself. Null when it stands
+// still: it is then shown whole, as large as fits the window.
+//
+// `zoomPercent` is how much larger than it fits the window the picture is shown, and
+// `horizontalPixelsPerSecond` and `verticalPixelsPerSecond` the two speeds. `window` and
+// `picture` are the sizes of the two: what is outside the window, once the picture is
+// larger, depends on both. An upright picture in a wide window has nothing outside at its
+// sides, which are dark: it does not move across. Neither does one that has only a little
+// outside there. `random` gives the chance (a number from 0 up to 1): at which end it
+// starts, across and down.
+export function motion({ zoomPercent, horizontalPixelsPerSecond, verticalPixelsPerSecond, window: box, picture }, random = Math.random) {
+  const zoom = 1 + zoomPercent / 100;
   const fit = Math.min(box.width / picture.width, box.height / picture.height);
-  const across = Math.max(0, ZOOM * picture.width * fit - box.width);
-  const down = Math.max(0, ZOOM * picture.height * fit - box.height);
-  // It starts with one end of that room in the window, and goes until the other is.
-  const x = (random() < 0.5 ? -1 : 1) * across / 2;
-  const y = (random() < 0.5 ? -1 : 1) * down / 2;
-  const moved = (byX, byY) => `translate(${tidy(byX)}px, ${tidy(byY)}px) scale(${ZOOM})`;
-  return { from: moved(x, y), to: moved(-x, -y), seconds: Math.hypot(across, down) / pixelsPerSecond };
+  const across = way(Math.max(0, zoom * picture.width * fit - box.width), (zoom - 1) * box.width, horizontalPixelsPerSecond, random() < 0.5);
+  const down = way(Math.max(0, zoom * picture.height * fit - box.height), (zoom - 1) * box.height, verticalPixelsPerSecond, random() < 0.5);
+  return across === null && down === null ? null : { zoom, across, down };
 }

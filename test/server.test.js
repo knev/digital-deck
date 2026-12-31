@@ -86,7 +86,7 @@ test('GET /api/version says which version runs', async () => {
 });
 
 test('GET /personal/api/deck is empty until folders are set', async () => {
-  assert.deepEqual(await getJson('/personal/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true, kenBurnsPixelsPerSecond: 0 }]);
+  assert.deepEqual(await getJson('/personal/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 }]);
 });
 
 test('PUT /personal/api/settings changes what it is sent, and GET /personal/api/settings shows it', async () => {
@@ -296,10 +296,10 @@ test('GET /api/decks lists the decks by their names', async () => {
 test('POST /api/decks adds a deck, which has pages and settings of its own at its address', async () => {
   assert.deepEqual(await post('/api/decks', { name: 'work' }), [200, { decks: [{ name: 'personal', locked: false }, { name: 'work', locked: false }] }]);
   for (const page of ['/work/', '/work/settings', '/work/view', '/work/manifest.webmanifest']) assert.equal((await get(page))[0], 200, page);
-  assert.deepEqual(await getJson('/work/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true, kenBurnsPixelsPerSecond: 0 }]);
+  assert.deepEqual(await getJson('/work/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 }]);
   // What is set in one deck is not set in the other, and a picture is had at the address of its deck.
   await put('/work/api/settings', { pictureDirs: ['holiday'], secondsPerPicture: 20 });
-  assert.deepEqual((await getJson('/work/api/deck'))[1], { pictures: ['/work/api/picture?folder=0&path=a.jpg'], secondsPerPicture: 20, shuffle: true, kenBurnsPixelsPerSecond: 0 });
+  assert.deepEqual((await getJson('/work/api/deck'))[1], { pictures: ['/work/api/picture?folder=0&path=a.jpg'], secondsPerPicture: 20, shuffle: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
   assert.deepEqual(await get('/work/api/picture?folder=0&path=a.jpg'), [200, 'image/jpeg', 'the picture holiday/a.jpg']);
   assert.equal((await getJson('/personal/api/deck'))[1].secondsPerPicture, 5);
 });
@@ -449,7 +449,7 @@ test('PUT /api/decks gives a deck another name: it is at the new address, and no
   await post('/api/decks', { name: 'guests' });
   await put('/guests/api/settings', { pictureDirs: ['vault'], secondsPerPicture: 7 });
   assert.deepEqual(await put('/api/decks', { name: 'guests', newName: 'visitors' }), [200, { decks: [{ name: 'personal', locked: false }, { name: 'visitors', locked: false }] }]);
-  assert.deepEqual((await getJson('/visitors/api/deck'))[1], { pictures: ['/visitors/api/picture?folder=0&path=v.jpg'], secondsPerPicture: 7, shuffle: true, kenBurnsPixelsPerSecond: 0 });
+  assert.deepEqual((await getJson('/visitors/api/deck'))[1], { pictures: ['/visitors/api/picture?folder=0&path=v.jpg'], secondsPerPicture: 7, shuffle: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
   assert.deepEqual(await getJson('/guests/api/deck'), [404, { error: 'There is no deck called guests' }]);
   assert.equal((await get('/guests/'))[0], 404);
 });
@@ -527,13 +527,28 @@ test('in the menu of a deck\'s pages the name of the deck is in small capitals',
   assert.match((await get('/style.css'))[2], /\.nav-group\.deck-name \{[^}]*font-variant-caps: small-caps/);
 });
 
-test('under Timing a deck is given its time per picture and its Ken Burns timing, the speed its pictures move at, which the page of the deck makes of what a module says', async () => {
+test('under Timing a deck is given its time per picture and its Ken Burns timing: how much larger its pictures are shown, and how fast they move across and up and down', async () => {
   const page = (await get('/personal/settings'))[2];
-  assert.match(page, /<h2>Timing<\/h2>[\s\S]*id="time-amount"[\s\S]*id="ken-burns"[\s\S]*<h2>Order<\/h2>/);
+  assert.match(page, /<h2>Timing<\/h2>[\s\S]*id="time-amount"[\s\S]*id="ken-burns-zoom"[\s\S]*id="ken-burns-horizontal"[\s\S]*id="ken-burns-vertical"[\s\S]*<h2>Order<\/h2>/);
   assert.doesNotMatch(page, /<h2>Time per picture<\/h2>/);
   assert.match((await get('/deck.js'))[2], /from '\/motion\.js'/);
   assert.equal((await get('/motion.js'))[0], 200);
-  assert.equal((await put('/personal/api/settings', { kenBurnsPixelsPerSecond: 12 }))[1].kenBurnsPixelsPerSecond, 12);
-  assert.equal((await getJson('/personal/api/deck'))[1].kenBurnsPixelsPerSecond, 12);
-  await put('/personal/api/settings', { kenBurnsPixelsPerSecond: 0 });
+  const moving = { kenBurnsZoomPercent: 20, kenBurnsHorizontalPixelsPerSecond: 12, kenBurnsVerticalPixelsPerSecond: 4 };
+  const [, described] = await put('/personal/api/settings', moving);
+  assert.deepEqual([described.kenBurnsZoomPercent, described.kenBurnsHorizontalPixelsPerSecond, described.kenBurnsVerticalPixelsPerSecond], [20, 12, 4]);
+  const [, deck] = await getJson('/personal/api/deck');
+  assert.deepEqual([deck.kenBurnsZoomPercent, deck.kenBurnsHorizontalPixelsPerSecond, deck.kenBurnsVerticalPixelsPerSecond], [20, 12, 4]);
+  await put('/personal/api/settings', { kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
+});
+
+test('Timing is changed as a whole: one place to edit it, at its foot, and all of it is taken or none', async () => {
+  const page = (await get('/personal/settings'))[2];
+  const timing = page.slice(page.indexOf('<h2>Timing</h2>'), page.indexOf('<h2>Order</h2>'));
+  assert.equal(timing.match(/id="[a-z-]*-buttons"/g).length, 1);
+  assert.match(timing, /id="ken-burns-vertical"[\s\S]*id="timing-buttons"/);
+  // One of what is sent cannot be: nothing of it is kept.
+  const before = (await getJson('/personal/api/settings'))[1];
+  assert.equal((await put('/personal/api/settings', { secondsPerPicture: 45, kenBurnsZoomPercent: 20, kenBurnsHorizontalPixelsPerSecond: -3 }))[0], 400);
+  const after = (await getJson('/personal/api/settings'))[1];
+  assert.deepEqual([after.secondsPerPicture, after.kenBurnsZoomPercent], [before.secondsPerPicture, before.kenBurnsZoomPercent]);
 });

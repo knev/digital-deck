@@ -136,20 +136,36 @@ test('the deck is the pictures of all the folders, each with the folder it is in
     pictures: [{ folder: 0, path: 'c.jpg' }, { folder: 1, path: 'a.jpg' }, { folder: 1, path: 'day 2/b.png' }],
     secondsPerPicture: 5,
     shuffle: false,
-    kenBurnsPixelsPerSecond: 0,
+    kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0,
   });
 });
 
-test('a picture stands still while it is shown, until it is given a speed to move at: so many pixels a second', async () => {
+test('a picture stands still while it is shown, until it is given a speed to move at, across or up and down: so many pixels a second', async () => {
   const { settings, path } = computer(['home/holiday/a.jpg']);
-  assert.equal((await settings.describe()).kenBurnsPixelsPerSecond, 0);
-  assert.equal((await settings.set({ kenBurnsPixelsPerSecond: 12.5 })).kenBurnsPixelsPerSecond, 12.5);
-  assert.deepEqual(written(path), { kenBurnsPixelsPerSecond: 12.5 });
-  assert.equal((await settings.deck()).kenBurnsPixelsPerSecond, 12.5);
-  for (const speed of [0, 1000]) assert.equal((await settings.set({ kenBurnsPixelsPerSecond: speed })).kenBurnsPixelsPerSecond, speed);
-  for (const speed of [-1, 1000.5, '10', null, true]) {
-    await assert.rejects(settings.set({ kenBurnsPixelsPerSecond: speed }), correctable(/Ken Burns timing has to be a number of pixels per second from 0 to 1000/), String(speed));
+  const { kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond } = await settings.describe();
+  assert.deepEqual([kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond], [15, 0, 0]);
+  const set = await settings.set({ kenBurnsZoomPercent: 22.5, kenBurnsHorizontalPixelsPerSecond: 12.5, kenBurnsVerticalPixelsPerSecond: 3 });
+  assert.deepEqual([set.kenBurnsZoomPercent, set.kenBurnsHorizontalPixelsPerSecond, set.kenBurnsVerticalPixelsPerSecond], [22.5, 12.5, 3]);
+  assert.deepEqual(written(path), { kenBurnsZoomPercent: 22.5, kenBurnsHorizontalPixelsPerSecond: 12.5, kenBurnsVerticalPixelsPerSecond: 3 });
+  const deck = await settings.deck();
+  assert.deepEqual([deck.kenBurnsZoomPercent, deck.kenBurnsHorizontalPixelsPerSecond, deck.kenBurnsVerticalPixelsPerSecond], [22.5, 12.5, 3]);
+});
+
+test('a speed is a number of pixels a second from 0 to 1000, and the zoom a number of percent from 0 to 100', async () => {
+  const { settings } = computer();
+  for (const name of ['kenBurnsHorizontalPixelsPerSecond', 'kenBurnsVerticalPixelsPerSecond']) {
+    for (const speed of [0, 1000]) assert.equal((await settings.set({ [name]: speed }))[name], speed);
+    for (const speed of [-1, 1000.5, '10', null, true]) await assert.rejects(settings.set({ [name]: speed }), correctable(/Ken Burns timing.*has to be a number of pixels per second from 0 to 1000/), `${name} ${speed}`);
   }
+  await assert.rejects(settings.set({ kenBurnsHorizontalPixelsPerSecond: -1 }), correctable(/horizontal/));
+  await assert.rejects(settings.set({ kenBurnsVerticalPixelsPerSecond: -1 }), correctable(/vertical/));
+  for (const zoom of [0, 100]) assert.equal((await settings.set({ kenBurnsZoomPercent: zoom })).kenBurnsZoomPercent, zoom);
+  for (const zoom of [-1, 100.5, '15', null]) await assert.rejects(settings.set({ kenBurnsZoomPercent: zoom }), correctable(/Ken Burns zoom has to be a number of percent from 0 to 100/), String(zoom));
+});
+
+test('the one speed that there was before there were two is not a setting any more', async () => {
+  const { settings } = computer();
+  await assert.rejects(settings.set({ kenBurnsPixelsPerSecond: 10 }), correctable(/kenBurnsPixelsPerSecond is not a setting/));
 });
 
 test('a folder that was set and is no longer there stops the deck, which says so', async () => {

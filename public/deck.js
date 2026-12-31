@@ -29,28 +29,41 @@ let timer = null;
 // Counts the pictures asked for: one that is still loading when another is asked for is given up.
 let asked = 0;
 // How the picture in each layer moves while it shows (the Ken Burns effect: see
-// motion.js); a layer whose picture stands still has none.
+// motion.js): its movements, across and up and down. A layer whose picture stands still
+// has none.
 const movements = new Map();
 // Whether the person has asked their computer for less movement: pictures then stand
 // still, whatever is set.
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-// Sets the picture in `layer` moving, at the speed that is set for the deck: across the
-// window and back, for as long as it shows.
+// Sets the picture in `layer` moving, as is set for the deck: larger than it fits the
+// window, and across the window and back, for as long as it shows.
 function move(layer) {
-  // (What moved in this layer before, a picture that has gone, moves no more.)
-  if (movements.has(layer)) movements.get(layer).cancel();
+  // (What moved in this layer before, a picture that has gone, moves no more, and the
+  // layer is as large as the window again.)
+  for (const movement of movements.get(layer) || []) movement.cancel();
   movements.delete(layer);
+  layer.style.transform = '';
   const how = lessMotion.matches ? null : motion({
-    pixelsPerSecond: deck.kenBurnsPixelsPerSecond,
+    zoomPercent: deck.kenBurnsZoomPercent,
+    horizontalPixelsPerSecond: deck.kenBurnsHorizontalPixelsPerSecond,
+    verticalPixelsPerSecond: deck.kenBurnsVerticalPixelsPerSecond,
     window: { width: innerWidth, height: innerHeight },
     picture: { width: layer.naturalWidth, height: layer.naturalHeight },
   });
   if (how === null) return;
-  // (At one speed all the way, as the speed is what was set.)
-  const movement = layer.animate([{ transform: how.from }, { transform: how.to }], { duration: how.seconds * 1000, iterations: Infinity, direction: 'alternate', easing: 'linear' });
-  if (paused) movement.pause();
-  movements.set(layer, movement);
+  const larger = `scale(${how.zoom})`;
+  layer.style.transform = larger;
+  // Back and forth without end, at one speed all the way, as the speed is what was set.
+  const backAndForth = ({ seconds }) => ({ duration: seconds * 1000, iterations: Infinity, direction: 'alternate', easing: 'linear' });
+  // Across and up and down are two movements, each with its own time, so each is of a
+  // property of its own: "translate" for across, "transform" for up and down. A browser
+  // does the first after the second: both are in pixels of the window.
+  const both = [];
+  if (how.across) both.push(layer.animate([{ translate: `${how.across.from}px 0px` }, { translate: `${how.across.to}px 0px` }], backAndForth(how.across)));
+  if (how.down) both.push(layer.animate([{ transform: `translateY(${how.down.from}px) ${larger}` }, { transform: `translateY(${how.down.to}px) ${larger}` }], backAndForth(how.down)));
+  if (paused) for (const movement of both) movement.pause();
+  movements.set(layer, both);
 }
 
 // Lets the picture that shows have its time, and then shows the next; while the deck is
@@ -166,9 +179,10 @@ async function keepFresh() {
 function togglePause() {
   paused = !paused;
   $('pause').setAttribute('aria-pressed', String(paused));
-  const movement = movements.get(layers[front]);
-  if (movement && paused) movement.pause();
-  if (movement && !paused) movement.play();
+  for (const movement of movements.get(layers[front]) || []) {
+    if (paused) movement.pause();
+    else movement.play();
+  }
   if (sequence !== null) giveTime();
 }
 
