@@ -1,6 +1,6 @@
 // The decks: the page at /, where a deck is added and one is taken away. What a deck
 // shows and how is set on the deck's own Settings page.
-import { $, el, api, ask, deckAddress, showNotice, mountShell } from '/ui.js';
+import { $, el, api, ask, deckAddress, showNotice, showVersion, mountShell } from '/ui.js';
 
 // Does what was asked for, and says so on the page when it could not be done.
 async function act(work) {
@@ -67,7 +67,7 @@ $('add-form').onsubmit = (event) => {
 
 async function start() {
   try {
-    $('version').textContent = `Version ${(await api('GET', '/api/version')).version}`;
+    await showVersion();
     show(await api('GET', '/api/decks'));
   } catch (error) {
     showNotice(error.message);

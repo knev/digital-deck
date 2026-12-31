@@ -2,7 +2,7 @@
 // lists the decks there are, to go on from. The server shows it to a person who went to
 // such an address (a deck that is not there, a page that a deck has not got, or what was
 // at the top before there were decks: /settings).
-import { $, el, api, deckAddress, showNotice, mountShell } from '/ui.js';
+import { $, el, api, deckAddress, showNotice, showVersion, mountShell } from '/ui.js';
 
 // What the address names: the deck it starts with, and what follows it.
 const [, first = '', ...rest] = location.pathname.split('/');
@@ -14,6 +14,7 @@ mountShell({ deck: null });
 
 async function start() {
   try {
+    await showVersion();
     const { decks } = await api('GET', '/api/decks');
     const isDeck = decks.some((deck) => deck.name === name);
     $('what').textContent = isDeck ? `No page called: "${after}" in the deck "${name}"` : `No deck called: "${name}"`;

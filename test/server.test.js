@@ -81,10 +81,12 @@ test('every file that a page or a script of the app names is served', async () =
   for (const address of ['/decks.js', '/deck.js', '/sequence.js', '/settings.js', '/duration.js', '/view.js', '/ui.js', '/style.css', '/favicon.svg']) assert.ok(seen.has(address), address);
 });
 
-test('the version that runs is said in the top right corner of the Settings page and of the page of the decks: in the head of the page, across from its title', async () => {
-  for (const address of ['/personal/settings', '/']) {
-    const page = (await get(address))[2];
-    assert.match(page, /<header class="page-head">\s*<h1>[^<]+<\/h1>\s*<!--[^>]*-->\s*<p id="version" class="muted small version"><\/p>\s*<\/header>/, address);
+test('the version that runs is said in the top right corner of the pages that have a head: a Settings page, the page of the decks, and the page for an address at which there is nothing', async () => {
+  // (The last is what a person is shown at such an address: a browser says that it is a page it wants.)
+  const asPerson = async (address) => (await fetch(base + address, { headers: { accept: 'text/html' } })).text();
+  for (const [address, page] of [['/personal/settings', (await get('/personal/settings'))[2]], ['/', (await get('/'))[2]], ['/nowhere/', await asPerson('/nowhere/')]]) {
+    // In the head of the page, across from its title.
+    assert.match(page, /<header class="page-head">\s*<h1[^>]*>[^<]+<\/h1>\s*<!--[^>]*-->\s*<p id="version" class="muted small version"><\/p>\s*<\/header>/, address);
     // It is there once: not under the page as well.
     assert.equal(page.split('id="version"').length, 2, address);
   }
@@ -92,6 +94,13 @@ test('the version that runs is said in the top right corner of the Settings page
   // The title at the left of the head, the version at its right.
   assert.match(style, /\.page-head \{[^}]*display: flex;[^}]*justify-content: space-between;/);
   assert.doesNotMatch(style, /main > \.version/);
+  // It is asked for and written in one place, for the three pages.
+  assert.match((await get('/ui.js'))[2], /export async function showVersion\(\) \{\s*\$\('version'\)\.textContent = `Version \$\{\(await api\('GET', '\/api\/version'\)\)\.version\}`;\s*\}/);
+  for (const script of ['/settings.js', '/decks.js', '/missing.js']) {
+    const text = (await get(script))[2];
+    assert.match(text, /await showVersion\(\);/, script);
+    assert.doesNotMatch(text, /\$\('version'\)/, script);
+  }
 });
 
 test('the page of a deck, which is its pictures and nothing else, does not say the version', async () => {

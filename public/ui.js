@@ -28,6 +28,11 @@ export const dropKey = () => sessionStorage.removeItem(keyPlace());
 
 const JSON_BODY = { 'content-type': 'application/json' };
 
+// Says which version of the app is running, where a page says it: in its top right corner.
+export async function showVersion() {
+  $('version').textContent = `Version ${(await api('GET', '/api/version')).version}`;
+}
+
 export async function api(method, path, body) {
   const key = keyHeld();
   const res = await fetch(path, {

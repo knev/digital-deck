@@ -1,7 +1,7 @@
 // The Settings of a deck: its picture folders, the time per picture and how fast the
 // pictures move, and the order of the pictures. The page is at the deck's address (/personal/settings), and what it asks the
 // server for is written from there: api/settings is /personal/api/settings.
-import { $, el, api, ask, deckName, dropKey, holdKey, showNotice, editThenSave, mountShell } from '/ui.js';
+import { $, el, api, ask, deckName, dropKey, holdKey, showNotice, showVersion, editThenSave, mountShell } from '/ui.js';
 import { UNITS, asAmount, asSeconds } from '/duration.js';
 import { chooseFolder } from '/browse.js';
 import { pictureControls } from '/controls.js';
@@ -289,7 +289,7 @@ $('pin-remove').onclick = () => {
 
 async function start() {
   try {
-    $('version').textContent = `Version ${(await api('GET', '/api/version')).version}`;
+    await showVersion();
     const settings = await api('GET', 'api/settings');
     deletedDir = settings.deletedDir;
     showFolders(settings);

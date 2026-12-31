@@ -22,7 +22,8 @@ h1 { margin: 0; font-size: 24px; font-weight: 500; }
 h2 { margin: 0 0 4px; font-size: 20px; font-weight: 500; }
 /* The head of a page: its title and, across from it, in the top right corner (over the
    right edge of what is under it), the version of the app that is running: on the page
-   of the decks and on a Settings page. (The page of a deck is its pictures alone.) */
+   of the decks, on a Settings page, and on the page for an address at which there is
+   nothing. (The page of a deck is its pictures alone.) */
 .page-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 16px 16px 24px; }
 .page-head h1 { min-width: 0; }
 .page-head .version { flex: none; margin: 0; }
