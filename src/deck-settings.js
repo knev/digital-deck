@@ -55,8 +55,10 @@ export const SETTING_NAMES = Object.keys(SETTINGS);
 // a way to change some of it (`change`), and what it is, for saying where something wrong
 // was found (`where`). `baseDir`, `homeDir` and `env` are what a written folder is
 // resolved with. `converters` is what converts the pictures that a browser cannot show
-// (see converters.js).
-export function openDeckSettings({ settings, baseDir, homeDir, env, converters }) {
+// (see converters.js). `foldersAllowed` is asked before folders are taken, with where
+// each is: it refuses, with a ValidationError, those that this deck may not have (see
+// decks.js, which knows of the other decks).
+export function openDeckSettings({ settings, baseDir, homeDir, env, converters, foldersAllowed = () => {} }) {
   const locate = (written) => resolveDir(written, { baseDir, homeDir, env });
 
   // The endings of the files that are pictures here now: those a browser shows, and those
@@ -161,7 +163,21 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters }
       const around = others.find((other) => other.withFoldersIn && folder.directory.startsWith(other.directory + sep));
       if (around) invalid(`The folder ${folder.directory} is inside ${around.directory}, which is shown with all the folders in it`);
     }
+    foldersAllowed(folders.map(({ directory, withFoldersIn: deep }) => ({ directory, withFoldersIn: deep })));
     return folders.map((folder) => folder.written);
+  }
+
+  // Where the folders that are set are on this computer, each with whether the folders in
+  // it are meant too: those of them that can be told here.
+  function places() {
+    return stored().pictureDirs.flatMap((written) => {
+      try {
+        return [place(written)];
+      } catch (error) {
+        if (!(error instanceof ValidationError)) throw error;
+        return [];
+      }
+    });
   }
 
   // Changes the settings that `input` names, and leaves the others. All of it is taken, or none.
@@ -252,6 +268,7 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters }
   return {
     // Every setting as it is now; an error when the file holds what cannot be one.
     values: stored,
+    places,
     describe,
     set,
     deck,

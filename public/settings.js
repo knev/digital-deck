@@ -1,7 +1,7 @@
 // The Settings of a deck: its picture folders, the time per picture, and the order of the
 // pictures. The page is at the deck's address (/personal/settings), and what it asks the
 // server for is written from there: api/settings is /personal/api/settings.
-import { $, el, api, ask, deckName, showNotice, editThenSave, mountShell } from '/ui.js';
+import { $, el, api, ask, deckName, dropKey, holdKey, showNotice, editThenSave, mountShell } from '/ui.js';
 import { UNITS, asAmount, asSeconds } from '/duration.js';
 
 const counted = (pictures) => (pictures === 0 ? 'no pictures' : pictures === 1 ? '1 picture' : `${pictures} pictures`);
@@ -174,6 +174,34 @@ $('shuffle').onchange = async () => {
   }
 };
 
+// Whether the deck has a PIN; never the PIN itself.
+function showPin({ hasPin }) {
+  $('pin-state').textContent = hasPin ? 'This deck has a PIN.' : 'This deck has no PIN: it is open to everyone who can reach Digital Deck.';
+  $('pin-set').textContent = hasPin ? 'Change the PIN' : 'Set PIN';
+  $('pin-remove').hidden = !hasPin;
+}
+// A PIN that is set gives a new key, which this window holds from then on: it stays
+// open, and every other window is asked for the new PIN.
+$('pin-form').onsubmit = (event) => {
+  event.preventDefault();
+  $('pin-said').textContent = '';
+  act(async () => {
+    holdKey((await api('PUT', 'api/pin', { pin: $('pin').value })).key);
+    $('pin').value = '';
+    showPin({ hasPin: true });
+    $('pin-said').textContent = 'Saved.';
+  });
+};
+$('pin-remove').onclick = () => {
+  $('pin-said').textContent = '';
+  act(async () => {
+    await api('DELETE', 'api/pin');
+    dropKey();
+    showPin({ hasPin: false });
+    $('pin-said').textContent = 'Saved.';
+  });
+};
+
 async function start() {
   try {
     $('version').textContent = `Version ${(await api('GET', '/api/version')).version}`;
@@ -184,6 +212,7 @@ async function start() {
     showFileTypes(settings);
     showTime(settings);
     showShuffle(settings);
+    showPin(settings);
     await showShown();
     // What the screens show changes all the time.
     setInterval(() => showShown().catch((error) => showNotice(error.message)), 3000);

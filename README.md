@@ -22,6 +22,7 @@ One Digital Deck shows several decks, so that there is no need to run it more th
 - **All decks share** the tools that convert pictures and the copies they make, and the pictures on the disk: two decks may show the same folder. A picture that is excluded in one deck is still shown in the other; one that is *deleted* is moved away, and so is gone from both.
 - **Removing a deck** takes its settings away, after a question. The pictures and their folders are not touched.
 - **`/personal` without the `/` at its end** leads to `/personal/`.
+- **A deck can have a PIN** in front of it: see [A PIN in front of a deck](#a-pin-in-front-of-a-deck).
 
 ## The page of a deck
 
@@ -88,6 +89,48 @@ The decks and their settings are kept in one small file, per computer: `data/dec
 
 A file that holds something that cannot be is an error: Digital Deck does not start on it, and says what is wrong and in which deck. That goes for a file of the time before there were several decks too, which has the settings of the one deck at its top: they have to be put under `"decks"`, by the name the deck is to have. Digital Deck does not do that by itself.
 
+## A PIN in front of a deck
+
+A deck can be given a PIN, on its Settings page, under *PIN*: 4 to 12 digits. The same place changes it and takes it away.
+
+**What a PIN is in front of:** the deck's pictures, its Settings, the list of what its screens showed, and the deck itself: *Remove* on the page of the decks asks for the PIN of a deck that has one. The pages of the deck are open, as they hold nothing of it: they ask for the PIN.
+
+**When it is asked for:** once in every window that is opened on the deck (a tab is a window here).
+
+- It is not asked for again when the page is loaded anew in that window, when another version of Digital Deck runs, or when Digital Deck is started anew.
+- A window that is closed has forgotten it. *Open*, on the Settings page, shows a picture in a new tab: that is a window that is opened.
+- Another PIN locks every window that was open.
+- A screen that starts by itself needs somebody to give the PIN each time its window is opened.
+
+**The pictures of a deck with a PIN are shown by that deck alone.** A PIN would be worth nothing if anyone could add a deck without one and give it the same folder. So:
+
+- no other deck can be given a folder that has pictures of a deck with a PIN: not the folder itself, not one in it, not one around it that is meant with the folders in it (`/**`);
+- a deck with a PIN cannot be given a folder with pictures that another deck shows;
+- a deck cannot be given a PIN while another deck shows some of its pictures: take them out of the other one first.
+
+Decks without a PIN may share folders as before.
+
+**What stays open:** the decks that have no PIN, and the page of the decks: anyone who can reach Digital Deck can add a deck, and take away one that has no PIN.
+
+**What a PIN is worth.** It keeps out who happens to open the deck's address. It is not a login:
+
+- it is kept as it is in the settings file (`pin`, under the deck), and crosses the network as it is typed, unless Digital Deck is reached over HTTPS;
+- a wrong PIN is answered after a second, and one after the other, so trying all the PINs of four digits takes hours and not a moment; nothing stops who has those hours;
+- for the right PIN a window is given a *key*, which it shows from then on in place of the PIN. The key is in the address of every picture, as a browser asks for a picture by its address alone: whoever has such an address has the key, until the PIN is another;
+- the keys are made with a `secret` that Digital Deck writes into the settings file when the first PIN is set. It is why an open window stays open across a restart.
+
+**A PIN that is forgotten** is taken out of the settings file by hand (the line `"pin"` of the deck): who can write that file has the deck anyway.
+
+```json
+{
+  "decks": {
+    "personal": { "pictureDirs": ["~/Pictures/**"], "pin": "4711" },
+    "work": { "pictureDirs": ["~/Work/Screens"] }
+  },
+  "secret": "…"
+}
+```
+
 ## Pictures that are excluded or deleted
 
 A picture that should not come again is taken out from the Settings page, where the section *On screen*, under the picture folders, lists the pictures that were shown last: the latest first, each drawn small, with the file it is.
@@ -146,7 +189,7 @@ The Settings page shows, under *Supported file types*, which tool converts each 
 ## Who can reach it
 
 - `npm start` answers on this computer only (`127.0.0.1`). `DECK_HOST` names another address to listen on (`0.0.0.0` for all of them), `PORT` another port.
-- **Digital Deck has no login.** Whoever can reach its address sees the pictures, and can set which folders are shown: any folder that the user it runs as can read. Of those folders it gives out pictures only, never other files. Whoever can reach it can also exclude pictures, and delete them, which moves them into the hidden folder and erases nothing. Put it on a network at home and nowhere else.
+- **Digital Deck has no login.** Whoever can reach its address can add a deck and set which folders it shows: any folder that the user Digital Deck runs as can read, except the folders of a deck with a PIN. Of those folders it gives out pictures only, never other files. Whoever can reach a deck can also exclude pictures in it, and delete them, which moves them into the hidden folder and erases nothing. A deck with a PIN is reached only with that PIN, which is no more than it is said to be above. Put Digital Deck on a network at home and nowhere else.
 
 ## Digital Deck on a server
 
@@ -202,7 +245,7 @@ Then Digital Deck is at `http://<the server>:3300/` from the network at home: th
         - "/mnt/disk2/Scans:/pictures-scans:ro"
   ```
 - **The address stays.** It is the server's name and the port. The port is `DECK_PORT` in `.env` (3300 when left out); a restart, a rebuilt container or a new version does not change it.
-- **Who can reach it.** Digital Deck has no login (see above). `compose.yaml` publishes the port on all of the server's addresses, which is right for a network at home and nowhere else. With Tailscale on the server, publish it on the Tailscale address only (see the comment in `compose.yaml`).
+- **Who can reach it.** Digital Deck has no login, and a PIN is only in front of the deck it is set on (see above). `compose.yaml` publishes the port on all of the server's addresses, which is right for a network at home and nowhere else. With Tailscale on the server, publish it on the Tailscale address only (see the comment in `compose.yaml`).
 - **The user it runs as.** The container runs as the user said in `.env`, and reads and writes as that user does on the server. Docker makes no user of its own for this.
 - **It does not start without its settings folder.** When `DECK_DIR` is not there, Docker makes it, as root, and Digital Deck cannot write in it: it stops with "Digital Deck did not start. /data cannot be written to …" in the log, and Docker tries again until the folder belongs to the user Digital Deck runs as (`sudo chown 1002:1002 /home/you/digital-deck`).
 - **`sudo`, or the docker group.** Docker's commands need root: without `sudo` they end with "permission denied while trying to connect to the docker API". `sudo usermod -aG docker <you>` (and logging in again) does away with the `sudo`, but whoever is in that group has root on the server in all but name.
@@ -215,7 +258,8 @@ Then Digital Deck is at `http://<the server>:3300/` from the network at home: th
 src/main.js            starts Digital Deck: checks the settings file, then listens
 src/config.js          what the environment says: the settings file, the address, the port
 src/server.js          the page of the decks (/, /api/decks) and, at its name, the pages of each deck and what they ask for (/personal/api/deck, …/picture, …/settings, …/showing, …/excluded, …/deleted)
-src/decks.js           the decks there are, each kept under its name in the settings file
+src/decks.js           the decks there are, each kept under its name in the settings file; the PIN of a deck, and whose pictures are whose
+src/pins.js            what a PIN is, the key that the right PIN gives, and the wait before a wrong one is answered
 src/shown.js           what the screens showed last
 src/deck-settings.js   the settings of a deck: what each may hold, the folders as they are on this computer, the deck made of them, and excluding and deleting a picture
 src/pictures.js        which files of a folder are pictures, and the file of one of them

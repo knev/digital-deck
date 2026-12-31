@@ -105,6 +105,25 @@
       </div>
     </section>
   </form>
+  <form id="pin-form" class="panel" novalidate>
+    <section class="split">
+      <div class="about">
+        <h2>PIN</h2>
+        <p class="muted">With a PIN, this deck and its Settings open only after the PIN is given: it is asked for once in every window that is opened. The pictures of a deck with a PIN are shown by that deck alone: no other deck can be given their folders.</p>
+        <p class="muted">A PIN keeps out who happens to open the address. It is kept as it is in the settings file, and crosses the network as it is typed.</p>
+      </div>
+      <div class="fields">
+        <p id="pin-state" class="hint" role="status"></p>
+        <!-- Not a password field: a browser warns about those on a page without HTTPS, and offers to save them. The digits are hidden by the style sheet instead. -->
+        <label>New PIN <input id="pin" class="field pin-field" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="12"></label>
+        <div class="row-tools start">
+          <button type="submit" id="pin-set" class="primary">Set PIN</button>
+          <button type="button" id="pin-remove" class="link" hidden>Remove the PIN</button>
+          <span id="pin-said" class="hint saved-mark" role="status"></span>
+        </div>
+      </div>
+    </section>
+  </form>
   <!-- Under all the settings: the version of the app that is running. -->
   <p id="version" class="muted small version"></p>
 </main>

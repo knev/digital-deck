@@ -10,16 +10,95 @@ export function el(tag, props = {}, children = []) {
   return node;
 }
 
+// The deck that a page is of: the name its address starts with (/personal/settings is of
+// personal). Null on the page of the decks, at /.
+export function deckName() {
+  const [, first] = location.pathname.split('/');
+  return first === '' ? null : decodeURIComponent(first);
+}
+
+// The key of a deck with a PIN: what the server gives for the right PIN, and the page
+// shows with all it asks from then on. It is kept for as long as the window is open, and
+// no longer: a window that is opened is asked for the PIN. (Loading the page anew in
+// the same window does not ask again.)
+const keyPlace = () => `key of the deck ${deckName()}`;
+const keyHeld = () => (deckName() === null ? null : sessionStorage.getItem(keyPlace()));
+export const holdKey = (key) => sessionStorage.setItem(keyPlace(), key);
+export const dropKey = () => sessionStorage.removeItem(keyPlace());
+
+const JSON_BODY = { 'content-type': 'application/json' };
+
 export async function api(method, path, body) {
+  const key = keyHeld();
   const res = await fetch(path, {
     method,
-    headers: body ? { 'content-type': 'application/json' } : {},
+    headers: { ...(body ? JSON_BODY : {}), ...(key ? { 'x-deck-key': key } : {}) },
     body: body && JSON.stringify(body),
   });
   const data = await res.json();
+  // The deck has a PIN, and this window has not given it (or the PIN is another one
+  // now): it is asked for, and then what was asked is asked again.
+  if (res.status === 401 && data.locked) {
+    await unlocked();
+    return api(method, path, body);
+  }
   // The status tells callers what went wrong; an error without one is the server not answering.
   if (!res.ok) throw Object.assign(new Error(data.error), { status: res.status });
   return data;
+}
+
+// Asks for the PIN of the deck, in a dialog that is not got past without it, and holds
+// the key that the right PIN gives. Whatever waits for the key meanwhile waits for the
+// one asking.
+let asking = null;
+function unlocked() {
+  if (asking === null) asking = askPin().finally(() => { asking = null; });
+  return asking;
+}
+
+function askPin() {
+  return new Promise((resolve) => {
+    // Not a password field: a browser warns about those on a page without HTTPS, and
+    // offers to save them. The digits are hidden by the style sheet instead.
+    const pin = el('input', { className: 'field pin-field', type: 'text', inputMode: 'numeric', autocomplete: 'off', spellcheck: false, maxLength: 12 });
+    const wrong = el('p', { className: 'error', hidden: true });
+    wrong.setAttribute('role', 'alert');
+    const unlock = el('button', { type: 'submit', className: 'primary', textContent: 'Unlock' });
+    const form = el('form', { className: 'ask', noValidate: true }, [
+      el('div', { className: 'ask-body' }, [el('label', {}, [`PIN of ${deckName()}`, pin]), wrong]),
+      el('div', { className: 'form-foot between' }, [el('a', { className: 'link', href: '/', textContent: 'The decks' }), unlock]),
+    ]);
+    const dialog = el('dialog', {}, [form]);
+    // (Escape does not let one past it.)
+    dialog.addEventListener('cancel', (event) => event.preventDefault());
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      unlock.disabled = true;
+      try {
+        const res = await fetch('api/unlock', { method: 'POST', headers: JSON_BODY, body: JSON.stringify({ pin: pin.value }) });
+        const data = await res.json();
+        if (res.ok) {
+          holdKey(data.key);
+          dialog.close();
+          dialog.remove();
+          resolve();
+          return;
+        }
+        wrong.textContent = data.error;
+        wrong.hidden = false;
+        pin.value = '';
+        pin.focus();
+      } catch (error) {
+        wrong.textContent = `Digital Deck did not answer: ${error.message}`;
+        wrong.hidden = false;
+      } finally {
+        unlock.disabled = false;
+      }
+    };
+    document.body.append(dialog);
+    dialog.showModal();
+    pin.focus();
+  });
 }
 
 export function showNotice(message) {
@@ -82,13 +161,6 @@ export function editThenSave(fields, save) {
   });
   set(false);
   return el('div', { className: 'row-tools start' }, [edit, cancel, store, said]);
-}
-
-// The deck that a page is of: the name its address starts with (/personal/settings is of
-// personal). Null on the page of the decks, at /.
-export function deckName() {
-  const [, first] = location.pathname.split('/');
-  return first === '' ? null : decodeURIComponent(first);
 }
 
 // The way to what is not of one deck.

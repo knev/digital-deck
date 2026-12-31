@@ -2,11 +2,20 @@
 // /work), with its own settings and its own memory of what its screens showed. They are
 // kept in the one settings file, each under its name:
 //
-//   { "decks": { "personal": { "pictureDirs": ["~/Pictures/**"] }, "work": {} } }
+//   { "decks": { "personal": { "pictureDirs": ["~/Pictures/**"], "pin": "4711" }, "work": {} }, "secret": "…" }
+//
+// A deck can have a PIN (see pins.js). It then opens only with its key, which the right
+// PIN gives; and its pictures are shown by that deck alone, as a PIN would be worth
+// nothing if another deck could be given the same folder.
+import { sep } from 'node:path';
 import { SETTING_NAMES, openDeckSettings } from './deck-settings.js';
+import { isPin, keyFor, newSecret, openRefusals, sameKey } from './pins.js';
 import { openSettingsFile } from './settings-file.js';
 import { openShown } from './shown.js';
 import { invalid } from './validation.js';
+
+// A PIN that was given is not the PIN of the deck. (The server answers it with "401".)
+export class WrongPin extends Error {}
 
 // A name is part of the deck's address, so it is kept to what an address takes as it is.
 const NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
@@ -16,11 +25,18 @@ const TAKEN = ['api'];
 
 const isPlain = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
+// Whether two folders have a picture in common: they are the same folder, or one is in
+// the other and that one is meant with the folders in it.
+const share = (a, b) => a.directory === b.directory
+  || (b.withFoldersIn && a.directory.startsWith(b.directory + sep))
+  || (a.withFoldersIn && b.directory.startsWith(a.directory + sep));
+
 // `path` is the settings file. `baseDir`, `homeDir` and `env` are what a written folder is
 // resolved with, and `converters` is what converts the pictures that a browser cannot
-// show: the same for every deck.
-export function openDecks({ path, baseDir, homeDir, env, converters }) {
+// show: the same for every deck. A wrong PIN is answered after `refusalMs`.
+export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs = 1000 }) {
   const file = openSettingsFile(path);
+  const refusals = openRefusals({ delayMs: refusalMs });
 
   // What the file holds of the decks: the settings of each, by its name. A file that is
   // not as it has to be is an error, said with what is wrong: it is not made do with.
@@ -36,8 +52,34 @@ export function openDecks({ path, baseDir, homeDir, env, converters }) {
     for (const [name, settings] of Object.entries(decks)) {
       if (!NAME.test(name) || TAKEN.includes(name)) throw new Error(`${file.where} has, under "decks", ${JSON.stringify(name)}, which cannot be the name of a deck: ${NAME_IS}`);
       if (!isPlain(settings)) throw new Error(`${file.where} does not hold settings for the deck ${name}`);
+      if (settings.pin !== undefined) {
+        if (!isPin(settings.pin)) throw new Error(`${file.where} has a pin for the deck ${name} that cannot be one: a PIN is 4 to 12 digits, written in quotes`);
+        // (The keys are made with it. It is written when a PIN is set on a deck's Settings page.)
+        if (typeof others.secret !== 'string' || others.secret === '') throw new Error(`${file.where} has a pin for the deck ${name}, and no "secret" to make keys with: write one beside "decks", any long text of your own`);
+      }
     }
     return decks;
+  }
+
+  // The PIN of a deck; null when it has none.
+  const pinOf = (name) => written()[name]?.pin ?? null;
+  // The key that opens a deck with a PIN.
+  const keyOf = (name) => keyFor(file.value('secret'), name, pinOf(name));
+
+  // The pictures of a deck with a PIN are shown by that deck alone. So a deck may not have
+  // `folders` (each where it is, and whether the folders in it are meant too) when another
+  // deck shows a picture of them, and one of the two has a PIN. `withPin` says whether the
+  // deck that is to have them has one.
+  function alone(name, folders, withPin) {
+    for (const other of Object.keys(written())) {
+      const othersPin = pinOf(other) !== null;
+      if (other === name || (!withPin && !othersPin)) continue;
+      const theirs = get(other).settings.places();
+      const shared = folders.find((folder) => theirs.some((their) => share(folder, their)));
+      if (!shared) continue;
+      if (othersPin) invalid(`The folder ${shared.directory} has pictures that the deck ${other} shows, which has a PIN: the pictures of a deck with a PIN are shown by that deck alone`);
+      invalid(`The folder ${shared.directory} has pictures that the deck ${other} shows too. A deck with a PIN shows its pictures alone: take them out of ${other} first`);
+    }
   }
 
   // Where the settings of one deck are kept, as deck-settings.js works with it.
@@ -62,9 +104,40 @@ export function openDecks({ path, baseDir, homeDir, env, converters }) {
       return null;
     }
     if (!open.has(name)) {
-      open.set(name, { name, settings: openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters }), shown: openShown() });
+      const foldersAllowed = (folders) => alone(name, folders, pinOf(name) !== null);
+      open.set(name, { name, settings: openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters, foldersAllowed }), shown: openShown() });
     }
     return open.get(name);
+  }
+
+  // Whether what was given opens the deck: anything does while it has no PIN, with one
+  // only its key.
+  const opens = (name, given) => pinOf(name) === null || sameKey(given, keyOf(name));
+
+  // The key of a deck, for its PIN. A wrong PIN waits its turn, and is refused.
+  async function unlock(name, pin) {
+    const right = pinOf(name);
+    if (right === null) invalid(`The deck ${name} has no PIN`);
+    if (sameKey(pin, right)) return keyOf(name);
+    await refusals.wait();
+    throw new WrongPin('That is not the PIN');
+  }
+
+  // Puts a PIN in front of a deck, or another one in the place of the one it has, and
+  // gives the key that opens the deck from now on.
+  function setPin(name, pin) {
+    const decks = written();
+    if (!isPin(pin)) invalid('A PIN is 4 to 12 digits');
+    alone(name, get(name).settings.places(), true);
+    file.change({ decks: { ...decks, [name]: { ...decks[name], pin } }, secret: file.value('secret') ?? newSecret() });
+    return keyOf(name);
+  }
+
+  function removePin(name) {
+    const decks = written();
+    if (pinOf(name) === null) invalid(`The deck ${name} has no PIN`);
+    const { pin, ...others } = decks[name];
+    file.change({ decks: { ...decks, [name]: others } });
   }
 
   function add(name) {
@@ -76,10 +149,11 @@ export function openDecks({ path, baseDir, homeDir, env, converters }) {
   }
 
   // Takes a deck away: its settings, and what was remembered of it. Its pictures and
-  // their folders are not touched.
-  function remove(name) {
+  // their folders are not touched. A deck with a PIN is taken away only with its PIN.
+  async function remove(name, pin) {
+    if (!Object.hasOwn(written(), name)) invalid(`There is no deck called ${name}`);
+    if (pinOf(name) !== null) await unlock(name, pin);
     const { [name]: gone, ...others } = written();
-    if (gone === undefined) invalid(`There is no deck called ${name}`);
     file.change({ decks: others });
     open.delete(name);
   }
@@ -89,6 +163,12 @@ export function openDecks({ path, baseDir, homeDir, env, converters }) {
     get,
     add,
     remove,
+    // Whether a deck has a PIN.
+    locked: (name) => pinOf(name) !== null,
+    opens,
+    unlock,
+    setPin,
+    removePin,
     // Looks over the file and the settings of every deck; an error when something in it cannot be.
     check() {
       for (const name of Object.keys(written())) get(name).settings.values();

@@ -1,5 +1,11 @@
 // Digital Deck's HTTP server: the page of the decks at /, and for each deck, at the
 // address that is its name (/personal/), its pages and what they ask for.
+//
+// A deck with a PIN answers what is asked of it only to one who shows its key: in the
+// header x-deck-key, as its pages do, or as key= in the address, as the pictures are
+// asked for (a browser asks for a picture by its address alone). Its pages themselves
+// are open: they hold nothing of the deck, and ask for the PIN.
+import { WrongPin } from './decks.js';
 import { HttpError, asset, createHttpServer, readJson } from './http.js';
 import { invalid } from './validation.js';
 
@@ -43,24 +49,38 @@ const namedBy = (url) => {
 // `decks` are the decks, each with its settings and what its screens showed last (see
 // decks.js); `version` is the version that runs.
 export function createServer({ decks, version }) {
-  // The decks, as the page at / lists them.
-  const listed = () => ({ decks: decks.names().map((name) => ({ name })) });
+  // The decks, as the page at / lists them: each by its name, and whether it has a PIN.
+  const listed = () => ({ decks: decks.names().map((name) => ({ name, locked: decks.locked(name) })) });
+
+  // What is done with a PIN that was given: a wrong one is answered with "401".
+  async function withPin(work) {
+    try {
+      return await work();
+    } catch (error) {
+      if (!(error instanceof WrongPin)) throw error;
+      return [401, { error: error.message }];
+    }
+  }
 
   // A route of a deck: its handler is given the deck that the address names, with what
-  // there is to say of the addresses of its pictures.
-  const ofDeck = (handler) => (req, url, { deck: name }) => {
+  // there is to say of the addresses of its pictures. A deck with a PIN answers only to
+  // its key, unless the route is `open` to everyone.
+  const ofDeck = (handler, { open = false } = {}) => (req, url, { deck: name }) => {
     const deck = decks.get(name);
     if (deck === null) throw new HttpError(404, `There is no deck called ${name}`);
-    // Where the pictures of this deck are to be had, and the address of one of them.
+    const key = req.headers['x-deck-key'] ?? url.searchParams.get('key');
+    if (!open && !decks.opens(name, key)) return [401, { error: `The deck ${name} asks for its PIN`, locked: true }];
+    // Where the pictures of this deck are to be had, and the address of one of them: with
+    // the key in it, where the deck has a PIN.
     const pictureAt = `/${name}/api/picture`;
-    const addressOf = ({ folder, path }) => `${pictureAt}?${new URLSearchParams({ folder, path })}`;
+    const addressOf = ({ folder, path }) => `${pictureAt}?${new URLSearchParams({ folder, path, ...(decks.locked(name) ? { key } : {}) })}`;
     // A picture as the pages are given it: the file it is, and the address it is to be
     // had at (none, when it is not a picture of the folders any more).
     const withAddress = ({ file, folder, path }) => ({ file, picture: folder === null ? null : addressOf({ folder, path }) });
     return handler({ ...deck, pictureAt, addressOf, withAddress }, req, url);
   };
-  // The settings as the Settings page is given them.
-  const described = ({ excluded, ...others }, withAddress) => ({ ...others, excluded: excluded.map(withAddress) });
+  // The settings as the Settings page is given them: with whether the deck has a PIN, never the PIN.
+  const described = ({ excluded, ...others }, { name, withAddress }) => ({ ...others, excluded: excluded.map(withAddress), hasPin: decks.locked(name) });
   // The pictures of a deck that are excluded now.
   const excludedOf = async ({ settings, withAddress }) => ({ excluded: (await settings.pictures(settings.values().excluded)).map(withAddress) });
 
@@ -72,22 +92,39 @@ export function createServer({ decks, version }) {
       decks.add((await readJson(req))?.name);
       return [200, listed()];
     },
+    // (A deck with a PIN is taken away only with its PIN.)
     'DELETE /api/decks': async (req) => {
-      decks.remove((await readJson(req))?.name);
-      return [200, listed()];
+      const { name, pin } = (await readJson(req)) ?? {};
+      return withPin(async () => {
+        await decks.remove(name, pin);
+        return [200, listed()];
+      });
     },
 
     // The address of a deck without the / at its end leads to the one with it: what its
     // page names beside itself (its settings, what it asks for) is found from there.
-    'GET /:deck': ofDeck(({ name }, req, url) => [308, {}, { location: `/${name}/${url.search}` }]),
-    'GET /:deck/': ofDeck(() => [200, PAGES['']]),
+    'GET /:deck': ofDeck(({ name }, req, url) => [308, {}, { location: `/${name}/${url.search}` }], { open: true }),
+    'GET /:deck/': ofDeck(() => [200, PAGES['']], { open: true }),
     'GET /:deck/:page': ofDeck((deck, req, url, page = url.pathname.split('/')[2]) => {
       if (!Object.hasOwn(PAGES, page)) throw new HttpError(404, 'Not found');
       return [200, PAGES[page]];
+    }, { open: true }),
+
+    // The key of a deck, for its PIN: what a page asks for once in every window.
+    'POST /:deck/api/unlock': ofDeck(async ({ name }, req) => {
+      const pin = (await readJson(req))?.pin;
+      return withPin(async () => [200, { key: await decks.unlock(name, pin) }]);
+    }, { open: true }),
+    // Puts a PIN in front of the deck, or another in the place of the one it has, and
+    // answers with the key that opens it from now on; and takes the PIN away.
+    'PUT /:deck/api/pin': ofDeck(async ({ name }, req) => [200, { key: decks.setPin(name, (await readJson(req))?.pin) }]),
+    'DELETE /:deck/api/pin': ofDeck(({ name }) => {
+      decks.removePin(name);
+      return [200, {}];
     }),
 
-    'GET /:deck/api/settings': ofDeck(async ({ settings, withAddress }) => [200, described(await settings.describe(), withAddress)]),
-    'PUT /:deck/api/settings': ofDeck(async ({ settings, withAddress }, req) => [200, described(await settings.set(await readJson(req)), withAddress)]),
+    'GET /:deck/api/settings': ofDeck(async (deck) => [200, described(await deck.settings.describe(), deck)]),
+    'PUT /:deck/api/settings': ofDeck(async (deck, req) => [200, described(await deck.settings.set(await readJson(req)), deck)]),
     // What there is to show: the address of every picture, and how they are shown.
     'GET /:deck/api/deck': ofDeck(async ({ settings, addressOf }) => {
       const { pictures, ...how } = await settings.deck();

@@ -13,7 +13,7 @@ let server; let base;
 // folder with a picture that cannot be converted, and a tool that converts (see fake-tools.js).
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'deck-server-')));
 const AWKWARD = 'day 2/blåbär & 100% #1?.jpg';
-for (const file of ['holiday/a.jpg', `holiday/${AWKWARD}`, 'family/c.PNG', 'family/phone.HEIC', 'family/notes.txt', 'secret.jpg', 'spoilt/cannot be read.heic']) {
+for (const file of ['holiday/a.jpg', `holiday/${AWKWARD}`, 'family/c.PNG', 'family/phone.HEIC', 'family/notes.txt', 'secret.jpg', 'spoilt/cannot be read.heic', 'vault/v.jpg']) {
   mkdirSync(dirname(join(root, file)), { recursive: true });
   writeFileSync(join(root, file), `the picture ${file}`);
 }
@@ -21,7 +21,8 @@ for (const file of ['holiday/a.jpg', `holiday/${AWKWARD}`, 'family/c.PNG', 'fami
 mkdirSync(join(root, 'copies'));
 const converters = openConverters({ searchPath: folderOfTools({ sips: FAKES.sips() }), directory: join(root, 'copies') });
 // The decks: one, called personal, which most of these tests are about.
-const decks = openDecks({ path: join(root, 'settings.json'), baseDir: root, homeDir: root, env: {}, converters });
+// (A wrong PIN is answered after a twentieth of a second here, not a whole one.)
+const decks = openDecks({ path: join(root, 'settings.json'), baseDir: root, homeDir: root, env: {}, converters, refusalMs: 50 });
 decks.add('personal');
 
 before(async () => {
@@ -235,7 +236,7 @@ test('the Settings page lists what was shown last under the heading "On screen"'
 
 test('the sections of the Settings page: the picture folders, the supported file types right under them, then what was shown last and what is excluded', async () => {
   const page = (await get('/personal/settings'))[2];
-  const places = ['Picture folders', 'Supported file types', 'On screen', 'Excluded pictures', 'Time per picture', 'Order'].map((heading) => page.indexOf(`<h2>${heading}</h2>`));
+  const places = ['Picture folders', 'Supported file types', 'On screen', 'Excluded pictures', 'Time per picture', 'Order', 'PIN'].map((heading) => page.indexOf(`<h2>${heading}</h2>`));
   assert.ok(places.every((place) => place > 0), 'each heading is on the page');
   assert.deepEqual(places, [...places].sort((a, b) => a - b));
 });
@@ -289,11 +290,11 @@ test('the page at / is where decks are added and taken away', async () => {
 });
 
 test('GET /api/decks lists the decks by their names', async () => {
-  assert.deepEqual(await getJson('/api/decks'), [200, { decks: [{ name: 'personal' }] }]);
+  assert.deepEqual(await getJson('/api/decks'), [200, { decks: [{ name: 'personal', locked: false }] }]);
 });
 
 test('POST /api/decks adds a deck, which has pages and settings of its own at its address', async () => {
-  assert.deepEqual(await post('/api/decks', { name: 'work' }), [200, { decks: [{ name: 'personal' }, { name: 'work' }] }]);
+  assert.deepEqual(await post('/api/decks', { name: 'work' }), [200, { decks: [{ name: 'personal', locked: false }, { name: 'work', locked: false }] }]);
   for (const page of ['/work/', '/work/settings', '/work/view', '/work/manifest.webmanifest']) assert.equal((await get(page))[0], 200, page);
   assert.deepEqual(await getJson('/work/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true }]);
   // What is set in one deck is not set in the other, and a picture is had at the address of its deck.
@@ -326,7 +327,7 @@ test('the address of a deck without the / at its end leads to the one with it', 
 });
 
 test('DELETE /api/decks takes a deck away: its addresses are gone, the pictures are not', async () => {
-  assert.deepEqual(await send('DELETE', '/api/decks', { name: 'work' }), [200, { decks: [{ name: 'personal' }] }]);
+  assert.deepEqual(await send('DELETE', '/api/decks', { name: 'work' }), [200, { decks: [{ name: 'personal', locked: false }] }]);
   for (const address of ['/work/', '/work/settings', '/work/api/deck', '/work/api/settings', '/work/api/picture?folder=0&path=a.jpg']) {
     const [status, , text] = await get(address);
     assert.deepEqual([status, text], [404, '{"error":"There is no deck called work"}'], address);
@@ -338,4 +339,100 @@ test('DELETE /api/decks takes a deck away: its addresses are gone, the pictures 
 
 test('what was at the top before there were decks is no longer there', async () => {
   for (const address of ['/settings', '/view', '/api/deck', '/api/settings', '/manifest.webmanifest']) assert.equal((await get(address))[0], 404, address);
+});
+
+// ---- A PIN in front of a deck ----
+
+// What a deck with a PIN answers to one who has not got its key.
+const LOCKED = [401, { error: 'The deck private asks for its PIN', locked: true }];
+// Asks with the key of a deck, as a page that was unlocked does.
+const withKey = async (key, method, path, body) => {
+  const answer = await fetch(base + path, { method, headers: { 'x-deck-key': key, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) });
+  return [answer.status, await answer.json()];
+};
+let key;
+
+test('a deck without a PIN is open, and says that it has none', async () => {
+  assert.equal((await getJson('/personal/api/settings'))[1].hasPin, false);
+  assert.deepEqual(await post('/personal/api/unlock', { pin: '4711' }), [400, { error: 'The deck personal has no PIN' }]);
+});
+
+test('PUT /:deck/api/pin puts a PIN in front of a deck, and answers with the key that opens it', async () => {
+  await post('/api/decks', { name: 'private' });
+  await put('/private/api/settings', { pictureDirs: ['vault'] });
+  assert.deepEqual(await put('/private/api/pin', { pin: '47' }), [400, { error: 'A PIN is 4 to 12 digits' }]);
+  const [status, answer] = await put('/private/api/pin', { pin: '4711' });
+  assert.deepEqual([status, Object.keys(answer)], [200, ['key']]);
+  key = answer.key;
+  assert.deepEqual((await getJson('/api/decks'))[1].decks, [{ name: 'personal', locked: false }, { name: 'private', locked: true }]);
+});
+
+test('a deck with a PIN answers nothing that is asked of it without its key', async () => {
+  for (const address of ['/private/api/deck', '/private/api/settings', '/private/api/showing', '/private/api/picture?folder=0&path=v.jpg', `/private/api/picture-of?${new URLSearchParams({ file: join(root, 'vault', 'v.jpg') })}`]) {
+    assert.deepEqual(await getJson(address), LOCKED, address);
+  }
+  assert.deepEqual(await put('/private/api/settings', { shuffle: false }), LOCKED);
+  assert.deepEqual(await post('/private/api/showing', { picture: '/private/api/picture?folder=0&path=v.jpg' }), LOCKED);
+  assert.deepEqual(await post('/private/api/excluded', { file: join(root, 'vault', 'v.jpg') }), LOCKED);
+  assert.deepEqual(await post('/private/api/deleted', { file: join(root, 'vault', 'v.jpg') }), LOCKED);
+  assert.deepEqual(await put('/private/api/pin', { pin: '0000' }), LOCKED);
+  assert.deepEqual(await send('DELETE', '/private/api/pin', {}), LOCKED);
+  assert.deepEqual(await withKey('not the key', 'GET', '/private/api/deck'), LOCKED);
+  assert.equal(existsSync(join(root, 'vault', 'v.jpg')), true);
+  // Its pages are to be had: they hold nothing of the deck, and ask for the PIN themselves.
+  for (const page of ['/private/', '/private/settings', '/private/view']) assert.equal((await get(page))[0], 200, page);
+});
+
+test('POST /:deck/api/unlock gives the key for the PIN, and refuses a wrong one after a while', async () => {
+  assert.deepEqual(await post('/private/api/unlock', { pin: '4711' }), [200, { key }]);
+  const started = Date.now();
+  assert.deepEqual(await post('/private/api/unlock', { pin: '4712' }), [401, { error: 'That is not the PIN' }]);
+  assert.deepEqual(await post('/private/api/unlock', {}), [401, { error: 'That is not the PIN' }]);
+  assert.ok(Date.now() - started >= 90);
+});
+
+test('with its key a deck answers, and the addresses of its pictures carry the key', async () => {
+  const [status, deck] = await withKey(key, 'GET', '/private/api/deck');
+  assert.deepEqual([status, deck.pictures], [200, [`/private/api/picture?folder=0&path=v.jpg&key=${key}`]]);
+  assert.deepEqual(await get(deck.pictures[0]), [200, 'image/jpeg', 'the picture vault/v.jpg']);
+  const [, settings] = await withKey(key, 'GET', '/private/api/settings');
+  assert.equal(settings.hasPin, true);
+  assert.equal(JSON.stringify(settings).includes('4711'), false);
+  // What a screen shows is told at the address it had the picture at, key and all.
+  assert.deepEqual(await withKey(key, 'POST', '/private/api/showing', { picture: deck.pictures[0] }), [200, {}]);
+  assert.deepEqual((await withKey(key, 'GET', '/private/api/showing'))[1].pictures, [{ file: join(root, 'vault', 'v.jpg'), picture: deck.pictures[0] }]);
+});
+
+test('the pictures of a deck with a PIN are not given to another deck', async () => {
+  const [status, { error }] = await put('/personal/api/settings', { pictureDirs: ['holiday/**', 'family', 'vault'] });
+  assert.deepEqual([status, /vault has pictures that the deck private shows, which has a PIN/.test(error)], [400, true]);
+});
+
+test('another PIN is set with the key, and makes another key: the one before opens nothing', async () => {
+  const [status, answer] = await withKey(key, 'PUT', '/private/api/pin', { pin: '2026' });
+  assert.equal(status, 200);
+  assert.notEqual(answer.key, key);
+  assert.deepEqual(await withKey(key, 'GET', '/private/api/deck'), LOCKED);
+  assert.equal((await withKey(answer.key, 'GET', '/private/api/deck'))[0], 200);
+  key = answer.key;
+});
+
+test('a deck with a PIN is taken away only with its PIN', async () => {
+  assert.deepEqual(await send('DELETE', '/api/decks', { name: 'private' }), [401, { error: 'That is not the PIN' }]);
+  assert.deepEqual(await send('DELETE', '/api/decks', { name: 'private', pin: '4711' }), [401, { error: 'That is not the PIN' }]);
+  assert.equal((await getJson('/api/decks'))[1].decks.length, 2);
+});
+
+test('DELETE /:deck/api/pin takes the PIN away, with the key: the deck is open again', async () => {
+  assert.deepEqual(await withKey(key, 'DELETE', '/private/api/pin'), [200, {}]);
+  assert.equal((await getJson('/private/api/deck'))[0], 200);
+  assert.deepEqual((await getJson('/private/api/deck'))[1].pictures, ['/private/api/picture?folder=0&path=v.jpg']);
+  assert.deepEqual((await getJson('/api/decks'))[1].decks, [{ name: 'personal', locked: false }, { name: 'private', locked: false }]);
+  assert.deepEqual(await send('DELETE', '/api/decks', { name: 'private' }), [200, { decks: [{ name: 'personal', locked: false }] }]);
+});
+
+test('the pages show the key of their deck with what they ask, and ask for the PIN where the deck wants it', async () => {
+  const script = (await get('/ui.js'))[2];
+  assert.match(script, /'x-deck-key'/);
+  assert.match(script, /api\/unlock/);
 });
