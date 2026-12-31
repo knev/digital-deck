@@ -49,10 +49,24 @@ called_before() {
     refuse "$1 is called $2 now, and the folder is $3 in the container (the picture folders of the decks are written so under Settings). Call it so in docker/.env."
   fi
 }
-called_before DECK_PICTURES DECK_MAPPED_DIRECTORY_1 /mapped-dir-1
-called_before DECK_PICTURES_1 DECK_MAPPED_DIRECTORY_2 /mapped-dir-2
-called_before DECK_PICTURES_2 DECK_MAPPED_DIRECTORY_3 /mapped-dir-3
-called_before DECK_PICTURES_3 DECK_MAPPED_DIRECTORY_4 /mapped-dir-4
+called_before DECK_PICTURES DECK_MAPPED_DIRECTORY_0 /mapped-dir-0
+called_before DECK_PICTURES_1 DECK_MAPPED_DIRECTORY_1 /mapped-dir-1
+called_before DECK_PICTURES_2 DECK_MAPPED_DIRECTORY_2 /mapped-dir-2
+called_before DECK_PICTURES_3 DECK_MAPPED_DIRECTORY_3 /mapped-dir-3
+
+# There are four folders, numbered 0 to 3 (compose.yaml hands those to the container). One
+# that is named with another number, in .env or where this is called, would not be handed
+# over either: that is said too.
+named_folders() {
+  if [ -f .env ]; then sed -n 's/^[[:space:]]*\(DECK_MAPPED_DIRECTORY_[^=]*\)=.*/\1/p' .env; fi
+  env | sed -n 's/^\(DECK_MAPPED_DIRECTORY_[^=]*\)=.*/\1/p'
+}
+for name in $(named_folders); do
+  case $name in
+    DECK_MAPPED_DIRECTORY_[0-3]) ;;
+    *) refuse "$name is not one of the folders that are handed to the container: they are DECK_MAPPED_DIRECTORY_0 to DECK_MAPPED_DIRECTORY_3. For a fifth folder there is the file compose.override.yaml (see the README)." ;;
+  esac
+done
 
 # Who this runs as, and who called: not the same when it was called with sudo.
 me=$(id -u)

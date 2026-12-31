@@ -24,9 +24,9 @@ services:
       # This server's settings (the picture folders, the time per picture, the order). They
       # are kept outside the container, so that they are still there after it is made anew.
       DECK_SETTINGS: /data/deck.settings.json
-      # Where Browse on the Settings page starts: the first of the folders that are handed
-      # to the container, as it is there.
-      DECK_BROWSE_FROM: /mapped-dir-1
+      # Where Browse on the Settings page starts: the one of the folders handed to the
+      # container that is always there, as it is there.
+      DECK_BROWSE_FROM: /mapped-dir-0
     volumes:
       # The folder Digital Deck keeps its settings file in. Where that is on the server is
       # DECK_DIR, which ./compose says: digital-deck in the configuration folder of the
@@ -34,23 +34,23 @@ services:
       # this one names another.
       - "${DECK_DIR:?Start Digital Deck with ./compose in the place of docker compose (./compose up -d --build), which sees to the folder for its settings; or write DECK_DIR=<that folder> into docker/.env}:/data"
       # The pictures: up to four folders of the server, named in .env as
-      # DECK_MAPPED_DIRECTORY_1 to DECK_MAPPED_DIRECTORY_4. In the container they are
-      # /mapped-dir-1 to /mapped-dir-4, and that is how a picture folder is written under
-      # Settings: /mapped-dir-1/** for all of the first, or the folders in it that are
-      # wanted (/mapped-dir-1/Holiday).
+      # DECK_MAPPED_DIRECTORY_0 to DECK_MAPPED_DIRECTORY_3. In the container they are
+      # /mapped-dir-0 to /mapped-dir-3, the number being the same, and that is how a
+      # picture folder is written under Settings: /mapped-dir-0/** for all of the one
+      # numbered 0, or the folders in it that are wanted (/mapped-dir-0/Holiday).
       # Digital Deck writes to them for two things that a person asks for on the Settings
       # page, and changes no picture: Exclude keeps the list of the excluded pictures of a
       # picture folder at the top of that folder (.digital-deck-excluded), and Delete moves
       # a picture into a hidden folder there (.digital-deck-deleted). The README says how
       # to hand a folder over to be read only, which is to do without the two.
-      # The first has to be named. One of the others that is not named in .env is the
-      # empty folder no-pictures of this folder: Docker has no way to leave a line out.
+      # The one numbered 0 has to be named. One of the others that is not named in .env is
+      # the empty folder no-pictures of this folder: Docker has no way to leave a line out.
       # (For more than four, or for one that is to be read only, there is the file
       # compose.override.yaml beside this one: see the README.)
-      - "${DECK_MAPPED_DIRECTORY_1:?Write DECK_MAPPED_DIRECTORY_1=<the folder the pictures are in> into docker/.env}:/mapped-dir-1"
+      - "${DECK_MAPPED_DIRECTORY_0:?Write DECK_MAPPED_DIRECTORY_0=<the folder the pictures are in> into docker/.env}:/mapped-dir-0"
+      - "${DECK_MAPPED_DIRECTORY_1:-./no-pictures}:/mapped-dir-1"
       - "${DECK_MAPPED_DIRECTORY_2:-./no-pictures}:/mapped-dir-2"
       - "${DECK_MAPPED_DIRECTORY_3:-./no-pictures}:/mapped-dir-3"
-      - "${DECK_MAPPED_DIRECTORY_4:-./no-pictures}:/mapped-dir-4"
     # Digital Deck reads the pictures, writes in their folders what is said above, and
     # writes its settings, as this user of the server.
     # ./compose says who: the one who called it (through sudo, the one who called sudo),
