@@ -19,13 +19,14 @@
     <section class="split">
       <div class="about">
         <h2>Picture folders</h2>
-        <p class="muted">The folders whose pictures Digital Deck shows, with those of the folders in them. One folder on each line. This setting is of this computer only.</p>
+        <p class="muted">The folders whose pictures Digital Deck shows, one folder on each line. A folder is meant alone: the pictures that are in it. With /** after it, those in the folders in it are meant too. This setting is of this computer only.</p>
       </div>
       <div class="fields">
         <label>Folders <textarea id="picture-dirs" class="field path" rows="4" autocomplete="off" spellcheck="false" disabled></textarea></label>
         <div class="hints">
           <!-- Where each folder is on this computer and how many pictures it holds, or what is wrong with it. -->
           <ul id="folders-where" class="where small" role="status"></ul>
+          <p class="hint small">/Pictures/Holiday, or the same with /* after it, shows the pictures in that folder. /Pictures/Holiday/** shows those in the folders in it as well.</p>
           <p class="hint small">A full path, a path relative to the app's folder, ~ for your home folder, or $VAR from the environment. A space in a path needs no quotes; a path that is in quotes is read without them.</p>
           <p class="hint small">Hidden files and folders (their names start with a dot) are left out, and links are not followed. Which files are pictures is said under Supported file types.</p>
         </div>

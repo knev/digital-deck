@@ -48,14 +48,15 @@ The pictures themselves are only read, with one exception that a person asks for
 
 | Setting | What it is |
 |---|---|
-| Picture folders | The folders whose pictures are shown, one on each line. The folders in a folder are part of it. Each is written as a full path, a path relative to the app's folder, from the home folder with a leading `~`, or with `$VAR` from the environment. A space in a path needs no quotes; a path that is in quotes, as a shell wants it, is read without them. Under the box, each folder is listed with where it is on this computer and how many pictures it holds, or with what is wrong with it. |
+| Picture folders | The folders whose pictures are shown, one on each line. A folder is meant alone, with the pictures that are in it itself: `~/Pictures/Holiday`, or the same with `/*` after it. With `/**` after it, the pictures in the folders in it are meant too, however deep: `~/Pictures/Holiday/**`. Each is written as a full path, a path relative to the app's folder, from the home folder with a leading `~`, or with `$VAR` from the environment. A space in a path needs no quotes; a path that is in quotes, as a shell wants it, is read without them. Under the box, each folder is listed with where it is on this computer and how many pictures it holds, or with what is wrong with it. |
 | Time per picture | How long a picture is shown: an amount in seconds, minutes or hours, from one second to 24 hours. 10 seconds until it is set. It is kept in seconds (`secondsPerPicture`, a whole number of them) and shown in the largest unit that it is a whole number of: 120 minutes come back as 2 hours, and 1.5 hours as 90 minutes. |
 | Order | *Shuffled* (as it is until set): an order of chance, in which every picture comes once before any comes again, and a new round does not open with the picture that ended the last. Otherwise folder by folder, in the order of the names (`IMG_9` before `IMG_10`), a folder's own pictures before those of the folders in it. |
 
 - **What a picture is:** a file whose name ends in one of the endings in `PICTURE_TYPES` (`src/pictures.js`), the kinds a browser shows, or in one of the endings of a kind that is converted on this computer (HEIC, RAW: see below). The Settings page lists the endings that count now, under *Supported file types*. Other files are passed over.
 - **What is left out:** files and folders whose name starts with a dot. That is where sync programs keep what was deleted (`.sync`, `.stversions`), and where thumbnails are.
 - **Links are not followed**, neither to a folder nor to a picture. A picture folder may itself be reached by one.
-- **A folder is taken once:** not twice, and not one that is inside another of the folders, whose pictures would then come twice as often.
+- **No picture is taken twice:** a folder is not there twice, and not inside a folder that is meant with the folders in it (`/**`), as its pictures would then come twice as often. Inside a folder that is meant alone it is fine: `~/Pictures` and `~/Pictures/Holiday/**` share no picture.
+- **Stars mean something only at the end, after a `/`.** Anywhere else a star is part of a name: there are no patterns such as `2026-*`.
 - **A folder has to be there when it is set.** Save refuses one that does not exist or cannot be read, and says which.
 
 The settings are kept in a small file, per computer: `data/deck.settings.<computer>.json` in the app's folder, or the file that `DECK_SETTINGS` names. It can also be written by hand, while Digital Deck runs:
@@ -169,7 +170,7 @@ DECK_GID=1002
 
 Then Digital Deck is at `http://<the server>:3300/` from the network at home, and its settings at `http://<the server>:3300/settings`.
 
-- **Set the picture folders once, under Settings, as the container sees them:** `/pictures` for all of it, or one line for each folder in it that is wanted (`/pictures/Holiday`, `/pictures/Family 2026`).
+- **Set the picture folders once, under Settings, as the container sees them:** `/pictures/**` for all of it, or one line for each folder in it that is wanted (`/pictures/Holiday` for the pictures in that folder, `/pictures/Family 2026/**` for those in the folders in it as well).
 - **Delete needs pictures that can be written to.** The container is handed the pictures to read only, so Delete answers that the picture could not be moved, and Exclude is what there is. To have Delete, hand the pictures over writable in `compose.override.yaml` (the same file as below; this line takes the place of the one in `compose.yaml`), and run `sudo docker compose up -d` again:
   ```yaml
   services:

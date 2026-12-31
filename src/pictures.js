@@ -19,27 +19,30 @@ const isHidden = (name) => name.startsWith('.');
 // In the order of the names, a number in a name counted as a number: IMG_9 before IMG_10.
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 
-// The pictures in `directory` and in the folders in it: the files with one of `endings`,
-// each as its path seen from `directory`, written with / on every computer. A folder's own
-// pictures come first, then those of the folders in it. What is hidden is left out, and a
-// link is not followed.
-export async function picturesIn(directory, endings) {
+// The pictures in `directory`: the files with one of `endings`, each as its path seen from
+// `directory`, written with / on every computer. `withFoldersIn` says whether the pictures
+// of the folders in it are meant too: they come after the folder's own. What is hidden is
+// left out, and a link is not followed.
+export async function picturesIn(directory, endings, { withFoldersIn }) {
   const entries = (await readdir(directory, { withFileTypes: true }))
     .filter((entry) => !isHidden(entry.name))
     .sort((a, b) => byName(a.name, b.name));
   const own = entries.filter((entry) => entry.isFile() && endings.includes(endingOf(entry.name))).map((entry) => entry.name);
+  if (!withFoldersIn) return own;
   const deeper = await Promise.all(entries.filter((entry) => entry.isDirectory())
-    .map(async (entry) => (await picturesIn(join(directory, entry.name), endings)).map((path) => `${entry.name}/${path}`)));
+    .map(async (entry) => (await picturesIn(join(directory, entry.name), endings, { withFoldersIn })).map((path) => `${entry.name}/${path}`)));
   return [...own, ...deeper.flat()];
 }
 
 // The file of the picture at `path` (as picturesIn writes it) in `directory`; null when
-// the list of pictures with these `endings` would not hold it. The path comes from a
-// browser, so it is not trusted: it may not lead out of the folder, however it is written.
-export async function pictureAt(directory, path, endings) {
+// the list of pictures with these `endings`, with or without the folders in it, would not
+// hold it. The path comes from a browser, so it is not trusted: it may not lead out of the
+// folder, however it is written.
+export async function pictureAt(directory, path, endings, { withFoldersIn }) {
   const parts = path.split('/');
   // (A part that is empty or starts with a dot is also every way of writing "here" and "up".)
   if (parts.some((part) => part === '' || isHidden(part)) || !endings.includes(endingOf(path))) return null;
+  if (!withFoldersIn && parts.length > 1) return null;
   const file = resolve(directory, ...parts);
   if (!file.startsWith(resolve(directory) + sep)) return null;
   try {

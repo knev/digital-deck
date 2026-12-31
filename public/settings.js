@@ -7,12 +7,13 @@ const counted = (pictures) => (pictures === 0 ? 'no pictures' : pictures === 1 ?
 // Each part of the page shows its own setting, so that saving one leaves what is being
 // typed in another as it is.
 
-// Under the folders, for each: where it is on this computer and how many pictures it
-// holds, or what is wrong with it.
+// Under the folders, for each: where it is on this computer, with /* after it when it is
+// meant alone and /** when the folders in it are meant too, and how many pictures that
+// are; or what is wrong with it.
 function showFolderStatus({ pictureDirs }) {
   const line = (className, textContent) => el('li', { className, textContent });
   $('folders-where').replaceChildren(...pictureDirs.map((folder) => {
-    if (folder.problem === null) return line('hint', `${folder.directory}: ${counted(folder.pictures)}`);
+    if (folder.problem === null) return line('hint', `${folder.directory}/${folder.withFoldersIn ? '**' : '*'}: ${counted(folder.pictures)}`);
     // (A problem names the folder, unless where the folder is cannot be told at all.)
     return line('hint error', `${folder.directory === null ? `${folder.written}: ` : ''}${folder.problem}.`);
   }));

@@ -28,7 +28,7 @@ services:
       - "${DECK_DIR:?Write DECK_DIR=<a folder for the settings of Digital Deck> into docker/.env}:/data"
       # The pictures: a folder of the server (DECK_PICTURES in .env), which Digital Deck reads
       # and cannot change. In the container it is /pictures, and that is how it is written
-      # under Settings: /pictures for all of it, or the folders in it that are wanted
+      # under Settings: /pictures/** for all of it, or the folders in it that are wanted
       # (/pictures/Holiday). Picture folders that are elsewhere on the server are added in
       # a file compose.override.yaml beside this one (see the README).
       # As the pictures cannot be changed, Delete on the Settings page cannot move one out

@@ -6,7 +6,7 @@ import { lstatSync, statSync } from 'node:fs';
 import { mkdir, rename } from 'node:fs/promises';
 import { dirname, join, sep } from 'node:path';
 import { FileBody } from './http.js';
-import { resolveDir } from './paths.js';
+import { resolveDir, withFoldersIn } from './paths.js';
 import { PICTURE_TYPES, endingOf, picturesIn, pictureAt } from './pictures.js';
 import { openSettingsFile } from './settings-file.js';
 import { ValidationError, invalid } from './validation.js';
@@ -14,7 +14,9 @@ import { ValidationError, invalid } from './validation.js';
 // The settings: what each is until it is set, whether a value can be one, and what to say
 // of a value that cannot.
 const SETTINGS = {
-  // The folders the pictures are in, each as the person wrote it (see paths.js for what can be written).
+  // The folders the pictures are in, each as the person wrote it (see paths.js for what
+  // can be written). A folder is meant alone, with the pictures that are in it itself;
+  // one that ends in /** is meant with the folders in it.
   pictureDirs: {
     unset: [],
     fits: (value) => Array.isArray(value) && value.every((each) => typeof each === 'string' && each.trim() !== ''),
@@ -67,25 +69,29 @@ export function openDeckSettings({ path, baseDir, homeDir, env, converters }) {
     return [name, written];
   }));
 
-  // A folder as it was written: where that is on this computer and the pictures in it
-  // (the files with one of `endings`), or the problem with it (it cannot be found here, is
-  // not there, cannot be read).
+  // Where a folder that was written is on this computer, and whether the folders in it
+  // are meant too. A ValidationError when that cannot be told here.
+  const place = (written) => ({ directory: locate(written), withFoldersIn: withFoldersIn(written) });
+
+  // A folder as it was written: where that is on this computer, whether the folders in it
+  // are meant too, and the pictures in it (the files with one of `endings`); or the
+  // problem with it (it cannot be found here, is not there, cannot be read).
   async function look(written, endings) {
-    const withProblem = (directory, problem) => ({ written, directory, pictures: null, problem });
-    let directory;
+    let at;
     try {
-      directory = locate(written);
+      at = place(written);
     } catch (error) {
       if (!(error instanceof ValidationError)) throw error;
-      return withProblem(null, error.message);
+      return { written, directory: null, withFoldersIn: false, pictures: null, problem: error.message };
     }
-    if (!isDirectory(directory)) return withProblem(directory, `The folder ${directory} does not exist`);
+    const withProblem = (problem) => ({ written, ...at, pictures: null, problem });
+    if (!isDirectory(at.directory)) return withProblem(`The folder ${at.directory} does not exist`);
     try {
-      return { written, directory, pictures: await picturesIn(directory, endings), problem: null };
+      return { written, ...at, pictures: await picturesIn(at.directory, endings, at), problem: null };
     } catch (error) {
       // What the file system refuses (no permission, a disk that is gone) has a code.
       if (typeof error.code !== 'string') throw error;
-      return withProblem(directory, `The folder ${directory} cannot be read: ${error.message}`);
+      return withProblem(`The folder ${at.directory} cannot be read: ${error.message}`);
     }
   }
   async function lookAtAll(pictureDirs) {
@@ -101,9 +107,9 @@ export function openDeckSettings({ path, baseDir, homeDir, env, converters }) {
     const { pictureDirs, excluded } = stored();
     const endings = await pictureEndings();
     // Where each folder is on this computer; null where that cannot be told.
-    const directories = pictureDirs.map((written) => {
+    const places = pictureDirs.map((written) => {
       try {
-        return locate(written);
+        return place(written);
       } catch (error) {
         if (!(error instanceof ValidationError)) throw error;
         return null;
@@ -112,10 +118,10 @@ export function openDeckSettings({ path, baseDir, homeDir, env, converters }) {
     return Promise.all(files.map(async (file) => {
       const picture = { file, folder: null, path: null, excluded: excluded.includes(file) };
       if (typeof file !== 'string') return picture;
-      for (const [folder, directory] of directories.entries()) {
-        if (directory === null || !file.startsWith(directory + sep)) continue;
-        const path = file.slice(directory.length + 1).split(sep).join('/');
-        if (await pictureAt(directory, path, endings) !== null) return { ...picture, folder, path };
+      for (const [folder, at] of places.entries()) {
+        if (at === null || !file.startsWith(at.directory + sep)) continue;
+        const path = file.slice(at.directory.length + 1).split(sep).join('/');
+        if (await pictureAt(at.directory, path, endings, at) !== null) return { ...picture, folder, path };
       }
       return picture;
     }));
@@ -140,15 +146,16 @@ export function openDeckSettings({ path, baseDir, homeDir, env, converters }) {
     };
   }
 
-  // The folders a person gave, as they are kept: each has to be there to be read, and
-  // none may hold another, whose pictures would then be shown twice.
+  // The folders a person gave, as they are kept: each has to be there to be read, and no
+  // picture may be in two of them, as it would then be shown twice: a folder is not there
+  // twice, and not inside one that is meant with the folders in it.
   async function checkedFolders(given) {
     const folders = await lookAtAll(given.map((each) => each.trim()));
     for (const folder of folders) if (folder.problem) invalid(folder.problem);
     for (const folder of folders) {
       const others = folders.filter((other) => other !== folder);
       if (others.some((other) => other.directory === folder.directory)) invalid(`The folder ${folder.directory} is there twice`);
-      const around = others.find((other) => folder.directory.startsWith(other.directory + sep));
+      const around = others.find((other) => other.withFoldersIn && folder.directory.startsWith(other.directory + sep));
       if (around) invalid(`The folder ${folder.directory} is inside ${around.directory}, which is shown with all the folders in it`);
     }
     return folders.map((folder) => folder.written);
@@ -183,7 +190,8 @@ export function openDeckSettings({ path, baseDir, homeDir, env, converters }) {
   async function fileOf(folder, at) {
     const { pictureDirs } = stored();
     if (!Number.isInteger(folder) || folder < 0 || folder >= pictureDirs.length) return null;
-    return pictureAt(locate(pictureDirs[folder]), at, await pictureEndings());
+    const { directory, ...which } = place(pictureDirs[folder]);
+    return pictureAt(directory, at, await pictureEndings(), which);
   }
 
   // What to send for that picture; null when there is none. A picture that a browser

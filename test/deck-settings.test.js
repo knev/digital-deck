@@ -38,12 +38,12 @@ test('with the settings comes what counts as a picture: the endings of the files
 
 test('the picture folders are kept as they were written, and described with where they are and how many pictures they hold', async () => {
   const { settings, home, photos, path } = computer(['home/holiday/a.jpg', 'home/holiday/day 2/b.png', 'photos/family/c.jpg', 'photos/family/notes.txt']);
-  const described = await settings.set({ pictureDirs: ['~/holiday', '  $PHOTOS/family '] });
+  const described = await settings.set({ pictureDirs: ['~/holiday/**', '  $PHOTOS/family '] });
   assert.deepEqual(described.pictureDirs, [
-    { written: '~/holiday', directory: join(home, 'holiday'), pictures: 2, problem: null },
-    { written: '$PHOTOS/family', directory: join(photos, 'family'), pictures: 1, problem: null },
+    { written: '~/holiday/**', directory: join(home, 'holiday'), withFoldersIn: true, pictures: 2, problem: null },
+    { written: '$PHOTOS/family', directory: join(photos, 'family'), withFoldersIn: false, pictures: 1, problem: null },
   ]);
-  assert.deepEqual(written(path), { pictureDirs: ['~/holiday', '$PHOTOS/family'] });
+  assert.deepEqual(written(path), { pictureDirs: ['~/holiday/**', '$PHOTOS/family'] });
   assert.deepEqual(await settings.describe(), described);
 });
 
@@ -58,7 +58,37 @@ test('a folder that does not exist is not taken, and nothing is changed', async 
 test('a folder is not taken twice, nor one that is inside another', async () => {
   const { settings, home } = computer(['home/holiday/day 2/b.png']);
   await assert.rejects(settings.set({ pictureDirs: ['~/holiday', join(home, 'holiday')] }), correctable(/holiday is there twice/));
-  await assert.rejects(settings.set({ pictureDirs: ['~/holiday/day 2', '~/holiday'] }), correctable(/day 2 is inside .*holiday/));
+  await assert.rejects(settings.set({ pictureDirs: ['~/holiday/**', '~/holiday/*'] }), correctable(/holiday is there twice/));
+  await assert.rejects(settings.set({ pictureDirs: ['~/holiday/day 2', '~/holiday/**'] }), correctable(/day 2 is inside .*holiday/));
+});
+
+test('a folder that is inside another is taken when that one is meant alone: none of its pictures comes twice', async () => {
+  const { settings } = computer(['home/holiday/a.jpg', 'home/holiday/day 2/b.png', 'home/holiday/day 2/evening/c.jpg']);
+  await settings.set({ pictureDirs: ['~/holiday/day 2/**', '~/holiday'] });
+  assert.deepEqual((await settings.deck()).pictures, [{ folder: 0, path: 'b.png' }, { folder: 0, path: 'evening/c.jpg' }, { folder: 1, path: 'a.jpg' }]);
+});
+
+test('a folder is meant alone: its own pictures. With /** after it, those of the folders in it are meant too', async () => {
+  const { settings, home } = computer(['home/holiday/a.jpg', 'home/holiday/day 2/b.png', 'home/holiday/day 2/evening/c.jpg']);
+  for (const alone of ['~/holiday', '~/holiday/*', "'~/holiday/*'"]) {
+    const described = await settings.set({ pictureDirs: [alone] });
+    assert.deepEqual(described.pictureDirs, [{ written: alone, directory: join(home, 'holiday'), withFoldersIn: false, pictures: 1, problem: null }], alone);
+    assert.deepEqual((await settings.deck()).pictures, [{ folder: 0, path: 'a.jpg' }], alone);
+  }
+  const described = await settings.set({ pictureDirs: ['~/holiday/**'] });
+  assert.deepEqual(described.pictureDirs, [{ written: '~/holiday/**', directory: join(home, 'holiday'), withFoldersIn: true, pictures: 3, problem: null }]);
+  assert.deepEqual((await settings.deck()).pictures.map((picture) => picture.path), ['a.jpg', 'day 2/b.png', 'day 2/evening/c.jpg']);
+});
+
+test('of a folder that is meant alone, a picture in a folder in it is no picture: not found, not to be excluded or deleted', async () => {
+  const { settings, home } = computer(['home/holiday/a.jpg', 'home/holiday/day 2/b.png']);
+  await settings.set({ pictureDirs: ['~/holiday'] });
+  const inside = join(home, 'holiday', 'day 2', 'b.png');
+  assert.equal(await settings.fileOf(0, 'day 2/b.png'), null);
+  assert.equal(await settings.picture(0, 'day 2/b.png'), null);
+  await assert.rejects(settings.exclude(inside), correctable(/is not a picture of the folders/));
+  await assert.rejects(settings.discard(inside), correctable(/is not a picture of the folders/));
+  assert.equal(existsSync(inside), true);
 });
 
 test('the picture folders are a list of folders that are written out', async () => {
@@ -100,7 +130,7 @@ test('one setting is changed without touching the others', async () => {
 
 test('the deck is the pictures of all the folders, each with the folder it is in, and how they are shown', async () => {
   const { settings } = computer(['home/holiday/a.jpg', 'home/holiday/day 2/b.png', 'photos/family/c.jpg']);
-  await settings.set({ pictureDirs: ['$PHOTOS/family', '~/holiday'], secondsPerPicture: 5, shuffle: false });
+  await settings.set({ pictureDirs: ['$PHOTOS/family', '~/holiday/**'], secondsPerPicture: 5, shuffle: false });
   assert.deepEqual(await settings.deck(), {
     pictures: [{ folder: 0, path: 'c.jpg' }, { folder: 1, path: 'a.jpg' }, { folder: 1, path: 'day 2/b.png' }],
     secondsPerPicture: 5,
@@ -113,20 +143,20 @@ test('a folder that was set and is no longer there stops the deck, which says so
   await settings.set({ pictureDirs: ['$PHOTOS/family', '~/holiday'] });
   rmSync(join(home, 'holiday'), { recursive: true });
   await assert.rejects(settings.deck(), correctable(new RegExp(`${join(home, 'holiday')} does not exist.*Settings`)));
-  assert.deepEqual((await settings.describe()).pictureDirs[1], { written: '~/holiday', directory: join(home, 'holiday'), pictures: null, problem: `The folder ${join(home, 'holiday')} does not exist` });
+  assert.deepEqual((await settings.describe()).pictureDirs[1], { written: '~/holiday', directory: join(home, 'holiday'), withFoldersIn: false, pictures: null, problem: `The folder ${join(home, 'holiday')} does not exist` });
 });
 
 test('a folder written with a variable that this computer does not have is a problem, not an empty folder', async () => {
   const { settings, path } = computer();
   writeFileSync(path, JSON.stringify({ pictureDirs: ['$NOWHERE/pictures'] }));
-  assert.deepEqual((await settings.describe()).pictureDirs, [{ written: '$NOWHERE/pictures', directory: null, pictures: null, problem: 'The environment variable NOWHERE is not set on this computer' }]);
+  assert.deepEqual((await settings.describe()).pictureDirs, [{ written: '$NOWHERE/pictures', directory: null, withFoldersIn: false, pictures: null, problem: 'The environment variable NOWHERE is not set on this computer' }]);
   await assert.rejects(settings.deck(), correctable(/NOWHERE is not set/));
 });
 
 // (Whoever runs as root can read everything.)
 test('a folder that cannot be read is a problem that names it', { skip: process.getuid?.() === 0 }, async (t) => {
   const { settings, home } = computer(['home/holiday/a.jpg', 'home/holiday/locked/b.jpg']);
-  await settings.set({ pictureDirs: ['~/holiday'] });
+  await settings.set({ pictureDirs: ['~/holiday/**'] });
   chmodSync(join(home, 'holiday', 'locked'), 0o000);
   t.after(() => chmodSync(join(home, 'holiday', 'locked'), 0o700));
   await assert.rejects(settings.deck(), correctable(new RegExp(`${join(home, 'holiday')} cannot be read.*EACCES`)));
@@ -135,7 +165,7 @@ test('a folder that cannot be read is a problem that names it', { skip: process.
 
 test('a picture is found by its folder and its path in it', async () => {
   const { settings, home } = computer(['home/holiday/day 2/b.png', 'photos/family/c.jpg', 'home/secret.jpg']);
-  await settings.set({ pictureDirs: ['$PHOTOS/family', '~/holiday'] });
+  await settings.set({ pictureDirs: ['$PHOTOS/family', '~/holiday/**'] });
   assert.equal((await settings.picture(1, 'day 2/b.png')).path, join(home, 'holiday', 'day 2', 'b.png'));
   for (const [folder, path] of [[0, 'day 2/b.png'], [2, 'c.jpg'], [-1, 'c.jpg'], ['constructor', 'c.jpg'], ['0', 'c.jpg'], [1, '../secret.jpg']]) {
     assert.equal(await settings.picture(folder, path), null, `${folder} ${path}`);
@@ -190,7 +220,7 @@ test('with the settings comes what converts the other kinds of picture, and thei
 test('a folder written in quotes is taken, and kept as it was written', async () => {
   const { settings, home, path } = computer(['home/Photos Library/a.jpg']);
   const described = await settings.set({ pictureDirs: ["'~/Photos Library'"] });
-  assert.deepEqual(described.pictureDirs, [{ written: "'~/Photos Library'", directory: join(home, 'Photos Library'), pictures: 1, problem: null }]);
+  assert.deepEqual(described.pictureDirs, [{ written: "'~/Photos Library'", directory: join(home, 'Photos Library'), withFoldersIn: false, pictures: 1, problem: null }]);
   assert.deepEqual(written(path), { pictureDirs: ["'~/Photos Library'"] });
   assert.deepEqual((await settings.deck()).pictures, [{ folder: 0, path: 'a.jpg' }]);
   // The same folder with and without quotes is the same folder.
@@ -199,10 +229,10 @@ test('a folder written in quotes is taken, and kept as it was written', async ()
 
 // ---- Pictures that are excluded, and pictures that are deleted ----
 
-// A computer with two picture folders set: ~/holiday (a.jpg and day 2/b.png) and $PHOTOS/family (c.jpg).
+// A computer with two picture folders set: ~/holiday with the folders in it (a.jpg and day 2/b.png) and $PHOTOS/family (c.jpg).
 async function withFolders(tools = {}) {
   const made = computer(['home/holiday/a.jpg', 'home/holiday/day 2/b.png', 'photos/family/c.jpg', 'home/elsewhere.jpg'], tools);
-  await made.settings.set({ pictureDirs: ['~/holiday', '$PHOTOS/family'] });
+  await made.settings.set({ pictureDirs: ['~/holiday/**', '$PHOTOS/family'] });
   return { ...made, a: join(made.home, 'holiday', 'a.jpg'), b: join(made.home, 'holiday', 'day 2', 'b.png'), c: join(made.photos, 'family', 'c.jpg') };
 }
 const pathsOf = async (settings) => (await settings.deck()).pictures.map((picture) => picture.path);

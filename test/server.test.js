@@ -87,13 +87,13 @@ test('GET /api/deck is empty until folders are set', async () => {
 });
 
 test('PUT /api/settings changes what it is sent, and GET /api/settings shows it', async () => {
-  const [status, described] = await put('/api/settings', { pictureDirs: ['holiday', 'family'], secondsPerPicture: 5 });
+  const [status, described] = await put('/api/settings', { pictureDirs: ['holiday/**', 'family'], secondsPerPicture: 5 });
   assert.equal(status, 200);
   const { pictureDirs, secondsPerPicture, shuffle } = described;
   assert.deepEqual({ pictureDirs, secondsPerPicture, shuffle }, {
     pictureDirs: [
-      { written: 'holiday', directory: join(root, 'holiday'), pictures: 2, problem: null },
-      { written: 'family', directory: join(root, 'family'), pictures: 2, problem: null },
+      { written: 'holiday/**', directory: join(root, 'holiday'), withFoldersIn: true, pictures: 2, problem: null },
+      { written: 'family', directory: join(root, 'family'), withFoldersIn: false, pictures: 2, problem: null },
     ],
     secondsPerPicture: 5,
     shuffle: true,
@@ -109,7 +109,7 @@ test('GET /api/settings says what converts the pictures that a browser cannot sh
 });
 
 test('PUT /api/settings answers 400 with the reason for what cannot be set', async () => {
-  const [status, { error }] = await put('/api/settings', { pictureDirs: ['holiday', 'gone'] });
+  const [status, { error }] = await put('/api/settings', { pictureDirs: ['holiday/**', 'gone'] });
   assert.equal(status, 400);
   assert.match(error, /gone does not exist/);
   assert.equal((await put('/api/settings', { secondsPerPicture: 0 }))[0], 400);
@@ -131,8 +131,8 @@ test('GET /api/deck gives an address for every picture, at which the picture is'
 
 test('GET /api/picture answers 500 for a picture that cannot be converted, and the log says which and why', async (t) => {
   const logged = t.mock.method(console, 'error', () => {});
-  assert.equal((await put('/api/settings', { pictureDirs: ['holiday', 'family', 'spoilt'] }))[0], 200);
-  t.after(() => put('/api/settings', { pictureDirs: ['holiday', 'family'] }));
+  assert.equal((await put('/api/settings', { pictureDirs: ['holiday/**', 'family', 'spoilt'] }))[0], 200);
+  t.after(() => put('/api/settings', { pictureDirs: ['holiday/**', 'family'] }));
   const [status, , text] = await get(`/api/picture?${new URLSearchParams({ folder: 2, path: 'cannot be read.heic' })}`);
   assert.deepEqual([status, text], [500, '{"error":"Internal error"}']);
   assert.match(logged.mock.calls[0].arguments[0].message, /sips could not convert .*spoilt\/cannot be read\.heic: .*cannot be read/);
@@ -236,4 +236,13 @@ test('the sections of the Settings page: the picture folders, the supported file
   const places = ['Picture folders', 'Supported file types', 'On screen', 'Excluded pictures', 'Time per picture', 'Order'].map((heading) => page.indexOf(`<h2>${heading}</h2>`));
   assert.ok(places.every((place) => place > 0), 'each heading is on the page');
   assert.deepEqual(places, [...places].sort((a, b) => a - b));
+});
+
+test('a folder that is set alone gives out none of the pictures of the folders in it', async (t) => {
+  await put('/api/settings', { pictureDirs: ['holiday', 'family'] });
+  t.after(() => put('/api/settings', { pictureDirs: ['holiday/**', 'family'] }));
+  const inside = `/api/picture?${new URLSearchParams({ folder: 0, path: AWKWARD })}`;
+  assert.equal((await getJson('/api/deck'))[1].pictures.includes(inside), false);
+  assert.equal((await get(inside))[0], 404);
+  assert.deepEqual(await post('/api/showing', { picture: inside }), [400, { error: 'That is no picture of the deck' }]);
 });
