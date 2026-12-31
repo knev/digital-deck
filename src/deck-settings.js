@@ -28,9 +28,9 @@ const SETTINGS = {
     form: 'The time per picture has to be a whole number of seconds from 1 to 86400 (24 hours)',
   },
   // The Ken Burns effect (see public/motion.js): a picture that moves while it is shown.
-  // How much larger than it fits the window it is shown then, in parts of a hundred; and
-  // how fast it moves, across and up and down, in pixels a second. With no speed it
-  // stands still, and is shown whole.
+  // How much larger than it fits the window it is shown then, in parts of a hundred,
+  // which is also how far it goes; and how fast it moves, across and up and down, in
+  // pixels a second. With no speed it stands still, and is shown whole.
   kenBurnsZoomPercent: {
     unset: 15,
     fits: (value) => typeof value === 'number' && value >= 0 && value <= 100,

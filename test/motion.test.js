@@ -4,26 +4,35 @@ import { motion } from '../public/motion.js';
 
 // Chance as it is told: the numbers given, one after the other.
 const chance = (...numbers) => () => numbers.shift();
-// A picture that fills a window of 1920 by 1080, shown 15 of a hundred larger, moving at 10 pixels a second across and 5 up and down.
+// A picture of the shape of a window of 1920 by 1080, with a zoom of 15 of a hundred, moving at 10 pixels a second across and 5 up and down.
 const filling = { zoomPercent: 15, horizontalPixelsPerSecond: 10, verticalPixelsPerSecond: 5, window: { width: 1920, height: 1080 }, picture: { width: 3840, height: 2160 } };
-// An upright picture in that window: as high as the window, 607.5 wide, with the window dark at its sides.
+// A photo in that window, 4 by 3: whole, it is as high as the window and 1440 wide, with the window dark at its sides.
+const photo = { ...filling, picture: { width: 4000, height: 3000 } };
+// An upright picture in that window: whole, it is as high as the window and 607.5 wide.
 const upright = { ...filling, picture: { width: 1080, height: 1920 } };
-const near = (a, b) => Math.abs(a - b) < 1e-9;
+const near = (a, b) => Math.abs(a - b) < 1e-6;
+// How large the window shows a picture whole, in pixels.
+function whole({ window, picture }) {
+  const fit = Math.min(window.width / picture.width, window.height / picture.height);
+  return { width: picture.width * fit, height: picture.height * fit };
+}
 
 test('a picture with no speed, across or up and down, stands still and is shown whole', () => {
   assert.equal(motion({ ...filling, horizontalPixelsPerSecond: 0, verticalPixelsPerSecond: 0 }), null);
+  assert.equal(motion({ ...photo, horizontalPixelsPerSecond: 0, verticalPixelsPerSecond: 0 }), null);
 });
 
-test('a picture that moves is shown larger than it fits the window, by as much as is set', () => {
+test('a picture that moves is shown larger than whole, by as much as is set, whatever its shape and its speeds', () => {
   assert.equal(motion(filling).zoom, 1.15);
   assert.equal(motion({ ...filling, zoomPercent: 30 }).zoom, 1.3);
   assert.equal(motion({ ...filling, zoomPercent: 2.5 }).zoom, 1.025);
+  for (const sizes of [photo, upright, { ...photo, verticalPixelsPerSecond: 0 }, { ...upright, horizontalPixelsPerSecond: 0 }]) assert.equal(motion(sizes).zoom, 1.15);
 });
 
-test('across it goes from one end of the room it has to the other, at the speed that is set for that; up and down likewise, at its own', () => {
-  // 15 of a hundred larger than a window of 1920 by 1080: 288 across and 162 down are outside, half on each side.
+test('each way a picture goes as far as the zoom makes it larger that way, at the speed that is set for that way', () => {
+  // 15 of a hundred larger than a window of 1920 by 1080 that it fills: 288 wider and 162 higher, half on each side.
   const { across, down } = motion(filling, chance(0.1, 0.1));
-  assert.deepEqual([across.from, across.to, down.from, down.to], [-144, 144, -81, 81]);
+  assert.ok(near(across.from, -144) && near(across.to, 144) && near(down.from, -81) && near(down.to, 81));
   assert.ok(near(across.seconds, 288 / 10) && near(down.seconds, 162 / 5));
   // Twice the speed across is half the time across, and nothing to the time up and down.
   const faster = motion({ ...filling, horizontalPixelsPerSecond: 20 });
@@ -31,94 +40,87 @@ test('across it goes from one end of the room it has to the other, at the speed 
 });
 
 test('at which end it starts, across and down, is chance', () => {
-  const starts = (...numbers) => { const { across, down } = motion(filling, chance(...numbers)); return [across.from, across.to, down.from, down.to]; };
+  const starts = (...numbers) => { const { across, down } = motion(filling, chance(...numbers)); return [across.from, across.to, down.from, down.to].map(Math.round); };
   assert.deepEqual(starts(0.9, 0.1), [144, -144, -81, 81]);
   assert.deepEqual(starts(0.1, 0.9), [-144, 144, 81, -81]);
 });
 
 test('with a speed one way only, it moves that way only, and stays in the middle the other way', () => {
   const sideways = motion({ ...filling, verticalPixelsPerSecond: 0 });
-  assert.deepEqual([Math.abs(sideways.across.from), sideways.down], [144, null]);
+  assert.ok(near(Math.abs(sideways.across.from), 144));
+  assert.equal(sideways.down, null);
   const upAndDown = motion({ ...filling, horizontalPixelsPerSecond: 0 });
-  assert.deepEqual([upAndDown.across, Math.abs(upAndDown.down.from)], [null, 81]);
+  assert.equal(upAndDown.across, null);
+  assert.ok(near(Math.abs(upAndDown.down.from), 81));
 });
 
-test('a larger zoom is more room to move in', () => {
+test('a larger zoom is further to go', () => {
   const { across, down } = motion({ ...filling, zoomPercent: 30 }, chance(0.1, 0.1));
-  assert.deepEqual([across.from, across.to, down.from, down.to], [-288, 288, -162, 162]);
+  assert.ok(near(across.from, -288) && near(down.from, -162));
 });
 
-test('a picture moves only where some of it is outside the window: an upright one in a wide window goes up or down, not across the dark at its sides', () => {
-  // Larger by 15 of a hundred it is 698.625 wide, which the window still holds, and 1242 high: 162 are outside.
-  const { zoom, across, down } = motion(upright, chance(0.1, 0.9));
-  assert.deepEqual([zoom, across, down.from, down.to], [1.15, null, 81, -81]);
-  assert.ok(near(down.seconds, 162 / 5));
+test('a photo, which is less wide than a wide window, goes across all the same: between the dark at its sides, as far as the zoom makes it wider', () => {
+  // With a zoom of 4, as high as the window and 4 of a hundred more: 1497.6 wide, where it is 1440 whole.
+  const { zoom, across, down } = motion({ ...photo, zoomPercent: 4, horizontalPixelsPerSecond: 6, verticalPixelsPerSecond: 6 }, chance(0.1, 0.1));
+  assert.equal(zoom, 1.04);
+  assert.ok(near(across.from, -28.8) && near(across.to, 28.8) && near(across.seconds, 57.6 / 6));
+  assert.ok(near(down.from, -21.6) && near(down.to, 21.6) && near(down.seconds, 43.2 / 6));
+  // All of its width is in view all the way: at its ends it is still inside the window.
+  assert.ok(1497.6 / 2 + 28.8 <= 1920 / 2);
 });
 
-test('a picture that has nowhere to move, or no speed for where it could, stands still and is shown whole', () => {
-  // No larger than the window: nothing of it is outside.
+test('an upright picture in a wide window goes across as well, as far as the zoom makes it wider', () => {
+  // Whole, it is 607.5 wide: 15 of a hundred of that is 91.125.
+  const { across, down } = motion(upright, chance(0.1, 0.9));
+  assert.ok(near(across.from, -45.5625) && near(across.to, 45.5625) && near(across.seconds, 91.125 / 10));
+  assert.ok(near(down.from, 81) && near(down.to, -81));
+});
+
+test('a way in which a picture is only just larger than the window is gone as far as any other: there is no to and fro across a few pixels', () => {
+  // A picture of 3 by 2 is 1620 wide whole; larger by 20 of a hundred it is 1944 wide, 24 more than the window. It goes 324 all the same.
+  const { across } = motion({ ...filling, zoomPercent: 20, picture: { width: 3000, height: 2000 } }, chance(0.1, 0.1));
+  assert.ok(near(across.from, -162) && near(across.to, 162));
+});
+
+test('a picture that has nowhere to go stands still and is shown whole: with no zoom, or one that makes it larger by less than a pixel', () => {
   assert.equal(motion({ ...filling, zoomPercent: 0 }), null);
-  // An upright picture could go up and down, and is given a speed across only.
-  assert.equal(motion({ ...upright, verticalPixelsPerSecond: 0 }), null);
+  assert.equal(motion({ ...photo, zoomPercent: 0 }), null);
+  // Larger by a hundredth of a hundredth: a fifth of a pixel across, a tenth down.
+  assert.equal(motion({ ...filling, zoomPercent: 0.01 }), null);
 });
 
-test('no edge of the picture comes into the window where the picture fills it', () => {
-  for (const sizes of [filling, upright, { ...filling, picture: { width: 4000, height: 1000 } }, { ...filling, window: { width: 800, height: 1280 } }, { ...filling, zoomPercent: 60 }]) {
-    for (let times = 0; times < 50; times += 1) {
+// Pictures of the shapes photos have, lying and upright, square, and very wide; and windows wide and upright.
+const shapes = [[4000, 3000], [3000, 4000], [3000, 2000], [2000, 3000], [3840, 2160], [2000, 2000], [6000, 1500]];
+const windows = [{ width: 1920, height: 1080 }, { width: 1280, height: 800 }, { width: 800, height: 1280 }];
+
+test('where a picture fills the window, no edge of it comes into the window', () => {
+  for (const window of windows) {
+    for (const [width, height] of shapes) {
+      const sizes = { ...filling, window, picture: { width, height } };
       const { zoom, across, down } = motion(sizes);
-      const fit = Math.min(sizes.window.width / sizes.picture.width, sizes.window.height / sizes.picture.height);
-      const room = [Math.max(0, zoom * sizes.picture.width * fit - sizes.window.width), Math.max(0, zoom * sizes.picture.height * fit - sizes.window.height)];
-      for (const [way, outside] of [[across, room[0]], [down, room[1]]]) {
-        if (way === null) continue;
-        assert.ok(Math.abs(way.from) <= outside / 2 + 1e-9 && near(way.to, -way.from));
+      const shown = whole(sizes);
+      for (const [way, size, of] of [[across, shown.width, window.width], [down, shown.height, window.height]]) {
+        // (It fills the window that way when it is as wide, or as high, as the window whole.)
+        if (!near(size, of)) continue;
+        assert.ok(Math.abs(way.from) <= (zoom * size - of) / 2 + 1e-6 && near(way.to, -way.from));
       }
     }
   }
 });
 
-test('a way in which only a little of the picture is outside the window is not gone: it would be to and fro in no time, which is shaking', () => {
-  // A picture of 3 by 2 in a wide window is as high as it and 1620 wide; larger by 20 of a hundred it is 1944 wide: 24 are outside, of the 384 that a picture as wide as the window would have.
-  const { across, down } = motion({ ...filling, zoomPercent: 20, picture: { width: 3000, height: 2000 } });
-  assert.equal(across, null);
-  assert.ok(near(Math.abs(down.from), 0.2 * 1080 / 2));
-});
-
-test('half of what a picture that fills the window would have outside is enough to go that way', () => {
-  // A window of 1000 by 1000, 20 of a hundred larger: a picture that fills it has 200 outside each way, so 100 is enough.
-  const window = { width: 1000, height: 1000 };
-  const at = (width) => motion({ ...filling, zoomPercent: 20, window, picture: { width, height: 1000 } }).across;
-  // 917 wide is 1100.4 when larger: 100.4 outside. 916 wide is 1099.2: 99.2 outside.
-  assert.ok(near(Math.abs(at(917).from), 50.2));
-  assert.equal(at(916), null);
-});
-
-// A window of 1920 by 1080 and pictures of the shapes photos have: lying and upright, of 4 by 3 and of 3 by 2, square, and very wide.
-const shapes = [[4000, 3000], [3000, 4000], [3000, 2000], [2000, 3000], [3840, 2160], [2000, 2000], [6000, 1500]];
-
-test('the zoom is of the picture: no more of a picture is outside the window than the zoom says, whatever its shape and its speeds', () => {
-  for (const [width, height] of shapes) {
-    for (const speeds of [[6, 6], [200, 0], [0, 200]]) {
-      const sizes = { ...filling, zoomPercent: 10, horizontalPixelsPerSecond: speeds[0], verticalPixelsPerSecond: speeds[1], picture: { width, height } };
-      const how = motion(sizes);
-      if (how === null) continue;
-      // With a zoom of 10 the picture is a tenth larger than whole, and no more: 10 parts in 110 of it are outside at most.
-      assert.equal(how.zoom, 1.1, `${width}x${height} at ${speeds}`);
-      const whole = Math.min(1920 / width, 1080 / height);
-      assert.ok(1920 / (width * whole * how.zoom) >= 1 / 1.1 - 1e-9 && 1080 / (height * whole * how.zoom) >= 1 / 1.1 - 1e-9);
+test('the zoom is of the picture: no more of a picture is out of view than the zoom says, wherever it is on its way', () => {
+  for (const window of windows) {
+    for (const [width, height] of shapes) {
+      for (const speeds of [[6, 6], [200, 0], [0, 200]]) {
+        const sizes = { ...filling, zoomPercent: 10, horizontalPixelsPerSecond: speeds[0], verticalPixelsPerSecond: speeds[1], window, picture: { width, height } };
+        const { zoom, across, down } = motion(sizes);
+        const shown = whole(sizes);
+        for (const [way, size, of] of [[across, shown.width, window.width], [down, shown.height, window.height]]) {
+          // At the end of its way, what is beyond the edge of the window on the side it went to; with a zoom of 10, never more than 10 parts in 110 of it.
+          const out = Math.max(0, (zoom * size - of) / 2 + (way === null ? 0 : Math.abs(way.from)));
+          assert.ok(out / (zoom * size) <= 0.1 / 1.1 + 1e-9, `${width}x${height} in ${window.width}x${window.height} at ${speeds}`);
+        }
+      }
     }
   }
-});
-
-test('a photo, which is less wide than a wide window, does not go across, however fast it is told to: its heads stay in view', () => {
-  for (const [width, height] of [[4000, 3000], [3000, 4000], [3000, 2000], [2000, 3000]]) {
-    const how = motion({ ...filling, zoomPercent: 10, horizontalPixelsPerSecond: 200, verticalPixelsPerSecond: 6, picture: { width, height } });
-    assert.equal(how.across, null, `${width}x${height}`);
-    // Up and down it has a tenth of the height of the window.
-    assert.ok(near(Math.abs(how.down.from), 54));
-  }
-});
-
-test('less than a pixel outside the window is no room: the picture stands still and is shown whole', () => {
-  // Larger by a hundredth of a hundredth: a fifth of a pixel across, a tenth down.
-  assert.equal(motion({ ...filling, zoomPercent: 0.01 }), null);
 });
