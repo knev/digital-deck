@@ -552,3 +552,12 @@ test('Timing is changed as a whole: one place to edit it, at its foot, and all o
   const after = (await getJson('/personal/api/settings'))[1];
   assert.deepEqual([after.secondsPerPicture, after.kenBurnsZoomPercent], [before.secondsPerPicture, before.kenBurnsZoomPercent]);
 });
+
+test('under Timing the Ken Burns effect is on one line: Zoom in percent, horizontal and vertical in px/s; then what it is, then Edit', async () => {
+  const page = (await get('/personal/settings'))[2];
+  const timing = page.slice(page.indexOf('<h2>Timing</h2>'), page.indexOf('<h2>Order</h2>'));
+  const line = /<div class="row one-line">([\s\S]*?)<\/div>/.exec(timing)[1];
+  assert.match(line, /Zoom: <input id="ken-burns-zoom"[^>]*> percent[\s\S]*horizontal: <input id="ken-burns-horizontal"[^>]*> px\/s[\s\S]*vertical: <input id="ken-burns-vertical"[^>]*> px\/s/);
+  assert.match(timing, /Ken Burns<\/div>\s*<div class="row one-line">[\s\S]*<div class="hints">[\s\S]*<div id="timing-buttons">/);
+  assert.match((await get('/style.css'))[2], /\.row\.one-line \{[^}]*flex-wrap: nowrap/);
+});

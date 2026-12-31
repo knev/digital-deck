@@ -87,21 +87,17 @@
           <label>Time per picture <input id="time-amount" class="field amount" type="number" min="0" step="any" inputmode="decimal" disabled></label>
           <select id="time-unit" class="field unit" aria-label="Unit of the time" disabled></select>
         </div>
-        <!-- The Ken Burns effect: how much larger a picture is shown, and how fast it moves, across and up and down. Each a number, and what it is a number of. -->
-        <div class="row">
-          <label>Ken Burns zoom <input id="ken-burns-zoom" class="field amount" type="number" min="0" max="100" step="any" inputmode="decimal" disabled></label>
-          <span class="unit-words">percent</span>
-        </div>
-        <div class="row">
-          <label>Ken Burns timing, horizontal <input id="ken-burns-horizontal" class="field amount" type="number" min="0" max="1000" step="any" inputmode="decimal" disabled></label>
-          <span class="unit-words">pixels per second</span>
-        </div>
-        <div class="row">
-          <label>Ken Burns timing, vertical <input id="ken-burns-vertical" class="field amount" type="number" min="0" max="1000" step="any" inputmode="decimal" disabled></label>
-          <span class="unit-words">pixels per second</span>
+        <!-- The Ken Burns effect, on one line: how much larger a picture is shown, and how fast it moves, across and up and down. Each a number between what it is and what it is a number of. -->
+        <div class="group">
+          <div class="label">Ken Burns</div>
+          <div class="row one-line">
+            <label class="beside">Zoom: <input id="ken-burns-zoom" class="field short" type="number" min="0" max="100" step="any" inputmode="decimal" disabled> percent</label>
+            <label class="beside">horizontal: <input id="ken-burns-horizontal" class="field short" type="number" min="0" max="1000" step="any" inputmode="decimal" disabled> px/s</label>
+            <label class="beside">vertical: <input id="ken-burns-vertical" class="field short" type="number" min="0" max="1000" step="any" inputmode="decimal" disabled> px/s</label>
+          </div>
         </div>
         <div class="hints">
-          <p class="hint small">A picture that is given a speed is shown larger than it fits the window, by the zoom, and is slowly moved across the window: from one end to the other and then back, as a film does with a still picture, at one speed across and at another up and down. It moves only where some of it is outside the window.</p>
+          <p class="hint small">A picture that is given a speed, in pixels per second, is shown larger than it fits the window, by the zoom, and is slowly moved across the window: from one end to the other and then back, as a film does with a still picture, at one speed across (horizontal) and at another up and down (vertical). It moves only where enough of it is outside the window.</p>
           <p class="hint small">With no speed, or no zoom, pictures stand still and are shown whole. They also stand still on a computer that is set to reduce motion.</p>
         </div>
         <!-- All of Timing is changed in one go: Edit, then Cancel or Save. -->

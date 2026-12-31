@@ -45,6 +45,13 @@ textarea.field { resize: vertical; line-height: 1.6; }
 .field.amount { width: 8em; }
 /* What a number is a number of, beside its field. */
 .unit-words { padding-bottom: 10px; font-size: 15px; }
+/* Fields that belong together, under what they are of. */
+.group { display: flex; flex-direction: column; gap: 8px; }
+.label { font-size: 15px; font-weight: 500; }
+/* Several fields on one line, each between what it is and what it is a number of. */
+.row.one-line { flex-wrap: nowrap; align-items: center; gap: 18px; }
+label.beside { flex-direction: row; align-items: center; gap: 6px; font-weight: 400; white-space: nowrap; }
+.field.short { width: 4.6em; }
 .field.unit { width: auto; }
 .path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; overflow-wrap: anywhere; }
 /* Right under the field above them (the fields' gap is taken back), with a blank line between two. */
