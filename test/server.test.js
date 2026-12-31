@@ -553,11 +553,15 @@ test('Timing is changed as a whole: one place to edit it, at its foot, and all o
   assert.deepEqual([after.secondsPerPicture, after.kenBurnsZoomPercent], [before.secondsPerPicture, before.kenBurnsZoomPercent]);
 });
 
-test('under Timing the Ken Burns effect is on one line: Zoom in percent, horizontal and vertical in px/s; then what it is, then Edit', async () => {
+test('under Timing the Ken Burns effect is on one line: a field for the zoom, for horizontal and for vertical, each with what it is beside it on two lines; then what it does, then Edit', async () => {
   const page = (await get('/personal/settings'))[2];
   const timing = page.slice(page.indexOf('<h2>Timing</h2>'), page.indexOf('<h2>Order</h2>'));
   const line = /<div class="row one-line">([\s\S]*?)<\/div>/.exec(timing)[1];
-  assert.match(line, /Zoom: <input id="ken-burns-zoom"[^>]*> percent[\s\S]*horizontal: <input id="ken-burns-horizontal"[^>]*> px\/s[\s\S]*vertical: <input id="ken-burns-vertical"[^>]*> px\/s/);
+  // The field comes first, and after it its name over what it is a number of.
+  const fields = [...line.matchAll(/<label class="beside"><input id="([a-z-]+)"[^>]*> <span class="wrapped">([^<]+)<br>([^<]+)<\/span><\/label>/g)].map(([, id, name, unit]) => [id, name, unit]);
+  assert.deepEqual(fields, [['ken-burns-zoom', 'zoom', 'percent'], ['ken-burns-horizontal', 'horizontal', 'px/s'], ['ken-burns-vertical', 'vertical', 'px/s']]);
   assert.match(timing, /Ken Burns<\/div>\s*<div class="row one-line">[\s\S]*<div class="hints">[\s\S]*<div id="timing-buttons">/);
-  assert.match((await get('/style.css'))[2], /\.row\.one-line \{[^}]*flex-wrap: nowrap/);
+  const style = (await get('/style.css'))[2];
+  assert.match(style, /\.row\.one-line \{[^}]*flex-wrap: nowrap/);
+  assert.match(style, /\.wrapped \{/);
 });
