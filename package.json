@@ -1,6 +1,6 @@
 {
   "name": "digital-deck",
-  "version": "0.0.39",
+  "version": "0.0.46",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.13" },
