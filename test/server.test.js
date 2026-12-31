@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createServer } from '../src/server.js';
@@ -78,7 +78,7 @@ test('every file that a page or a script of the app names is served', async () =
     assert.equal(status, 200, address);
     if (/html|javascript/.test(type)) toSee.push(...named(text));
   }
-  for (const address of ['/decks.js', '/deck.js', '/sequence.js', '/settings.js', '/duration.js', '/view.js', '/ui.js', '/style.css', '/favicon.svg']) assert.ok(seen.has(address), address);
+  for (const address of ['/decks.js', '/deck.js', '/controls.js', '/settings.js', '/duration.js', '/view.js', '/ui.js', '/style.css', '/favicon.svg']) assert.ok(seen.has(address), address);
 });
 
 test('the version that runs is said in the top right corner of the pages that have a head: a Settings page, the page of the decks, and the page for an address at which there is nothing', async () => {
@@ -190,20 +190,14 @@ test('GET /personal/api/deck answers 400 with the reason while a folder that is 
 const A = '/personal/api/picture?folder=0&path=a.jpg';
 const fileOfA = join(root, 'holiday', 'a.jpg');
 const fileOfC = join(root, 'family', 'c.PNG');
+// Has a picture come on screen in a deck, as the playing of the deck says it when one does.
+const onScreen = (name, file) => decks.get(name).shown.show(file);
 
-test('a screen says which picture it shows, and the pictures shown last are told, the latest first', async () => {
+test('the pictures that were on screen last are told, the latest first, each once', async () => {
   const [, deck] = await getJson('/personal/api/deck');
   assert.deepEqual(await getJson('/personal/api/showing'), [200, { pictures: [] }]);
-  for (const picture of [A, deck.pictures[2], A]) assert.deepEqual(await post('/personal/api/showing', { picture }), [200, {}]);
+  for (const file of [fileOfA, fileOfC, fileOfA]) onScreen('personal', file);
   assert.deepEqual(await getJson('/personal/api/showing'), [200, { pictures: [{ file: fileOfA, picture: A }, { file: fileOfC, picture: deck.pictures[2] }] }]);
-});
-
-test('what is no picture of the deck cannot be said to show', async () => {
-  for (const picture of ['/personal/api/picture?folder=0&path=gone.jpg', '/personal/api/picture?folder=9&path=a.jpg', '/personal/api/deck?folder=0&path=a.jpg', '/settings', 'http://[', 7, null, undefined]) {
-    const [status, { error }] = await post('/personal/api/showing', { picture });
-    assert.deepEqual([status, error], [400, 'That is no picture of the deck'], String(picture));
-  }
-  assert.equal((await getJson('/personal/api/showing'))[1].pictures.length, 2);
 });
 
 test('POST /personal/api/excluded leaves a picture out of the deck, and DELETE /personal/api/excluded takes it in again', async () => {
@@ -222,51 +216,6 @@ test('POST /personal/api/excluded leaves a picture out of the deck, and DELETE /
   assert.equal(existsSync(join(root, 'holiday', '.digital-deck-excluded')), false);
   assert.equal((await getJson('/personal/api/deck'))[1].pictures.includes(A), true);
   assert.deepEqual((await getJson('/personal/api/showing'))[1].pictures.map((each) => each.file), [fileOfA, fileOfC]);
-});
-
-test('GET /personal/api/changes counts what was changed of the deck: the same until something is, another once a picture is excluded, taken in again, or a setting is changed', async () => {
-  const count = async () => { const [status, { changes }] = await getJson('/personal/api/changes'); assert.equal(status, 200); return changes; };
-  const first = await count();
-  assert.equal(typeof first, 'number');
-  // Looking does not change it, and neither does a screen saying what it shows, nor what is refused.
-  await getJson('/personal/api/deck');
-  await getJson('/personal/api/settings');
-  await post('/personal/api/showing', { picture: A });
-  await post('/personal/api/excluded', { file: join(root, 'secret.jpg') });
-  await put('/personal/api/settings', { secondsPerPicture: 0 });
-  assert.equal(await count(), first);
-  await post('/personal/api/excluded', { file: fileOfA });
-  const excluded = await count();
-  assert.notEqual(excluded, first);
-  await send('DELETE', '/personal/api/excluded', { file: fileOfA });
-  const included = await count();
-  assert.notEqual(included, excluded);
-  const { secondsPerPicture } = (await getJson('/personal/api/settings'))[1];
-  await put('/personal/api/settings', { secondsPerPicture });
-  assert.notEqual(await count(), included);
-  // The count of one deck is not that of another.
-  assert.equal((await getJson('/nowhere/api/changes'))[0], 404);
-});
-
-test('the page of a deck asks every few seconds whether something of the deck was changed, and then asks what there is to show; a picture that has gone gives way to the one that came after it', async () => {
-  const script = (await get('/deck.js'))[2];
-  const [, seconds] = /const CHANGES_SECONDS = (\d+);/.exec(script);
-  assert.ok(Number(seconds) >= 1 && Number(seconds) <= 5);
-  assert.match(script, /api\('GET', 'api\/changes'\)/);
-  assert.match(script, /openSequence\(\{ pictures: deck\.pictures, shuffle: deck\.shuffle, after: showing, were, shown \}\)/);
-});
-
-test('the page of a deck goes on with the round that is on: with what it showed, when the deck is changed, and with what the browser remembers of it, when the page is loaded anew', async () => {
-  const script = (await get('/deck.js'))[2];
-  assert.match(script, /import \{ markOf, openSequence \} from '\/sequence\.js';/);
-  // What this page showed in the round, where it has an order; what the browser remembers, where it has none yet.
-  assert.match(script, /shown = sequence === null \? remembered\(deck\.pictures\) : sequence\.shown\(\);/);
-  // Kept in the browser, for each deck by itself, at each picture that is shown.
-  assert.match(script, /localStorage\.getItem\(roundPlace\)/);
-  assert.match(script, /localStorage\.setItem\(roundPlace, /);
-  assert.match(script, /const roundPlace = `digital-deck\.round\.\$\{deckName\(\)\}`;/);
-  // A picture is remembered without the key of the deck, which is not the picture's.
-  assert.match(script, /searchParams\.delete\('key'\)/);
 });
 
 test('what cannot be excluded, or is not excluded, answers 400 with the reason', async () => {
@@ -324,7 +273,6 @@ test('a folder that is set alone gives out none of the pictures of the folders i
   const inside = `/personal/api/picture?${new URLSearchParams({ folder: 0, path: AWKWARD })}`;
   assert.equal((await getJson('/personal/api/deck'))[1].pictures.includes(inside), false);
   assert.equal((await get(inside))[0], 404);
-  assert.deepEqual(await post('/personal/api/showing', { picture: inside }), [400, { error: 'That is no picture of the deck' }]);
 });
 
 // ---- One picture by itself, as Open on the Settings page shows it ----
@@ -493,11 +441,9 @@ test('POST /api/decks adds a deck, which has pages and settings of its own at it
 });
 
 test('what the screens of one deck show is not what those of another show', async () => {
-  await post('/work/api/showing', { picture: '/work/api/picture?folder=0&path=a.jpg' });
+  onScreen('work', fileOfA);
   assert.deepEqual((await getJson('/work/api/showing'))[1].pictures, [{ file: fileOfA, picture: '/work/api/picture?folder=0&path=a.jpg' }]);
   assert.deepEqual((await getJson('/personal/api/showing'))[1].pictures.map((each) => each.picture), [A]);
-  // A picture is said to show at the address of the deck that shows it.
-  assert.equal((await post('/work/api/showing', { picture: A }))[0], 400);
 });
 
 test('a name that cannot be a deck\'s, or is taken, answers 400 with the reason', async () => {
@@ -556,11 +502,10 @@ test('PUT /:deck/api/pin puts a PIN in front of a deck, and answers with the key
 });
 
 test('a deck with a PIN answers nothing that is asked of it without its key', async () => {
-  for (const address of ['/private/api/deck', '/private/api/settings', '/private/api/showing', '/private/api/changes', '/private/api/controls', '/private/api/folders', '/private/api/picture?folder=0&path=v.jpg', `/private/api/picture-of?${new URLSearchParams({ file: join(root, 'vault', 'v.jpg') })}`]) {
+  for (const address of ['/private/api/deck', '/private/api/settings', '/private/api/showing', '/private/api/playing', '/private/api/map', '/private/api/controls', '/private/api/folders', '/private/api/picture?folder=0&path=v.jpg', `/private/api/picture-of?${new URLSearchParams({ file: join(root, 'vault', 'v.jpg') })}`]) {
     assert.deepEqual(await getJson(address), LOCKED, address);
   }
   assert.deepEqual(await put('/private/api/settings', { shuffle: false }), LOCKED);
-  assert.deepEqual(await post('/private/api/showing', { picture: '/private/api/picture?folder=0&path=v.jpg' }), LOCKED);
   assert.deepEqual(await post('/private/api/excluded', { file: join(root, 'vault', 'v.jpg') }), LOCKED);
   assert.deepEqual(await post('/private/api/deleted', { file: join(root, 'vault', 'v.jpg') }), LOCKED);
   assert.deepEqual(await post('/private/api/controls', { control: 'next' }), LOCKED);
@@ -587,8 +532,8 @@ test('with its key a deck answers, and the addresses of its pictures carry the k
   const [, settings] = await withKey(key, 'GET', '/private/api/settings');
   assert.equal(settings.hasPin, true);
   assert.equal(JSON.stringify(settings).includes('4711'), false);
-  // What a screen shows is told at the address it had the picture at, key and all.
-  assert.deepEqual(await withKey(key, 'POST', '/private/api/showing', { picture: deck.pictures[0] }), [200, {}]);
+  // What was on screen is told at the address the picture is to be had at, key and all.
+  onScreen('private', join(root, 'vault', 'v.jpg'));
   assert.deepEqual((await withKey(key, 'GET', '/private/api/showing'))[1].pictures, [{ file: join(root, 'vault', 'v.jpg'), picture: deck.pictures[0] }]);
 });
 
@@ -767,11 +712,11 @@ test('under Timing, after "Ken Burns", is a switch that turns the effect on and 
   await put('/personal/api/settings', { kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
   // The page of the deck moves its pictures only while the effect is on.
   const deckScript = (await get('/deck.js'))[2];
-  assert.match(deckScript, /on: deck\.kenBurns,/);
+  assert.match(deckScript, /on: moving\.kenBurns,/);
   // The picture that shows is not left as it was until the next one comes: when what is set
   // of the effect is another now (switched on or off, another zoom or speed), it is set moving anew, or still.
   assert.match(deckScript, /const movingOf = \(\{ kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond \}\) => JSON\.stringify\(\[kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond\]\);/);
-  assert.match(deckScript, /if \(moved !== null && moved !== movingOf\(deck\)\) move\(layers\[front\]\);/);
+  assert.match(deckScript, /if \(moved !== null && moved !== movingOf\(moving\) && showing !== null\) move\(layers\[front\]\);/);
 });
 
 test('under Timing the Ken Burns effect is on one line: a field for the zoom, for horizontal and for vertical, each with what it is beside it on two lines; then what it does, then Edit', async () => {
@@ -789,25 +734,95 @@ test('under Timing the Ken Burns effect is on one line: a field for the zoom, fo
 
 // ---- The controls of the pictures: on the page of a deck, and under its Settings ----
 
-test('POST /:deck/api/controls presses a control of the deck: pause holds its pictures and play lets them go on, next and previous are steps for its screens to take', async () => {
+// A deck of its own for what follows: three pictures in the order of their names, ten seconds each.
+const SCREENS = ['x1.jpg', 'x2.jpg', 'x3.jpg'];
+const screensPicture = (name) => `/screens/api/picture?folder=0&path=${name}`;
+
+test('GET /:deck/api/playing is what a screen of the deck asks, again and again: the picture that is on screen now, as the address to have it at, and how it is shown', async () => {
+  mkdirSync(join(root, 'screens'));
+  for (const name of SCREENS) writeFileSync(join(root, 'screens', name), `the picture ${name}`);
   await post('/api/decks', { name: 'screens' });
-  assert.deepEqual(await getJson('/screens/api/controls'), [200, { paused: false, steps: 0, presses: 0 }]);
-  assert.deepEqual(await post('/screens/api/controls', { control: 'pause' }), [200, { paused: true, steps: 0, presses: 1 }]);
-  assert.deepEqual(await post('/screens/api/controls', { control: 'next' }), [200, { paused: true, steps: 1, presses: 2 }]);
-  assert.deepEqual(await post('/screens/api/controls', { control: 'previous' }), [200, { paused: true, steps: 0, presses: 3 }]);
-  assert.deepEqual(await post('/screens/api/controls', { control: 'previous' }), [200, { paused: true, steps: -1, presses: 4 }]);
-  assert.deepEqual(await post('/screens/api/controls', { control: 'play' }), [200, { paused: false, steps: -1, presses: 5 }]);
-  assert.deepEqual(await getJson('/screens/api/controls'), [200, { paused: false, steps: -1, presses: 5 }]);
-  // The controls of one deck are not those of another.
-  assert.deepEqual((await getJson('/personal/api/controls'))[1], { paused: false, steps: 0, presses: 0 });
+  await put('/screens/api/settings', { pictureDirs: ['screens'], shuffle: false, kenBurnsZoomPercent: 4, kenBurnsHorizontalPixelsPerSecond: 6 });
+  const [status, said] = await getJson('/screens/api/playing');
+  const { moves, left, ...others } = said;
+  assert.deepEqual([status, others], [200, {
+    version: '1.2.3', picture: screensPicture('x1.jpg'), paused: false,
+    kenBurns: true, kenBurnsZoomPercent: 4, kenBurnsHorizontalPixelsPerSecond: 6, kenBurnsVerticalPixelsPerSecond: 0,
+  }]);
+  // It has its ten seconds, of which hardly any has gone; asked again, it is the same picture, nothing having changed.
+  assert.ok(left > 9000 && left <= 10000, String(left));
+  const [, again] = await getJson('/screens/api/playing');
+  assert.deepEqual([again.picture, again.moves], [said.picture, moves]);
 });
 
-test('a page of a deck is told what its controls say with the count of the changes, which it asks for anyway: a press is no change of the deck', async () => {
-  const [, before] = await getJson('/screens/api/changes');
-  assert.deepEqual([typeof before.changes, before.paused, before.steps, before.presses], ['number', false, -1, 5]);
-  await post('/screens/api/controls', { control: 'pause' });
-  assert.deepEqual((await getJson('/screens/api/changes'))[1], { changes: before.changes, paused: true, steps: -1, presses: 6 });
-  await post('/screens/api/controls', { control: 'play' });
+test('POST /:deck/api/controls presses a control of the deck, for all its screens: the answer is what they show from then on', async () => {
+  const [, before] = await getJson('/screens/api/playing');
+  const [status, next] = await post('/screens/api/controls', { control: 'next' });
+  assert.deepEqual([status, next.picture, next.paused, next.version], [200, screensPicture('x2.jpg'), false, '1.2.3']);
+  assert.ok(next.moves > before.moves);
+  // What is said later has the higher count: an answer that comes late is told from one that came after it.
+  const [, paused] = await post('/screens/api/controls', { control: 'pause' });
+  assert.deepEqual([paused.picture, paused.paused, paused.left], [screensPicture('x2.jpg'), true, null]);
+  assert.ok(paused.moves > next.moves);
+  assert.equal((await post('/screens/api/controls', { control: 'next' }))[1].picture, screensPicture('x3.jpg'));
+  assert.equal((await post('/screens/api/controls', { control: 'previous' }))[1].picture, screensPicture('x2.jpg'));
+  // A screen that asks is told the same.
+  assert.deepEqual([(await getJson('/screens/api/playing'))[1].picture, (await getJson('/screens/api/playing'))[1].paused], [screensPicture('x2.jpg'), true]);
+  // The Settings page asks whether the pictures are held, which does not move them on.
+  assert.deepEqual(await getJson('/screens/api/controls'), [200, { paused: true }]);
+  assert.equal((await post('/screens/api/controls', { control: 'play' }))[1].paused, false);
+  assert.deepEqual(await getJson('/screens/api/controls'), [200, { paused: false }]);
+  // What came on screen is what the Settings page lists as shown last; and the controls of one deck are not those of another.
+  assert.deepEqual((await getJson('/screens/api/showing'))[1].pictures.map((each) => each.picture), [screensPicture('x2.jpg'), screensPicture('x3.jpg'), screensPicture('x1.jpg')]);
+  assert.deepEqual(await getJson('/personal/api/controls'), [200, { paused: false }]);
+});
+
+test('a picture that is on screen and is excluded gives way at once, to the one that came after it; and what was changed under Settings is so at the next asking', async () => {
+  assert.equal((await getJson('/screens/api/playing'))[1].picture, screensPicture('x2.jpg'));
+  await post('/screens/api/excluded', { file: join(root, 'screens', 'x2.jpg') });
+  // (The folder now has x1 and x3: x3 is the second of them.)
+  const [, said] = await getJson('/screens/api/playing');
+  assert.equal(said.picture, '/screens/api/picture?folder=0&path=x3.jpg');
+  await put('/screens/api/settings', { kenBurns: false, secondsPerPicture: 3600 });
+  const [, then] = await getJson('/screens/api/playing');
+  assert.deepEqual([then.kenBurns, then.picture], [false, said.picture]);
+  assert.ok(then.left > 3590 * 1000, String(then.left));
+  await send('DELETE', '/screens/api/excluded', { file: join(root, 'screens', 'x2.jpg') });
+});
+
+test('a deck that has nothing to show says so to a screen that asks: without pictures there is none, and a folder with a problem is told as the reason', async () => {
+  await post('/api/decks', { name: 'bare' });
+  const [status, said] = await getJson('/bare/api/playing');
+  assert.deepEqual([status, said.picture, said.left], [200, null, null]);
+  // (What there is to play is looked up again when the deck was changed: here, by hand in the file, it was not, so a folder is set and taken away as a person would.)
+  mkdirSync(join(root, 'short-lived'));
+  await put('/bare/api/settings', { pictureDirs: ['short-lived'] });
+  rmSync(join(root, 'short-lived'), { recursive: true });
+  await put('/bare/api/settings', { secondsPerPicture: 11 });
+  const [gone, { error }] = await getJson('/bare/api/playing');
+  assert.deepEqual([gone, /short-lived does not exist.*Settings/.test(error)], [400, true], error);
+  // Neither can a control be pressed for it; the Settings page is still told whether its pictures are held.
+  assert.equal((await post('/bare/api/controls', { control: 'next' }))[0], 400);
+  assert.deepEqual(await getJson('/bare/api/controls'), [200, { paused: false }]);
+  await send('DELETE', '/api/decks', { name: 'bare' });
+});
+
+test('GET /:deck/api/map is the deck as the Settings page draws it: every picture in its order, with how often it came up, whether it was shown in the round that is on, and whether it is on screen now', async () => {
+  const [status, { pictures }] = await getJson('/screens/api/map');
+  assert.equal(status, 200);
+  assert.deepEqual(pictures.map((each) => each.file), SCREENS.map((name) => join(root, 'screens', name)));
+  // x3 is on screen; in their own order, the pictures up to it are those shown in the round.
+  assert.deepEqual(pictures.map((each) => each.now), [false, false, true]);
+  assert.deepEqual(pictures.map((each) => each.shown), [true, true, true]);
+  // x1 and x3 came up. So did x2, which was excluded since and taken in again: a picture that leaves the deck is counted anew.
+  for (const each of pictures) assert.ok(Number.isInteger(each.times), JSON.stringify(each));
+  assert.deepEqual(pictures.map((each) => each.times >= 1), [true, false, true]);
+  // Looking at the map moves nothing on, and a deck that nobody has shown yet has its pictures, none of them shown.
+  assert.equal((await getJson('/screens/api/playing'))[1].picture, screensPicture('x3.jpg'));
+  await post('/api/decks', { name: 'unseen' });
+  await put('/unseen/api/settings', { pictureDirs: ['screens'] });
+  assert.deepEqual((await getJson('/unseen/api/map'))[1].pictures.map(({ times, shown, now }) => [times, shown, now]), SCREENS.map(() => [0, false, false]));
+  await send('DELETE', '/api/decks', { name: 'unseen' });
 });
 
 test('what is no control answers 400, with the controls there are', async () => {
@@ -833,21 +848,48 @@ test('the three controls of the pictures are made in one place, for the page of 
   assert.match(deck, /const controls = pictureControls\(\{ keys: true \}\);\n\$\('controls'\)\.prepend\(\.\.\.controls\.all\);/);
 });
 
-test('the page of a deck follows the controls of the deck: it holds its picture and lets it go as they say, and takes the steps it was not yet told of', async () => {
+test('the page of a deck follows the deck as the server plays it: it asks every second what is on screen, and shows that', async () => {
   const deck = (await get('/deck.js'))[2];
-  // It asks every second: a press under Settings is on the screen within that.
-  assert.match(deck, /const CHANGES_SECONDS = 1;/);
-  assert.match(deck, /const said = await api\('GET', 'api\/changes'\);/);
+  assert.match(deck, /const ASK_SECONDS = 1;/);
+  assert.match(deck, /const said = await api\('GET', 'api\/playing'\);/);
   assert.match(deck, /follow\(said\);/);
+  // It asks again right when the time of the picture is up, where that is sooner than a second.
+  assert.match(deck, /Math\.min\(wait, Math\.max\(50, said\.left\)\)/);
   // What was said before something that it already knows is not gone back to.
-  assert.match(deck, /if \(presses !== null && said\.presses < presses\) return;/);
-  // The steps that were asked for before the page was opened are not its to take.
-  assert.match(deck, /const ahead = steps === null \? 0 : said\.steps - steps;/);
-  // Its own pause is the deck's: it is pressed at the server, and every screen of the deck follows.
-  assert.match(deck, /api\('POST', 'api\/controls', \{ control: paused \? 'play' : 'pause' \}\)\.then\(follow\)/);
-  // The one before and the next, pressed on the page itself, are this screen's alone.
-  assert.match(deck, /controls\.previous\.onclick = \(\) => go\('previous'\);/);
-  assert.match(deck, /controls\.next\.onclick = \(\) => go\('next'\);/);
+  assert.match(deck, /if \(moves !== null && said\.moves < moves\) return;/);
+  // Another version of the app: the page loads itself anew.
+  assert.match(deck, /if \(version !== null && said\.version !== version\) \{\s*location\.reload\(\);/);
+  // Its controls are pressed at the server, for every screen of the deck: the answer is followed at once.
+  assert.match(deck, /const press = \(control\) => api\('POST', 'api\/controls', \{ control \}\)\.then\(follow\)/);
+  for (const control of ['previous', 'next']) assert.match(deck, new RegExp(`controls\\.${control}\\.onclick = \\(\\) => press\\('${control}'\\);`), control);
+  assert.match(deck, /press\(paused \? 'play' : 'pause'\)/);
+  // The order is not the page's any more, and nothing of it is kept in the browser.
+  for (const gone of [/sequence/, /localStorage/, /api\/showing/, /api\/changes/, /api\/deck'/]) assert.doesNotMatch(deck, gone, String(gone));
+  assert.equal((await get('/sequence.js'))[0], 404);
+});
+
+test('under Order, below the switch for shuffling, is the deck as a map: a square for each picture, all of one size, with how often the picture came up; green once it was shown in the round that is on, and marked while it is on screen', async () => {
+  const page = (await get('/personal/settings'))[2];
+  const order = page.slice(page.indexOf('<h2>Order</h2>'), page.indexOf('<h2>PIN</h2>'));
+  assert.match(order, /id="shuffle"[\s\S]*<p id="round-said" class="hint small" role="status"><\/p>\s*<div id="round-map" class="round-map"><\/div>/);
+  // The map is as wide as there is room.
+  assert.match(order, /<div class="fields wide">/);
+  const script = (await get('/settings.js'))[2];
+  assert.match(script, /import \{ roundSaid, squareSaid, timesWritten \} from '\/round\.js';/);
+  assert.equal((await get('/round.js'))[0], 200);
+  // It is asked for with what else there is to say of the screens, again and again.
+  assert.match(script, /showRound\(await api\('GET', 'api\/map'\)\);/);
+  // A square is pressed to open its picture, as a small picture is; what it is, is said where the pointer rests on it.
+  assert.match(script, /opens\(picture, \{ className: `square\$\{picture\.shown \? ' shown' : ''\}\$\{picture\.now \? ' now' : ''\}`, title: squareSaid\(picture\), textContent: timesWritten\(picture\.times\) \}\)/);
+  const style = (await get('/style.css'))[2];
+  // The squares are of one size whatever their number, and the map is as high as they make it: nothing is made smaller, and nothing is scrolled to.
+  const [, wide, high] = /\.round-map \.square \{[^}]*width: (\d+)px;[^}]*height: (\d+)px;/.exec(style);
+  assert.equal(wide, high);
+  const map = /\.round-map \{[^}]*\}/.exec(style)[0];
+  assert.match(map, /flex-wrap: wrap;/);
+  assert.doesNotMatch(map, /max-height|overflow/);
+  assert.match(style, /\.round-map \.square\.shown \{[^}]*background:/);
+  assert.match(style, /\.round-map \.square\.now \{[^}]*outline:/);
 });
 
 test('under On screen, the title is on a row with the controls of the pictures, what is said of the section starts where the first picture does, and pause is over the middle of that picture', async () => {
@@ -879,6 +921,8 @@ test('under On screen, the Settings page has the controls of the pictures, over 
   assert.match(script, /api\('GET', 'api\/controls'\)/);
   for (const control of ['previous', 'next']) assert.match(script, new RegExp(`controls\\.${control}\\.onclick = \\(\\) => press\\('${control}'\\);`), control);
   assert.match(script, /press\(held\(\) \? 'play' : 'pause'\)/);
+  // The answer to a press is how the deck is played then: whether its pictures are held is taken from it.
+  assert.match(script, /showPlaying\(await api\('POST', 'api\/controls', \{ control \}\)\);/);
   const style = (await get('/style.css'))[2];
   assert.match(style, /\.deck-controls svg, \.picture-controls svg \{/);
 });

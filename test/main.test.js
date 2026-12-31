@@ -110,6 +110,36 @@ test('Digital Deck does not start on a settings file that still names excluded p
   assert.deepEqual(JSON.parse(readFileSync(settingsPath, 'utf8')), { decks: { personal: { excluded: ['/pictures/a.jpg'] } } });
 });
 
+test('when Digital Deck is told to stop, it writes down what its decks have shown: started anew, a deck goes on with the picture that was on screen', async () => {
+  const pictures = dir();
+  for (const name of ['a.jpg', 'b.jpg', 'c.jpg']) writeFileSync(join(pictures, name), name);
+  const settingsPath = settingsWith({ personal: { pictureDirs: [pictures], shuffle: false, secondsPerPicture: 3600 } });
+  const kept = settingsPath.replace(/\.json$/, '.playing.personal.json');
+  const first = start(settingsPath);
+  const address = await first.up;
+  const press = async (control) => (await (await fetch(`${address}/personal/api/controls`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ control }) })).json()).picture;
+  assert.match((await (await fetch(`${address}/personal/api/playing`)).json()).picture, /path=a\.jpg$/);
+  assert.match(await press('next'), /path=b\.jpg$/);
+  assert.equal(existsSync(kept), false);
+  first.child.kill('SIGTERM');
+  assert.equal(await first.exited, 0);
+  assert.deepEqual(JSON.parse(readFileSync(kept, 'utf8')), { times: { [join(pictures, 'a.jpg')]: 1, [join(pictures, 'b.jpg')]: 1 }, round: [join(pictures, 'a.jpg'), join(pictures, 'b.jpg')] });
+
+  const second = start(settingsPath);
+  assert.match((await (await fetch(`${await second.up}/personal/api/playing`)).json()).picture, /path=b\.jpg$/);
+});
+
+test('Digital Deck does not start on a file of what a deck has shown that cannot be one, and says which', async () => {
+  const settingsPath = settingsWith({ personal: {} });
+  const kept = settingsPath.replace(/\.json$/, '.playing.personal.json');
+  writeFileSync(kept, '{ "times": "many" }');
+  const deck = start(settingsPath);
+  assert.equal(await deck.exited, 1);
+  assert.match(deck.output(), /^Digital Deck did not start\. The file .*settings\.playing\.personal\.json, which keeps what the deck personal has shown, does not hold what it has to/m);
+  assert.doesNotMatch(deck.output(), /at .*\.js:\d+/);
+  assert.equal(readFileSync(kept, 'utf8'), '{ "times": "many" }');
+});
+
 test('Digital Deck does not start when the folder its settings file is to be in is not there', async () => {
   const settingsPath = join(dir(), 'gone', 'settings.json');
   const deck = start(settingsPath);

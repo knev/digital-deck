@@ -1,14 +1,16 @@
 // The decks: one Digital Deck shows several, each at an address of its own (/personal,
-// /work), with its own settings and its own memory of what its screens showed. They are
-// kept in the one settings file, each under its name:
+// /work), with its own settings, and played by itself (see playing.js). They are kept in
+// the one settings file, each under its name:
 //
 //   { "decks": { "personal": { "pictureDirs": ["~/Pictures/**"], "pin": "4711" }, "work": {} }, "secret": "…" }
 //
 // A deck can have a PIN (see pins.js). It then opens only with its key, which the right
 // PIN gives; and its pictures are shown by that deck alone, as a PIN would be worth
 // nothing if another deck could be given the same folder.
+import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { sep } from 'node:path';
 import { SETTING_NAMES, openDeckSettings } from './deck-settings.js';
+import { openListing } from './listing.js';
 import { isPin, keyFor, newSecret, openRefusals, sameKey } from './pins.js';
 import { openSettingsFile } from './settings-file.js';
 import { openChanges } from './changes.js';
@@ -37,9 +39,56 @@ const share = (a, b) => a.directory === b.directory
 // resolved with, and `converters` is what converts the pictures that a browser cannot
 // show: the same for every deck. A wrong PIN is answered after `refusalMs`. `browseFrom` is
 // the folder that looking for a picture folder starts in: the home folder, until it is named.
-export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs = 1000, browseFrom = homeDir }) {
+// What a deck has shown is written down `keepEveryMs` after it changed, and when `close` is called.
+export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs = 1000, browseFrom = homeDir, keepEveryMs = 60_000 }) {
   const file = openSettingsFile(path);
   const refusals = openRefusals({ delayMs: refusalMs });
+
+  // What a deck has shown (see playing.js: how often each picture came up, and the round
+  // that is on) is kept in a file of its own beside the settings file, by the name of
+  // the deck: deck.settings.playing.personal.json beside deck.settings.json. It changes
+  // with every picture, which the settings do not, and is not for writing by hand.
+  const keptAt = (name) => `${path.replace(/\.json$/, '')}.playing.${name}.json`;
+  const HOLDS = '{ "times": { "<the file of a picture>": 3 }, "round": ["<the file of a picture>"] }';
+  // What is kept of a deck; null when nothing is. A file that cannot be it is an error:
+  // it is not made do with.
+  function keptOf(name) {
+    const from = keptAt(name);
+    if (!statSync(from, { throwIfNoEntry: false })) return null;
+    const cannot = (why) => new Error(`The file ${from}, which keeps what the deck ${name} has shown, ${why}. It holds ${HOLDS}. Take the file away to have the deck start anew.`);
+    let kept;
+    try {
+      kept = JSON.parse(readFileSync(from, 'utf8'));
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      throw cannot(`cannot be read: ${error.message}`);
+    }
+    const fits = isPlain(kept) && isPlain(kept.times) && Object.values(kept.times).every((times) => Number.isInteger(times) && times > 0)
+      && Array.isArray(kept.round) && kept.round.every((each) => typeof each === 'string');
+    if (!fits) throw cannot('does not hold what it has to');
+    return { times: kept.times, round: kept.round };
+  }
+  // The decks that have something to keep which is not written down yet, each with the
+  // wait until it is.
+  const waiting = new Map();
+  function keepNow(name) {
+    clearTimeout(waiting.get(name));
+    waiting.delete(name);
+    if (!open.has(name)) return;
+    try {
+      writeFileSync(keptAt(name), `${JSON.stringify(open.get(name).playing.keep())}\n`);
+    } catch (error) {
+      // (A disk that is full, a folder that is gone: the deck goes on showing its pictures.)
+      console.error(`What the deck ${name} has shown could not be kept: ${error.message}`);
+    }
+  }
+  function keepSoon(name) {
+    if (waiting.has(name)) return;
+    const wait = setTimeout(() => keepNow(name), keepEveryMs);
+    // (Digital Deck does not stay up for it: what is not written yet is written when it stops.)
+    wait.unref();
+    waiting.set(name, wait);
+  }
 
   // What the file holds of the decks: the settings of each, by its name. A file that is
   // not as it has to be is an error, said with what is wrong: it is not made do with.
@@ -99,8 +148,9 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
   // What there is of a deck while Digital Deck runs, by its name.
   const open = new Map();
 
-  // The deck called `name`: its settings, what its screens showed last, how often it was
-  // changed, and what its controls say. Null when there is none of that name.
+  // The deck called `name`: its settings, how often it was changed, what there is to
+  // play of it, its playing, and what was on screen last. Null when there is none of
+  // that name.
   function get(name) {
     if (!Object.hasOwn(written(), name)) {
       open.delete(name);
@@ -113,8 +163,13 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
       // that shows it: each of them counts that.
       const changes = openChanges();
       const picturesChanged = () => { for (const each of open.values()) each.changes.mark(); };
-      // What its controls say (pause, the picture before, the next) is for its screens alone.
-      open.set(name, { name, settings: openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters, foldersAllowed, changed: changes.mark, picturesChanged, browseFrom }), shown: openShown(), changes, playing: openPlaying() });
+      const settings = openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters, foldersAllowed, changed: changes.mark, picturesChanged, browseFrom });
+      // The deck is played here, for all its screens (see playing.js), with what was kept
+      // of it; what comes on screen is remembered for its Settings page, and what there
+      // is to play is looked up no more often than it has to be (see listing.js).
+      const shown = openShown();
+      const playing = openPlaying({ kept: keptOf(name), onScreen: shown.show, toKeep: () => keepSoon(name) });
+      open.set(name, { name, settings, shown, changes, playing, listing: openListing({ settings, changes }) });
     }
     return open.get(name);
   }
@@ -162,14 +217,17 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
   }
 
   // Gives a deck another name, and with it another address. All that was set of it stays,
-  // in the place it had among the decks, and what its screens showed is kept. A deck with
+  // in the place it had among the decks, and what it has shown goes with it. A deck with
   // a PIN is renamed only with its PIN; the name being part of its key, the windows that
   // were open on it are asked for the PIN again, at the new address.
   async function rename(name, newName, pin) {
     if (!Object.hasOwn(written(), name)) invalid(`There is no deck called ${name}`);
     free(newName);
     if (pinOf(name) !== null) await unlock(name, pin);
+    // What it has shown is written down, and goes with it: the file is called as the deck is.
+    if (waiting.has(name)) keepNow(name);
     file.change({ decks: Object.fromEntries(Object.entries(written()).map(([each, settings]) => [each === name ? newName : each, settings])) });
+    if (statSync(keptAt(name), { throwIfNoEntry: false })) renameSync(keptAt(name), keptAt(newName));
     const shown = open.get(name)?.shown;
     open.delete(name);
     if (shown) get(newName).shown = shown;
@@ -183,6 +241,10 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
     const { [name]: gone, ...others } = written();
     file.change({ decks: others });
     open.delete(name);
+    // Nothing is kept of what it has shown.
+    clearTimeout(waiting.get(name));
+    waiting.delete(name);
+    rmSync(keptAt(name), { force: true });
   }
 
   return {
@@ -197,9 +259,14 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
     unlock,
     setPin,
     removePin,
-    // Looks over the file and the settings of every deck; an error when something in it cannot be.
+    // Looks over the file and the settings of every deck, and over what is kept of what
+    // each has shown; an error when something in it cannot be.
     check() {
       for (const name of Object.keys(written())) get(name).settings.values();
+    },
+    // Writes down what the decks have shown, for when Digital Deck stops.
+    close() {
+      for (const name of [...waiting.keys()]) keepNow(name);
     },
   };
 }

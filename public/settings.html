@@ -132,12 +132,19 @@
     <section class="split">
       <div class="about">
         <h2>Order</h2>
-        <p class="muted">Shuffled, the pictures come in an order of chance, each of them once before any comes again: also when a screen is loaded anew, or the deck is changed meanwhile. Otherwise they come folder by folder, in the order of their names.</p>
+        <p class="muted">Shuffled, the pictures come in an order of chance, each of them once before any comes again: also when a screen is loaded anew, when the deck is changed meanwhile, and when Digital Deck is started anew. Otherwise they come folder by folder, in the order of their names.</p>
+        <p class="muted">The map is the deck, a square for each picture, folder by folder in the order of the names. A square is grey until its picture was shown in the round that is on, green once it was, and outlined in red while the picture is on screen. The number in it is how often the picture came up. A press on a square opens the picture.</p>
       </div>
-      <div class="fields">
+      <!-- As wide as there is room, for the map: it is as high as its squares make it. -->
+      <div class="fields wide">
         <div class="row-tools start">
           <label class="check"><input id="shuffle" class="switch" type="checkbox" role="switch"> Shuffle the pictures</label>
           <span id="shuffle-said" class="hint saved-mark" role="status"></span>
+        </div>
+        <!-- The deck as a map (round.js): what is said over it, and a square for each picture. -->
+        <div class="group">
+          <p id="round-said" class="hint small" role="status"></p>
+          <div id="round-map" class="round-map"></div>
         </div>
       </div>
     </section>

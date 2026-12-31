@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { markOf, openSequence } from '../public/sequence.js';
+import { openSequence } from '../src/sequence.js';
 
 const take = (sequence, count) => Array.from({ length: count }, () => sequence.next());
 
@@ -8,9 +8,8 @@ test('without shuffling the pictures come in their order, round after round', ()
   assert.deepEqual(take(openSequence({ pictures: ['a', 'b', 'c'], shuffle: false }), 7), ['a', 'b', 'c', 'a', 'b', 'c', 'a']);
 });
 
-test('previous goes back a picture, and from the first of a round to its last', () => {
-  const sequence = openSequence({ pictures: ['a', 'b', 'c'], shuffle: false });
-  assert.deepEqual([sequence.next(), sequence.next(), sequence.previous(), sequence.previous(), sequence.next()], ['a', 'b', 'a', 'c', 'a']);
+test('a sequence only goes on: going back to a picture is not its to do (see playing.js, which remembers what was on screen)', () => {
+  assert.deepEqual(Object.keys(openSequence({ pictures: ['a', 'b', 'c'], shuffle: false })).sort(), ['next', 'shown']);
 });
 
 test('shuffled, every round shows each picture once', () => {
@@ -55,7 +54,7 @@ test('it starts at the beginning when the picture that is showing is not among t
 
 test('there is nothing to show without pictures', () => {
   const sequence = openSequence({ pictures: [], shuffle: true });
-  assert.deepEqual([sequence.next(), sequence.previous()], [null, null]);
+  assert.deepEqual([sequence.next(), sequence.shown()], [null, []]);
 });
 
 test('when the picture that is showing has gone from the pictures, the one that came after it comes', () => {
@@ -109,9 +108,6 @@ test('a sequence says which pictures were shown in the round that is on, the pic
   assert.deepEqual(sequence.shown(), []);
   const first = take(sequence, 3);
   assert.deepEqual(sequence.shown(), first);
-  // Going back does not make a picture not shown.
-  sequence.previous();
-  assert.deepEqual(sequence.shown().sort(), [...first].sort());
   // With the round that was on when it was opened.
   const on = openSequence({ pictures: letters, shuffle: true, after: 'd', shown: ['b', 'g'] });
   assert.deepEqual(on.shown(), ['b', 'g', 'd']);
@@ -148,14 +144,4 @@ test('when all the pictures were shown, a new round comes, which does not open w
 test('in their own order the pictures come as they are, whatever was shown: the order says what comes', () => {
   assert.deepEqual(take(openSequence({ pictures: ['a', 'b', 'c'], shuffle: false, shown: ['a', 'b'] }), 3), ['a', 'b', 'c']);
   assert.deepEqual(take(openSequence({ pictures: ['a', 'b', 'c'], shuffle: false, after: 'b', shown: ['a', 'b'] }), 2), ['c', 'a']);
-});
-
-test('a picture is remembered by a short mark of its own, the same each time it is made', () => {
-  const marks = letters.map((letter) => markOf(`/personal/api/picture?folder=0&path=${letter}.jpg`));
-  assert.equal(new Set(marks).size, letters.length);
-  for (const mark of marks) assert.match(mark, /^[0-9a-z]{1,7}$/);
-  assert.equal(markOf('/personal/api/picture?folder=0&path=a.jpg'), marks[0]);
-  // Of some thousands of pictures, hardly two have the same mark.
-  const many = new Set(Array.from({ length: 20000 }, (_, at) => markOf(`/personal/api/picture?folder=1&path=2024/IMG_${at}.HEIC`)));
-  assert.ok(many.size >= 19998, String(many.size));
 });

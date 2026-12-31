@@ -19,10 +19,10 @@ const STATIC = {
   '/missing.js': own('../public/missing.js'),
   '/deck.js': own('../public/deck.js'),
   '/controls.js': own('../public/controls.js'),
-  '/sequence.js': own('../public/sequence.js'),
   '/motion.js': own('../public/motion.js'),
   '/settings.js': own('../public/settings.js'),
   '/browse.js': own('../public/browse.js'),
+  '/round.js': own('../public/round.js'),
   '/view.js': own('../public/view.js'),
   '/duration.js': own('../public/duration.js'),
   '/ui.js': own('../public/ui.js'),
@@ -54,8 +54,8 @@ const namedBy = (url) => {
   return { folder: /^\d+$/.test(folder) ? Number(folder) : null, path: url.searchParams.get('path') ?? '' };
 };
 
-// `decks` are the decks, each with its settings and what its screens showed last (see
-// decks.js); `version` is the version that runs.
+// `decks` are the decks, each with its settings, its playing, and what was on screen
+// last (see decks.js); `version` is the version that runs.
 export function createServer({ decks, version }) {
   // The decks, as the page at / lists them: each by its name, and whether it has a PIN.
   const listed = () => ({ decks: decks.names().map((name) => ({ name, locked: decks.locked(name) })) });
@@ -94,6 +94,27 @@ export function createServer({ decks, version }) {
   const described = ({ excluded, ...others }, { name, withAddress }) => ({ ...others, excluded: excluded.map(excludedWith(withAddress)), hasPin: decks.locked(name) });
   // The pictures of a deck that are excluded now.
   const excludedOf = async ({ settings, withAddress }) => ({ excluded: (await settings.excluded()).map(excludedWith(withAddress)) });
+
+  // What there is to play of a deck, as its playing is given it (see playing.js).
+  const playableOf = ({ pictures, how }) => ({ pictures: pictures.map((picture) => picture.file), shuffle: how.shuffle, secondsPerPicture: how.secondsPerPicture });
+  // How a deck is played, as a page that shows it is told: `act` is what is done with
+  // its playing, and gives how it is played then. The picture that is on screen is told
+  // as the address it is to be had at, with how the pictures are moved, and the version
+  // that runs: a page that was loaded from another loads itself anew. A deck that has
+  // nothing to show for a reason a person can put right says the reason, with "400".
+  async function played({ listing, playing, addressOf }, act) {
+    const found = await listing.current();
+    if (found.problem !== null) invalid(found.problem);
+    playing.take(playableOf(found));
+    const { picture, ...how } = act(playing);
+    const { kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond } = found.how;
+    return {
+      version,
+      picture: picture === null ? null : addressOf(found.byFile.get(picture)),
+      ...how,
+      kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond,
+    };
+  }
 
   const routes = {
     // The pages ask for it again and again: with another version the page of a deck loads itself anew.
@@ -148,15 +169,32 @@ export function createServer({ decks, version }) {
     // Looks into a folder of this computer, for the Settings page to choose one by going
     // to it: the folder that `in` names by its full path, or where looking starts.
     'GET /:deck/api/folders': ofDeck(async ({ settings }, req, url) => [200, await settings.foldersIn(url.searchParams.get('in') ?? '')]),
-    // How often the deck was changed: a page of the deck asks every second, and asks what
-    // there is to show when the count is not the one it knew. With it comes what the
-    // controls of the deck say (see playing.js), which the page follows: one request for both.
-    'GET /:deck/api/changes': ofDeck(({ changes, playing }) => [200, { changes: changes.count(), ...playing.state() }]),
-    // What the controls of the deck say: whether its pictures are held, and how many steps
-    // its screens were told to take. And a press on one of them: pause, play, previous or
-    // next, from the page of the deck or from its Settings, for every screen that shows it.
-    'GET /:deck/api/controls': ofDeck(({ playing }) => [200, playing.state()]),
-    'POST /:deck/api/controls': ofDeck(async ({ playing }, req) => [200, playing.press((await readJson(req))?.control)]),
+    // What a screen of the deck asks, every second: the picture that is on screen now.
+    // The deck is played here, for all its screens (see playing.js), and it is at this
+    // asking that the next picture comes when the time of one is up.
+    'GET /:deck/api/playing': ofDeck(async (deck) => [200, await played(deck, (playing) => {
+      playing.tick();
+      return playing.state();
+    })]),
+    // A press on a control of the pictures (pause, play, previous or next), from a screen
+    // of the deck or from its Settings page, for every screen that shows it: the answer
+    // is how the deck is played from then. And whether its pictures are held, which the
+    // Settings page asks, and which moves nothing on.
+    'POST /:deck/api/controls': ofDeck(async (deck, req) => {
+      const control = (await readJson(req))?.control;
+      return [200, await played(deck, (playing) => playing.press(control))];
+    }),
+    'GET /:deck/api/controls': ofDeck(({ playing }) => [200, { paused: playing.state().paused }]),
+    // The deck as the Settings page draws it, a square for each picture: every picture in
+    // its order, as the file it is, with how often it came up, whether it was shown in the
+    // round that is on, and whether it is on screen now. (A deck that has nothing to show
+    // for a problem with a folder, which the page says where the folders are, has none.)
+    'GET /:deck/api/map': ofDeck(async ({ listing, playing }) => {
+      const found = await listing.current();
+      if (found.problem !== null) return [200, { pictures: [] }];
+      playing.take(playableOf(found));
+      return [200, { pictures: playing.map() }];
+    }),
     // What there is to show: the address of every picture, and how they are shown.
     'GET /:deck/api/deck': ofDeck(async ({ settings, addressOf }) => {
       const { pictures, ...how } = await settings.deck();
@@ -174,17 +212,7 @@ export function createServer({ decks, version }) {
       if (picture.folder === null) throw new HttpError(404, `${picture.file} is not a picture of the folders that are set`);
       return [200, withAddress(picture)];
     }),
-    // A page of the deck says which picture it shows now, by the address it had it at.
-    'POST /:deck/api/showing': ofDeck(async ({ settings, shown, pictureAt }, req) => {
-      const said = (await readJson(req))?.picture;
-      const url = typeof said === 'string' && URL.canParse(said, 'http://localhost') ? new URL(said, 'http://localhost') : null;
-      const { folder, path } = url?.pathname === pictureAt ? namedBy(url) : { folder: null, path: '' };
-      const file = await settings.fileOf(folder, path);
-      if (file === null) invalid('That is no picture of the deck');
-      shown.show(file);
-      return [200, {}];
-    }),
-    // The pictures that the screens of the deck showed last, the latest first, for its
+    // The pictures that were on screen last in the deck, the latest first, for its
     // Settings page: those that are still pictures of the deck.
     'GET /:deck/api/showing': ofDeck(async ({ settings, shown, withAddress }) => {
       const pictures = await settings.pictures(shown.recent());

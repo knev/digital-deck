@@ -142,6 +142,26 @@ test('the deck is the pictures of all the folders, each with the folder it is in
   });
 });
 
+test('what there is to play is the deck with the file of each picture: a picture is played by the file it is', async () => {
+  const { settings, home, photos } = computer(['home/holiday/a.jpg', 'home/holiday/day 2/b.png', 'photos/family/c.jpg']);
+  await settings.set({ pictureDirs: ['$PHOTOS/family', '~/holiday/**'], secondsPerPicture: 5, shuffle: false });
+  const { pictures, ...how } = await settings.playable();
+  assert.deepEqual(pictures, [
+    { file: join(photos, 'family', 'c.jpg'), folder: 0, path: 'c.jpg' },
+    { file: join(home, 'holiday', 'a.jpg'), folder: 1, path: 'a.jpg' },
+    { file: join(home, 'holiday', 'day 2', 'b.png'), folder: 1, path: 'day 2/b.png' },
+  ]);
+  // It is the deck: the same pictures, shown in the same way.
+  const deck = await settings.deck();
+  assert.deepEqual(pictures.map(({ folder, path }) => ({ folder, path })), deck.pictures);
+  assert.deepEqual({ pictures: deck.pictures, ...how }, deck);
+  // What is excluded is not played, and a folder with a problem stops it as it stops the deck.
+  await settings.exclude(join(home, 'holiday', 'a.jpg'));
+  assert.deepEqual((await settings.playable()).pictures.map((picture) => picture.path), ['c.jpg', 'day 2/b.png']);
+  rmSync(join(photos, 'family'), { recursive: true });
+  await assert.rejects(settings.playable(), correctable(/family does not exist.*Settings/));
+});
+
 test('a picture stands still while it is shown, until it is given a speed to move at, across or up and down: so many pixels a second', async () => {
   const { settings, path } = computer(['home/holiday/a.jpg']);
   const { kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond } = await settings.describe();

@@ -39,7 +39,8 @@ process.once('exit', () => rmSync(copiesDir, { recursive: true, force: true }));
 const converters = openConverters({ searchPath, directory: copiesDir });
 
 // The decks and their settings are read at each request, so that they can also be changed
-// in the file while Digital Deck runs; what the file holds that cannot be is said now.
+// in the file while Digital Deck runs; what the file holds that cannot be is said now, and
+// so is a file of what a deck has shown that cannot be one.
 const decks = openDecks({ ...config.settings, converters });
 try {
   decks.check();
@@ -55,6 +56,8 @@ server.listen(config.port, config.host, () => {
 });
 
 function stop() {
+  // What the decks have shown is written down, to go on with when Digital Deck is started anew.
+  decks.close();
   server.closeAllConnections();
   server.close(() => process.exit(0));
 }

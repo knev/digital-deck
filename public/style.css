@@ -144,6 +144,17 @@ label.beside { flex-direction: row; align-items: center; gap: 8px; font-weight: 
 .thumb-link:focus-visible { outline: none; }
 .thumb.gone { display: flex; align-items: center; justify-content: center; background: #eceae7; color: var(--muted); font-size: 20px; }
 .pictures .what { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+/* The deck as a map, under Order: a square for each picture, with how often the picture
+   came up. The squares are of one size however many there are, a row of them as long as
+   there is room, and the map as high as they make it. A square is grey until its picture
+   was shown in the round that is on, green once it was, and outlined in red while the
+   picture is on screen. It is pressed to open the picture. */
+.round-map { display: flex; flex-wrap: wrap; gap: 1px; }
+.round-map:empty { display: none; }
+.round-map .square { flex: none; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; border: 1px solid #b4b2ae; background: #eceae7; color: var(--muted); font-size: 9px; line-height: 1; font-variant-numeric: tabular-nums; text-decoration: none; }
+.round-map .square.shown { border-color: #3f7a3f; background: #6fae6f; color: #0f2a0f; }
+.round-map .square.now { position: relative; outline: 2px solid #d3261c; outline-offset: -1px; }
+.round-map .square:hover, .round-map .square:focus-visible { border-color: var(--accent); }
 /* The controls of the pictures under Settings: the buttons of the screen, drawn the same,
    as buttons of this page. The one for pause stands out while the pictures are held.
    They are over the pictures that were shown, drawn small, the middle one (pause) over

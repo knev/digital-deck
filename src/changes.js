@@ -1,11 +1,11 @@
-// What is changed of a deck is counted. The pages that show the deck ask for the count
-// every few seconds, which costs nothing to answer, and ask what there is to show when it
-// is not the count they knew. So a picture that is excluded or deleted under Settings
-// goes from the screens within seconds, and a setting that is changed reaches them as
-// fast: the folders, which take time to look through, are looked through only then.
+// What is changed of a deck is counted: a setting, a picture that is excluded, taken in
+// again or deleted. What there is to play of the deck (see listing.js) is looked up anew
+// when the count is not the one it was looked up at. So a picture that is excluded under
+// Settings goes from the screens when they ask next, a second later at the most, and a
+// setting that is changed reaches them as fast, while the folders, which take time to
+// look through, are not looked through at every asking.
 
-// `start` is what the count starts at: the time, so that it is not a count that a page
-// knew before Digital Deck was started anew.
+// `start` is what the count starts at: the time, where nothing else is said.
 export function openChanges({ start = Date.now() } = {}) {
   let count = start;
   return {

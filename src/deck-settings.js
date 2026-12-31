@@ -255,17 +255,24 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
     return describe();
   }
 
-  // What there is to show: every picture that is not excluded, as the folder it is in
-  // (its place among the folders) and its path in that folder, and how the pictures are
-  // shown. A folder with a problem stops it all: the pictures of the others are not shown
-  // as if they were the deck.
-  async function deck() {
+  // What there is to play: every picture that is not excluded, as the file it is, the
+  // folder it is in (its place among the folders) and its path in that folder; and how
+  // the pictures are shown. A folder with a problem stops it all: the pictures of the
+  // others are not shown as if they were the deck.
+  async function playable() {
     const { pictureDirs, ...others } = stored();
     const folders = await lookAtAll(pictureDirs);
     for (const folder of folders) if (folder.problem) invalid(`${folder.problem}. See the picture folders under Settings.`);
     const leftOut = new Set(folders.flatMap((folder) => filesNamedBy(folder.lists)));
-    const shown = (folder) => folder.pictures.filter((path) => !leftOut.has(join(folder.directory, ...path.split('/'))));
-    return { pictures: folders.flatMap((folder, index) => shown(folder).map((path) => ({ folder: index, path }))), ...others };
+    const ofFolder = (folder, index) => folder.pictures.map((path) => ({ file: join(folder.directory, ...path.split('/')), folder: index, path }));
+    return { pictures: folders.flatMap(ofFolder).filter(({ file }) => !leftOut.has(file)), ...others };
+  }
+
+  // What there is to show, as a page is told it: the same, each picture as its folder
+  // and its path alone.
+  async function deck() {
+    const { pictures, ...others } = await playable();
+    return { pictures: pictures.map(({ folder, path }) => ({ folder, path })), ...others };
   }
 
   // The file of the picture that the deck names so (also of one that is excluded: it is
@@ -370,6 +377,7 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
     describe,
     set: telling(set, changed),
     deck,
+    playable,
     pictures,
     // The pictures that are excluded now, in the order they were excluded in.
     excluded: async () => excludedOf(await lookAtAll(stored().pictureDirs)),

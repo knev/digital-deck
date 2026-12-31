@@ -1,6 +1,6 @@
-// What the screens showed last: the pages of the deck say which picture they show, and
-// the Settings page lists the latest few, to exclude or delete one that was just seen.
-// It is remembered for as long as Digital Deck runs, and no longer.
+// What was on screen last: the playing of a deck says each picture that comes on screen
+// (see playing.js), and the Settings page lists the latest few, to exclude or delete one
+// that was just seen. It is remembered for as long as Digital Deck runs, and no longer.
 
 // `keep` is how many pictures are remembered.
 export function openShown({ keep = 6 } = {}) {
@@ -8,7 +8,7 @@ export function openShown({ keep = 6 } = {}) {
   let files = [];
   return {
     keep,
-    // A screen shows the picture at `file` now.
+    // The picture at `file` is on screen now.
     show(file) {
       files = [file, ...files.filter((each) => each !== file)].slice(0, keep);
     },

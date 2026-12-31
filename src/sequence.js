@@ -1,18 +1,6 @@
-// The order the pictures of a deck are shown in: one round after the other, each round
-// holding every picture once. It runs in the page, and is tested by itself.
-
-// A short mark of a picture, made of what it is called: the same each time, and hardly
-// ever that of another picture. It is what a round is remembered by where the names
-// themselves would be much to keep: some thousands of pictures, at each picture shown.
-export function markOf(called) {
-  // (FNV-1a, in 32 bits.)
-  let mark = 0x811c9dc5;
-  for (let at = 0; at < called.length; at += 1) {
-    mark ^= called.charCodeAt(at);
-    mark = Math.imul(mark, 0x01000193);
-  }
-  return (mark >>> 0).toString(36);
-}
+// The order the pictures of a deck come in: one round after the other, each round holding
+// every picture once. It only goes on: what was on screen before, to go back to, is
+// remembered by who shows the pictures (see playing.js).
 
 // `pictures` are the pictures in the order of their folders and names; `shuffle` says
 // whether each round has an order of chance instead. `after` is the picture that is
@@ -57,10 +45,6 @@ export function openSequence({ pictures, shuffle, after = null, were = [], shown
     if (before >= 0) at = pictures.indexOf(were[before]);
   }
 
-  // How far the round has come: the place of the last picture in it that was shown.
-  // (Going back to a picture does not make the ones after it not shown.)
-  let reached = at;
-
   // The round after the one that has ended. Shuffled, it does not open with the picture
   // that ended the last one, which would then be shown twice running: that picture
   // changes places with the one that would end the new round.
@@ -80,20 +64,12 @@ export function openSequence({ pictures, shuffle, after = null, were = [], shown
       if (at === round.length) {
         round = nextRound();
         at = 0;
-        reached = 0;
       }
-      reached = Math.max(reached, at);
-      return round[at];
-    },
-    // The picture before the one that shows; before the first of a round comes its last.
-    previous() {
-      if (pictures.length === 0) return null;
-      at = at > 0 ? at - 1 : round.length - 1;
       return round[at];
     },
     // The pictures that were shown in the round that is on, the one shown last at the
-    // end: what another sequence, of pictures that have changed or in a page that was
-    // loaded anew, is given to go on with the round.
-    shown: () => round.slice(0, reached + 1),
+    // end: what another sequence, of pictures that have changed or after Digital Deck
+    // was started anew, is given to go on with the round.
+    shown: () => round.slice(0, at + 1),
   };
 }

@@ -5,6 +5,7 @@ import { $, el, api, ask, deckName, dropKey, holdKey, showNotice, showVersion, e
 import { UNITS, asAmount, asSeconds } from '/duration.js';
 import { chooseFolder } from '/browse.js';
 import { pictureControls } from '/controls.js';
+import { roundSaid, squareSaid, timesWritten } from '/round.js';
 
 const counted = (pictures) => (pictures === 0 ? 'no pictures' : pictures === 1 ? '1 picture' : `${pictures} pictures`);
 
@@ -124,8 +125,8 @@ async function showShown() {
 // ---- The controls of the pictures, for the screens that show the deck ----
 
 // The same three buttons as on the page of the deck (controls.js). Pressed here, they are
-// for every screen that shows the deck: the server is told, and the screens, which ask
-// it every second, do as it says.
+// for every screen that shows the deck: the deck is played on the server, and the
+// screens, which ask it every second, show what it says.
 const controls = pictureControls();
 for (const each of controls.all) each.className = 'secondary';
 $('shown-controls').append(...controls.all);
@@ -135,20 +136,34 @@ function showPlaying({ paused }) {
   controls.pause.setAttribute('aria-pressed', String(paused));
   $('shown-paused').hidden = !paused;
 }
-// How long after a step the list of what the screens show is asked for: by then they have taken it.
-const STEP_TAKEN_MS = 1500;
+// A press is done on the server, where the deck is played: what is on screen is another
+// at once, and so are the list of what was shown and the map.
 const press = (control) => act(async () => {
   showPlaying(await api('POST', 'api/controls', { control }));
-  if (control !== 'pause' && control !== 'play') setTimeout(() => showShown().catch((error) => showNotice(error.message)), STEP_TAKEN_MS);
+  await showScreens();
 });
 controls.previous.onclick = () => press('previous');
 controls.next.onclick = () => press('next');
 controls.pause.onclick = () => press(held() ? 'play' : 'pause');
-// What there is to say of the screens: what they showed last, and whether their pictures
-// are held (which may have been said on a screen itself). Asked for again and again.
+// The deck as a map, under Order (see round.js): a square for each picture, with how
+// often it came up; green once it was shown in the round that is on, and marked while it
+// is on screen. A square is pressed to open its picture, as a small picture is. The map
+// is drawn anew only when it is another than before.
+let roundNow = null;
+function showRound({ pictures }) {
+  const asText = JSON.stringify(pictures);
+  if (asText === roundNow) return;
+  roundNow = asText;
+  $('round-said').textContent = roundSaid(pictures);
+  $('round-map').replaceChildren(...pictures.map((picture) => opens(picture, { className: `square${picture.shown ? ' shown' : ''}${picture.now ? ' now' : ''}`, title: squareSaid(picture), textContent: timesWritten(picture.times) })));
+}
+// What there is to say of the screens: whether their pictures are held (which may have
+// been said on a screen itself), what they showed last, and how far the round has come.
+// Asked for again and again.
 async function showScreens() {
   showPlaying(await api('GET', 'api/controls'));
   await showShown();
+  showRound(await api('GET', 'api/map'));
 }
 
 const exclude = (picture) => act(async () => {

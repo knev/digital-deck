@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { WrongPin, openDecks } from '../src/decks.js';
@@ -9,18 +9,23 @@ import { ValidationError } from '../src/validation.js';
 import { folderOfTools } from './fake-tools.js';
 
 // A computer with some pictures and a settings file that is not there yet (or holds `settings`).
-function computer({ files = [], settings = null } = {}) {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'deck-decks-')));
+function computer({ files = [], settings = null, root = null, path = null, keepEveryMs = undefined } = {}) {
+  // (A computer that is given is one that was made before: Digital Deck, started anew.)
+  if (root !== null) {
+    const again = openConverters({ searchPath: folderOfTools(), directory: join(root, 'copies') });
+    return { root, path, decks: openDecks({ path, baseDir: root, homeDir: root, env: {}, converters: again, refusalMs: 50, keepEveryMs }) };
+  }
+  root = realpathSync(mkdtempSync(join(tmpdir(), 'deck-decks-')));
   mkdirSync(join(root, 'copies'));
   for (const file of files) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
     writeFileSync(join(root, file), file);
   }
-  const path = join(root, 'settings.json');
+  path = join(root, 'settings.json');
   if (settings !== null) writeFileSync(path, JSON.stringify(settings));
   const converters = openConverters({ searchPath: folderOfTools(), directory: join(root, 'copies') });
   // (A wrong PIN is answered after a twentieth of a second here, not a whole one.)
-  return { root, path, decks: openDecks({ path, baseDir: root, homeDir: root, env: {}, converters, refusalMs: 50 }) };
+  return { root, path, decks: openDecks({ path, baseDir: root, homeDir: root, env: {}, converters, refusalMs: 50, keepEveryMs }) };
 }
 const written = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const correctable = (what) => (error) => error instanceof ValidationError && what.test(error.message);
@@ -72,14 +77,83 @@ test('what is excluded is kept in the picture folder, not with a deck: it is exc
   assert.deepEqual((await decks.get('personal').settings.deck()).pictures, [{ folder: 0, path: 'a.jpg' }]);
 });
 
-test('each deck has controls of its own: what is pressed for one is not pressed for another', () => {
-  const { decks } = computer();
-  decks.add('personal');
-  decks.add('work');
+// Has a screen ask what the deck shows: what there is to play is looked up and given to
+// the playing of the deck, as the server does it.
+async function ask(deck) {
+  const { pictures, how } = await deck.listing.current();
+  deck.playing.take({ pictures: pictures.map((picture) => picture.file), shuffle: how.shuffle, secondsPerPicture: how.secondsPerPicture });
+  deck.playing.tick();
+  return deck.playing.state().picture;
+}
+// Where what a deck has shown is kept: beside the settings file, by the name of the deck.
+const keptAt = (path, name) => path.replace(/\.json$/, `.playing.${name}.json`);
+
+test('each deck is played by itself: what is on screen in one, and what is pressed for it, is nothing to another', async () => {
+  const { decks, root } = await twoDecks();
+  await decks.get('personal').settings.set({ shuffle: false });
+  assert.equal(await ask(decks.get('personal')), join(root, 'holiday', 'a.jpg'));
   decks.get('personal').playing.press('pause');
+  assert.equal(decks.get('personal').playing.press('next').picture, join(root, 'holiday', 'day 2', 'b.jpg'));
+  assert.deepEqual([decks.get('work').playing.state().picture, decks.get('work').playing.state().paused], [null, false]);
+  assert.equal(await ask(decks.get('work')), join(root, 'office', 'c.jpg'));
+  // What comes on screen in a deck is what its Settings page lists as shown last.
+  assert.deepEqual(decks.get('personal').shown.recent(), [join(root, 'holiday', 'day 2', 'b.jpg'), join(root, 'holiday', 'a.jpg')]);
+  assert.deepEqual(decks.get('work').shown.recent(), [join(root, 'office', 'c.jpg')]);
+});
+
+test('what a deck has shown is kept in a file beside the settings file, by the name of the deck, when Digital Deck stops; started anew, the deck goes on with it', async () => {
+  const { decks, root, path } = await twoDecks();
+  await decks.get('personal').settings.set({ shuffle: false });
+  await ask(decks.get('personal'));
   decks.get('personal').playing.press('next');
-  assert.deepEqual(decks.get('personal').playing.state(), { paused: true, steps: 1, presses: 2 });
-  assert.deepEqual(decks.get('work').playing.state(), { paused: false, steps: 0, presses: 0 });
+  assert.equal(existsSync(keptAt(path, 'personal')), false);
+  decks.close();
+  const [a, b] = [join(root, 'holiday', 'a.jpg'), join(root, 'holiday', 'day 2', 'b.jpg')];
+  assert.deepEqual(written(keptAt(path, 'personal')), { times: { [a]: 1, [b]: 1 }, round: [a, b] });
+  // (A deck that nobody looked at has nothing kept of it that was not kept before.)
+  assert.equal(existsSync(keptAt(path, 'work')), false);
+
+  const again = computer({ root, path }).decks;
+  again.check();
+  assert.deepEqual(again.get('personal').playing.keep(), { times: { [a]: 1, [b]: 1 }, round: [a, b] });
+  // The picture that was on screen is on screen again, and the pictures go on from there.
+  assert.equal(await ask(again.get('personal')), b);
+  assert.equal(again.get('personal').playing.press('next').picture, a);
+});
+
+test('while Digital Deck runs, what a deck has shown is written down a while after it changed, not at every picture', async () => {
+  const { decks, path } = await twoDecks({ keepEveryMs: 40 });
+  await ask(decks.get('personal'));
+  assert.equal(existsSync(keptAt(path, 'personal')), false);
+  await new Promise((resolve) => { setTimeout(resolve, 120); });
+  assert.equal(Object.keys(written(keptAt(path, 'personal')).times).length, 1);
+});
+
+test('a file of what a deck has shown that cannot be one is an error that names it: it is not made do with', async () => {
+  const { root, path } = await twoDecks();
+  for (const held of ['not json', '[]', '{ "times": {} }', '{ "times": { "/a.jpg": "often" }, "round": [] }', '{ "times": { "/a.jpg": -1 }, "round": [] }', '{ "times": {}, "round": [7] }', '{ "times": [], "round": [] }']) {
+    writeFileSync(keptAt(path, 'personal'), held);
+    const naming = ofTheFile(new RegExp(`${keptAt(path, 'personal').replaceAll('.', '\\.')}.*deck personal`));
+    assert.throws(() => computer({ root, path }).decks.check(), naming, held);
+    assert.equal(readFileSync(keptAt(path, 'personal'), 'utf8'), held);
+  }
+});
+
+test('a deck that is renamed takes what it has shown with it, and of a deck that is taken away nothing is kept', async () => {
+  const { decks, root, path } = await twoDecks();
+  await decks.get('personal').settings.set({ shuffle: false });
+  await ask(decks.get('personal'));
+  await decks.rename('personal', 'home');
+  assert.deepEqual([existsSync(keptAt(path, 'personal')), Object.keys(written(keptAt(path, 'home')).times)], [false, [join(root, 'holiday', 'a.jpg')]]);
+  // It goes on at its new name, with the picture that was on screen.
+  assert.equal(await ask(decks.get('home')), join(root, 'holiday', 'a.jpg'));
+  assert.equal(decks.get('home').playing.press('next').picture, join(root, 'holiday', 'day 2', 'b.jpg'));
+  decks.close();
+  await decks.remove('home');
+  assert.equal(existsSync(keptAt(path, 'home')), false);
+  // (It is not written again by a deck that is gone.)
+  decks.close();
+  assert.equal(existsSync(keptAt(path, 'home')), false);
 });
 
 test('each deck counts by itself what is set of it', async () => {
@@ -207,7 +281,10 @@ test('the settings of every deck are looked over at once: what cannot be a setti
 
 // A computer with two decks: personal shows holiday with the folders in it, work shows office.
 async function twoDecks(settings = null) {
-  const made = computer({ files: ['holiday/a.jpg', 'holiday/day 2/b.jpg', 'office/c.jpg', 'elsewhere/d.jpg'], settings });
+  // (What is given may be how often what the decks have shown is kept, in the place of settings.)
+  const keepEveryMs = settings?.keepEveryMs;
+  if (keepEveryMs !== undefined) settings = null;
+  const made = computer({ files: ['holiday/a.jpg', 'holiday/day 2/b.jpg', 'office/c.jpg', 'elsewhere/d.jpg'], settings, keepEveryMs });
   if (settings === null) {
     made.decks.add('personal');
     made.decks.add('work');
