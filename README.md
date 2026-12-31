@@ -232,11 +232,13 @@ DECK_DIR=/home/you/digital-deck
 DECK_PICTURES=/home/you/Pictures
 DECK_UID=1002
 DECK_GID=1002
+DECK_PORT=3300
 ```
 
 - `DECK_DIR` is the folder for the settings file.
 - `DECK_PICTURES` is the folder the pictures are in.
 - `DECK_UID` and `DECK_GID` are the numbers of the user Digital Deck runs as: one that can read the pictures and write in `DECK_DIR`. `id` shows your own (`uid=1002(you) gid=1002(you)`), and `ls -ln` shows those of the pictures in the third and fourth column. They can be left out when both are 1000.
+- `DECK_PORT` is the port Digital Deck is reached at on the server. It can be left out when that is 3300. For another one, write it here (`DECK_PORT=8080`) and run `sudo docker compose up -d` again: Digital Deck is then at `http://<the server>:8080/`. In the container Digital Deck listens on 3300 whatever is written here (`PORT=3300` in `deck.Dockerfile`, which is not for changing): `compose.yaml` publishes that port of the container as `DECK_PORT` of the server (`"${DECK_PORT:-3300}:3300"`).
 
 Then Digital Deck is at `http://<the server>:3300/` from the network at home: the page of the decks. Add a deck there, `personal` say; it is at `http://<the server>:3300/personal/`, and its settings at `http://<the server>:3300/personal/settings`.
 
@@ -256,7 +258,7 @@ Then Digital Deck is at `http://<the server>:3300/` from the network at home: th
         - "/mnt/disk2/Scans:/pictures-scans:ro"
   ```
 - **The address stays.** It is the server's name and the port. The port is `DECK_PORT` in `.env` (3300 when left out); a restart, a rebuilt container or a new version does not change it.
-- **Who can reach it.** Digital Deck has no login, and a PIN is only in front of the deck it is set on (see above). `compose.yaml` publishes the port on all of the server's addresses, which is right for a network at home and nowhere else. With Tailscale on the server, publish it on the Tailscale address only (see the comment in `compose.yaml`).
+- **Who can reach it.** Digital Deck has no login, and a PIN is only in front of the deck it is set on (see above). `compose.yaml` publishes the port on all of the server's addresses, which is right for a network at home and nowhere else. With Tailscale on the server, publish it on the Tailscale address only: write that address in front of the port in `compose.yaml`, `"100.x.y.z:${DECK_PORT:-3300}:3300"` (see the comment there).
 - **The user it runs as.** The container runs as the user said in `.env`, and reads and writes as that user does on the server. Docker makes no user of its own for this.
 - **It does not start without its settings folder.** When `DECK_DIR` is not there, Docker makes it, as root, and Digital Deck cannot write in it: it stops with "Digital Deck did not start. /data cannot be written to …" in the log, and Docker tries again until the folder belongs to the user Digital Deck runs as (`sudo chown 1002:1002 /home/you/digital-deck`).
 - **`sudo`, or the docker group.** Docker's commands need root: without `sudo` they end with "permission denied while trying to connect to the docker API". `sudo usermod -aG docker <you>` (and logging in again) does away with the `sudo`, but whoever is in that group has root on the server in all but name.
