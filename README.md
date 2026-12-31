@@ -32,11 +32,12 @@ One Digital Deck shows several decks, so that there is no need to run it more th
 
 **Its address stays as it is.** A picture is changed in the page: nothing is added to the address, and nothing leads on to another one. A screen that is pointed at `http://<the computer>:3300/personal/` once stays there.
 
-**What changes elsewhere reaches a page that is open.** Every two seconds the page asks whether something of the deck was changed, which costs nothing to answer, and when it was, asks what there is to show; once a minute it asks that anyway, which has the folders looked through. So, without anyone touching the screen:
+**What changes elsewhere reaches a page that is open.** Every second the page asks whether something of the deck was changed, which costs nothing to answer, and when it was, asks what there is to show; once a minute it asks that anyway, which has the folders looked through. With the answer comes what the controls of the deck say (see below). So, without anyone touching the screen:
 
 - what was changed under Settings is taken up within seconds (the picture that shows stays for its time, and shuffled, the round goes on). When it is the Ken Burns effect that was changed, switched on or off or given another zoom or speed, the picture that shows is set moving anew, or still, at once;
 - a picture that is excluded or deleted while it shows gives way within seconds, to the one that came after it (shuffled, to another), on the screens of every deck that shows it;
 - pictures that were put into a folder, or taken out of it, are in the deck or out of it within a minute;
+- a control that is pressed under Settings (the picture before, pause, the next picture) is done on the screen within a second;
 - when another version of the app runs, the page loads itself anew, from the same address;
 - while the app does not answer (it is being restarted), the page stays as it is and asks again.
 
@@ -46,10 +47,16 @@ One Digital Deck shows several decks, so that there is no need to run it more th
 
 | Control | Key | Does |
 |---|---|---|
-| ‹ and › | ← and → | the picture before, the next picture |
-| pause | space | holds the picture that shows, as it is (it does not move either); again, and the deck goes on |
+| ‹ and › | ← and → | the picture before, the next picture: on this screen alone |
+| pause | space | holds the picture that shows, as it is (it does not move either); again, and the deck goes on. Pause is of the deck: every screen that shows the deck holds its picture, and lets it go again |
 | full screen | f, or a double click on the picture | the page takes the whole screen; again, or Esc, gives it back |
 | settings | | opens Settings |
+
+**The same three are under Settings**, in the section *On screen*, over the pictures that were shown last: the picture before, pause, and the next picture. Pressed there, they are for the screens that show the deck, all of them: each screen takes the step in its own order, and all of them hold their picture. So a screen can be led from another device, a phone say, with the pictures it shows listed under the buttons.
+
+- **How it reaches a screen.** The press is told to the server, which remembers what the controls of each deck say for as long as Digital Deck runs: whether the pictures are held, and how many steps were asked for. A page of the deck asks every second, and does what it has not done yet. Several presses in a row are several steps; a screen that is opened later takes none of the steps that were asked for before, and starts held when the pictures are.
+- **Pause is one for the deck**, wherever it is pressed: on a screen, with the space key, or under Settings, which says *Paused* while the pictures are held, also when that was said on a screen. Digital Deck that is started anew lets the pictures go on.
+- **Full screen is not among them:** a browser lets a page take the screen only at a click or a key on that screen itself.
 
 ### Full screen
 
@@ -145,7 +152,7 @@ Decks without a PIN may share folders as before.
 
 ## Pictures that are excluded or deleted
 
-A picture that should not come again is taken out from the Settings page, where the section *On screen*, under the picture folders, lists the pictures that were shown last: the latest first, each drawn small, with the file it is. A press on the small picture shows the picture by itself in a new tab, with its file in full, as *Open* does for an excluded picture.
+A picture that should not come again is taken out from the Settings page, where the section *On screen*, under the picture folders, lists the pictures that were shown last: the latest first, each drawn small, with the file it is. A press on the small picture shows the picture by itself in a new tab, with its file in full, as *Open* does for an excluded picture. Over the list are the controls of the pictures, for the screens (see [The page of a deck](#the-page-of-a-deck)): to hold the picture that shows, or to go back to one that went by, before it is excluded or deleted.
 
 - **How the page knows.** Every page that shows the deck tells the server which picture it shows, as it shows it. The server remembers the last six, for as long as Digital Deck runs. With several screens they are in one list, in the order they came. The Settings page asks for the list every three seconds.
 - **Why the last few and not only the one that shows:** by the time a button is reached for, the screen has often moved on.
@@ -296,10 +303,11 @@ Then Digital Deck is at `http://<the server>:3300/` from the network at home: th
 ```
 src/main.js            starts Digital Deck: checks the settings file, then listens
 src/config.js          what the environment says: the settings file, the address, the port
-src/server.js          the page of the decks (/, /api/decks) and, at its name, the pages of each deck and what they ask for (/personal/api/deck, …/changes, …/folders, …/picture, …/settings, …/showing, …/excluded, …/deleted)
+src/server.js          the page of the decks (/, /api/decks) and, at its name, the pages of each deck and what they ask for (/personal/api/deck, …/changes, …/controls, …/folders, …/picture, …/settings, …/showing, …/excluded, …/deleted)
 src/decks.js           the decks there are, each kept under its name in the settings file; the PIN of a deck, and whose pictures are whose
 src/pins.js            what a PIN is, the key that the right PIN gives, and the wait before a wrong one is answered
 src/shown.js           what the screens showed last
+src/playing.js         what the controls of a deck say: whether its pictures are held, and the steps its screens were told to take
 src/changes.js         how often a deck was changed, for the pages that show it to ask
 src/deck-settings.js   the settings of a deck: what each may hold, the folders as they are on this computer, the deck made of them, and excluding and deleting a picture
 src/excluded.js        the list of the excluded pictures that a picture folder keeps at its top
@@ -311,6 +319,7 @@ src/http.js            the HTTP plumbing; with paths.js, settings-file.js and va
 public/decks.html      the page of the decks, at / (decks.js)
 public/missing.html    the page for an address at which there is nothing (missing.js)
 public/index.html      the page of a deck (deck.js; the order of the pictures is sequence.js, how a picture moves is motion.js)
+public/controls.js     the controls of the pictures (the one before, pause, the next), for the page of a deck and for its Settings
 public/view.html       one picture by itself, with the file it is (view.js): what Open on the Settings page shows
 public/settings.html   the Settings of a deck (settings.js; a time written in seconds, minutes or hours is duration.js, choosing a folder by going to it is browse.js)
 docker/                Digital Deck on a server

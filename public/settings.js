@@ -4,6 +4,7 @@
 import { $, el, api, ask, deckName, dropKey, holdKey, showNotice, editThenSave, mountShell } from '/ui.js';
 import { UNITS, asAmount, asSeconds } from '/duration.js';
 import { chooseFolder } from '/browse.js';
+import { pictureControls } from '/controls.js';
 
 const counted = (pictures) => (pictures === 0 ? 'no pictures' : pictures === 1 ? '1 picture' : `${pictures} pictures`);
 
@@ -110,6 +111,36 @@ async function showShown() {
     button('secondary', 'Delete', () => remove(picture)),
   ], { drawn: true })));
   $('shown-none').hidden = pictures.length > 0;
+}
+
+// ---- The controls of the pictures, for the screens that show the deck ----
+
+// The same three buttons as on the page of the deck (controls.js). Pressed here, they are
+// for every screen that shows the deck: the server is told, and the screens, which ask
+// it every second, do as it says.
+const controls = pictureControls();
+for (const each of controls.all) each.className = 'secondary';
+$('shown-controls').append(...controls.all);
+// Whether the pictures are held, as the server said it last.
+const held = () => controls.pause.getAttribute('aria-pressed') === 'true';
+function showPlaying({ paused }) {
+  controls.pause.setAttribute('aria-pressed', String(paused));
+  $('shown-paused').hidden = !paused;
+}
+// How long after a step the list of what the screens show is asked for: by then they have taken it.
+const STEP_TAKEN_MS = 1500;
+const press = (control) => act(async () => {
+  showPlaying(await api('POST', 'api/controls', { control }));
+  if (control !== 'pause' && control !== 'play') setTimeout(() => showShown().catch((error) => showNotice(error.message)), STEP_TAKEN_MS);
+});
+controls.previous.onclick = () => press('previous');
+controls.next.onclick = () => press('next');
+controls.pause.onclick = () => press(held() ? 'play' : 'pause');
+// What there is to say of the screens: what they showed last, and whether their pictures
+// are held (which may have been said on a screen itself). Asked for again and again.
+async function showScreens() {
+  showPlaying(await api('GET', 'api/controls'));
+  await showShown();
 }
 
 const exclude = (picture) => act(async () => {
@@ -259,9 +290,9 @@ async function start() {
     showTiming(settings);
     showShuffle(settings);
     showPin(settings);
-    await showShown();
+    await showScreens();
     // What the screens show changes all the time.
-    setInterval(() => showShown().catch((error) => showNotice(error.message)), 3000);
+    setInterval(() => showScreens().catch((error) => showNotice(error.message)), 3000);
   } catch (error) {
     showNotice(error.message);
   }

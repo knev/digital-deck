@@ -18,18 +18,8 @@
   <img class="picture" alt="">
   <!-- What the page says when there is nothing to show, and where to change that. -->
   <p id="message" class="deck-message" role="status" hidden><span id="message-text"></span> <a href="settings">Open Settings</a></p>
-  <!-- Shown while the pointer moves or the screen is touched; left alone, the page is the picture only. -->
+  <!-- Shown while the pointer moves or the screen is touched; left alone, the page is the picture only. Before these two, the script puts the controls of the pictures: the one before, pause, the next (controls.js). -->
   <div id="controls" class="deck-controls">
-    <button type="button" id="previous" title="Previous picture (←)" aria-label="Previous picture">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-    </button>
-    <button type="button" id="pause" title="Pause (space)" aria-label="Pause" aria-pressed="false">
-      <svg class="when-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
-      <svg class="when-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>
-    </button>
-    <button type="button" id="next" title="Next picture (→)" aria-label="Next picture">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
-    </button>
     <button type="button" id="full-screen" title="Full screen (f)" aria-label="Full screen" aria-pressed="false">
       <svg class="when-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
       <svg class="when-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>

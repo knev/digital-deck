@@ -18,6 +18,7 @@ const STATIC = {
   '/decks.js': own('../public/decks.js'),
   '/missing.js': own('../public/missing.js'),
   '/deck.js': own('../public/deck.js'),
+  '/controls.js': own('../public/controls.js'),
   '/sequence.js': own('../public/sequence.js'),
   '/motion.js': own('../public/motion.js'),
   '/settings.js': own('../public/settings.js'),
@@ -144,9 +145,15 @@ export function createServer({ decks, version }) {
     // Looks into a folder of this computer, for the Settings page to choose one by going
     // to it: the folder that `in` names by its full path, or where looking starts.
     'GET /:deck/api/folders': ofDeck(async ({ settings }, req, url) => [200, await settings.foldersIn(url.searchParams.get('in') ?? '')]),
-    // How often the deck was changed: a page of the deck asks every few seconds, and asks
-    // what there is to show when the count is not the one it knew.
-    'GET /:deck/api/changes': ofDeck(({ changes }) => [200, { changes: changes.count() }]),
+    // How often the deck was changed: a page of the deck asks every second, and asks what
+    // there is to show when the count is not the one it knew. With it comes what the
+    // controls of the deck say (see playing.js), which the page follows: one request for both.
+    'GET /:deck/api/changes': ofDeck(({ changes, playing }) => [200, { changes: changes.count(), ...playing.state() }]),
+    // What the controls of the deck say: whether its pictures are held, and how many steps
+    // its screens were told to take. And a press on one of them: pause, play, previous or
+    // next, from the page of the deck or from its Settings, for every screen that shows it.
+    'GET /:deck/api/controls': ofDeck(({ playing }) => [200, playing.state()]),
+    'POST /:deck/api/controls': ofDeck(async ({ playing }, req) => [200, playing.press((await readJson(req))?.control)]),
     // What there is to show: the address of every picture, and how they are shown.
     'GET /:deck/api/deck': ofDeck(async ({ settings, addressOf }) => {
       const { pictures, ...how } = await settings.deck();

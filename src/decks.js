@@ -12,6 +12,7 @@ import { SETTING_NAMES, openDeckSettings } from './deck-settings.js';
 import { isPin, keyFor, newSecret, openRefusals, sameKey } from './pins.js';
 import { openSettingsFile } from './settings-file.js';
 import { openChanges } from './changes.js';
+import { openPlaying } from './playing.js';
 import { openShown } from './shown.js';
 import { invalid } from './validation.js';
 
@@ -98,8 +99,8 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
   // What there is of a deck while Digital Deck runs, by its name.
   const open = new Map();
 
-  // The deck called `name`: its settings, and what its screens showed last. Null when
-  // there is none of that name.
+  // The deck called `name`: its settings, what its screens showed last, how often it was
+  // changed, and what its controls say. Null when there is none of that name.
   function get(name) {
     if (!Object.hasOwn(written(), name)) {
       open.delete(name);
@@ -112,7 +113,8 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
       // that shows it: each of them counts that.
       const changes = openChanges();
       const picturesChanged = () => { for (const each of open.values()) each.changes.mark(); };
-      open.set(name, { name, settings: openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters, foldersAllowed, changed: changes.mark, picturesChanged, browseFrom }), shown: openShown(), changes });
+      // What its controls say (pause, the picture before, the next) is for its screens alone.
+      open.set(name, { name, settings: openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters, foldersAllowed, changed: changes.mark, picturesChanged, browseFrom }), shown: openShown(), changes, playing: openPlaying() });
     }
     return open.get(name);
   }

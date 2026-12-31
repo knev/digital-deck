@@ -341,8 +341,9 @@ test('a picture under On screen is opened by a press on what it looks like: the 
 test('under On screen a picture is listed as an excluded one is: its file on one line, and its buttons at the right edge', async () => {
   const page = (await get('/personal/settings'))[2];
   // Both lists are as wide as there is room, which puts the buttons at the right edge.
-  // (Over the list of the excluded is how many there are.)
-  for (const list of ['shown', 'excluded']) assert.match(page, new RegExp(`<div class="fields wide">\\s*(<p [^>]*></p>\\s*)?<ul id="${list}" class="pictures[^"]*"></ul>`), list);
+  // (Over the list of the excluded is how many there are; over what was shown, the controls of the pictures.)
+  const over = { shown: '<!--[^>]*-->\\s*<div class="row-tools start">\\s*<div id="shown-controls"[^>]*></div>\\s*<span [^>]*>[^<]*</span>\\s*</div>', excluded: '<p [^>]*></p>' };
+  for (const list of ['shown', 'excluded']) assert.match(page, new RegExp(`<div class="fields wide">\\s*${over[list]}\\s*<ul id="${list}" class="pictures[^"]*"></ul>`), list);
   // A file is on one line in a list, its middle giving way where there is no room: there is no other way to list one.
   const script = (await get('/settings.js'))[2];
   assert.match(script, /const what = \[onOneLine\(picture\.file\)\];/);
@@ -510,13 +511,14 @@ test('PUT /:deck/api/pin puts a PIN in front of a deck, and answers with the key
 });
 
 test('a deck with a PIN answers nothing that is asked of it without its key', async () => {
-  for (const address of ['/private/api/deck', '/private/api/settings', '/private/api/showing', '/private/api/changes', '/private/api/folders', '/private/api/picture?folder=0&path=v.jpg', `/private/api/picture-of?${new URLSearchParams({ file: join(root, 'vault', 'v.jpg') })}`]) {
+  for (const address of ['/private/api/deck', '/private/api/settings', '/private/api/showing', '/private/api/changes', '/private/api/controls', '/private/api/folders', '/private/api/picture?folder=0&path=v.jpg', `/private/api/picture-of?${new URLSearchParams({ file: join(root, 'vault', 'v.jpg') })}`]) {
     assert.deepEqual(await getJson(address), LOCKED, address);
   }
   assert.deepEqual(await put('/private/api/settings', { shuffle: false }), LOCKED);
   assert.deepEqual(await post('/private/api/showing', { picture: '/private/api/picture?folder=0&path=v.jpg' }), LOCKED);
   assert.deepEqual(await post('/private/api/excluded', { file: join(root, 'vault', 'v.jpg') }), LOCKED);
   assert.deepEqual(await post('/private/api/deleted', { file: join(root, 'vault', 'v.jpg') }), LOCKED);
+  assert.deepEqual(await post('/private/api/controls', { control: 'next' }), LOCKED);
   assert.deepEqual(await put('/private/api/pin', { pin: '0000' }), LOCKED);
   assert.deepEqual(await send('DELETE', '/private/api/pin', {}), LOCKED);
   assert.deepEqual(await withKey('not the key', 'GET', '/private/api/deck'), LOCKED);
@@ -738,4 +740,83 @@ test('under Timing the Ken Burns effect is on one line: a field for the zoom, fo
   const style = (await get('/style.css'))[2];
   assert.match(style, /\.row\.one-line \{[^}]*flex-wrap: nowrap/);
   assert.match(style, /\.wrapped \{/);
+});
+
+// ---- The controls of the pictures: on the page of a deck, and under its Settings ----
+
+test('POST /:deck/api/controls presses a control of the deck: pause holds its pictures and play lets them go on, next and previous are steps for its screens to take', async () => {
+  await post('/api/decks', { name: 'screens' });
+  assert.deepEqual(await getJson('/screens/api/controls'), [200, { paused: false, steps: 0, presses: 0 }]);
+  assert.deepEqual(await post('/screens/api/controls', { control: 'pause' }), [200, { paused: true, steps: 0, presses: 1 }]);
+  assert.deepEqual(await post('/screens/api/controls', { control: 'next' }), [200, { paused: true, steps: 1, presses: 2 }]);
+  assert.deepEqual(await post('/screens/api/controls', { control: 'previous' }), [200, { paused: true, steps: 0, presses: 3 }]);
+  assert.deepEqual(await post('/screens/api/controls', { control: 'previous' }), [200, { paused: true, steps: -1, presses: 4 }]);
+  assert.deepEqual(await post('/screens/api/controls', { control: 'play' }), [200, { paused: false, steps: -1, presses: 5 }]);
+  assert.deepEqual(await getJson('/screens/api/controls'), [200, { paused: false, steps: -1, presses: 5 }]);
+  // The controls of one deck are not those of another.
+  assert.deepEqual((await getJson('/personal/api/controls'))[1], { paused: false, steps: 0, presses: 0 });
+});
+
+test('a page of a deck is told what its controls say with the count of the changes, which it asks for anyway: a press is no change of the deck', async () => {
+  const [, before] = await getJson('/screens/api/changes');
+  assert.deepEqual([typeof before.changes, before.paused, before.steps, before.presses], ['number', false, -1, 5]);
+  await post('/screens/api/controls', { control: 'pause' });
+  assert.deepEqual((await getJson('/screens/api/changes'))[1], { changes: before.changes, paused: true, steps: -1, presses: 6 });
+  await post('/screens/api/controls', { control: 'play' });
+});
+
+test('what is no control answers 400, with the controls there are', async () => {
+  for (const control of ['stop', '', 7, null, undefined]) {
+    const [status, { error }] = await post('/screens/api/controls', { control });
+    assert.deepEqual([status, /previous, next, pause or play/.test(error)], [400, true], String(control));
+  }
+  assert.equal((await post('/screens/api/controls', null))[0], 400);
+  assert.equal((await post('/nowhere/api/controls', { control: 'next' }))[0], 404);
+});
+
+test('the three controls of the pictures are made in one place, for the page of a deck and for its Settings', async () => {
+  const [status, type, controls] = await get('/controls.js');
+  assert.deepEqual([status, type], [200, 'text/javascript; charset=utf-8']);
+  assert.match(controls, /export function pictureControls\(\{ keys = false \} = \{\}\)/);
+  for (const label of ['Previous picture', 'Pause', 'Next picture']) assert.ok(controls.includes(`'${label}'`), label);
+  // The page of a deck has them from there, before its own two: the whole screen, and the way to Settings.
+  const page = (await get('/personal/'))[2];
+  const bar = page.slice(page.indexOf('<div id="controls"'), page.indexOf('</main>'));
+  assert.deepEqual([...bar.matchAll(/<(button|a) [^>]*(?:id|href)="([a-z-]+)"/g)].map(([, , name]) => name), ['full-screen', 'settings']);
+  const deck = (await get('/deck.js'))[2];
+  assert.match(deck, /import \{ pictureControls \} from '\/controls\.js';/);
+  assert.match(deck, /const controls = pictureControls\(\{ keys: true \}\);\n\$\('controls'\)\.prepend\(\.\.\.controls\.all\);/);
+});
+
+test('the page of a deck follows the controls of the deck: it holds its picture and lets it go as they say, and takes the steps it was not yet told of', async () => {
+  const deck = (await get('/deck.js'))[2];
+  // It asks every second: a press under Settings is on the screen within that.
+  assert.match(deck, /const CHANGES_SECONDS = 1;/);
+  assert.match(deck, /const said = await api\('GET', 'api\/changes'\);/);
+  assert.match(deck, /follow\(said\);/);
+  // What was said before something that it already knows is not gone back to.
+  assert.match(deck, /if \(presses !== null && said\.presses < presses\) return;/);
+  // The steps that were asked for before the page was opened are not its to take.
+  assert.match(deck, /const ahead = steps === null \? 0 : said\.steps - steps;/);
+  // Its own pause is the deck's: it is pressed at the server, and every screen of the deck follows.
+  assert.match(deck, /api\('POST', 'api\/controls', \{ control: paused \? 'play' : 'pause' \}\)\.then\(follow\)/);
+  // The one before and the next, pressed on the page itself, are this screen's alone.
+  assert.match(deck, /controls\.previous\.onclick = \(\) => go\('previous'\);/);
+  assert.match(deck, /controls\.next\.onclick = \(\) => go\('next'\);/);
+});
+
+test('under On screen, the Settings page has the controls of the pictures, over the pictures that were shown last: they are pressed for the screens that show the deck', async () => {
+  const page = (await get('/personal/settings'))[2];
+  const section = page.slice(page.indexOf('<h2>On screen</h2>'), page.indexOf('<h2>Excluded pictures</h2>'));
+  assert.match(section, /<div id="shown-controls" class="picture-controls"><\/div>\s*<span id="shown-paused" class="hint saved-mark" role="status" hidden>[^<]+<\/span>\s*<\/div>\s*<ul id="shown" class="pictures"><\/ul>/);
+  const script = (await get('/settings.js'))[2];
+  assert.match(script, /import \{ pictureControls \} from '\/controls\.js';/);
+  assert.match(script, /\$\('shown-controls'\)\.append\(\.\.\.controls\.all\);/);
+  assert.match(script, /api\('POST', 'api\/controls', \{ control \}\)/);
+  // Whether the pictures are held is asked for with what the screens show, again and again: a screen may have been told so on the screen itself.
+  assert.match(script, /api\('GET', 'api\/controls'\)/);
+  for (const control of ['previous', 'next']) assert.match(script, new RegExp(`controls\\.${control}\\.onclick = \\(\\) => press\\('${control}'\\);`), control);
+  assert.match(script, /press\(held\(\) \? 'play' : 'pause'\)/);
+  const style = (await get('/style.css'))[2];
+  assert.match(style, /\.deck-controls svg, \.picture-controls svg \{/);
 });

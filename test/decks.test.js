@@ -72,6 +72,16 @@ test('what is excluded is kept in the picture folder, not with a deck: it is exc
   assert.deepEqual((await decks.get('personal').settings.deck()).pictures, [{ folder: 0, path: 'a.jpg' }]);
 });
 
+test('each deck has controls of its own: what is pressed for one is not pressed for another', () => {
+  const { decks } = computer();
+  decks.add('personal');
+  decks.add('work');
+  decks.get('personal').playing.press('pause');
+  decks.get('personal').playing.press('next');
+  assert.deepEqual(decks.get('personal').playing.state(), { paused: true, steps: 1, presses: 2 });
+  assert.deepEqual(decks.get('work').playing.state(), { paused: false, steps: 0, presses: 0 });
+});
+
 test('each deck counts by itself what is set of it', async () => {
   const { decks } = computer({ files: ['holiday/a.jpg'] });
   decks.add('personal');

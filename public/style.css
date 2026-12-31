@@ -124,6 +124,12 @@ main > .version { margin: 0; padding: 4px 24px 24px; text-align: right; }
 .thumb-link:focus-visible { outline: none; }
 .thumb.gone { display: flex; align-items: center; justify-content: center; background: #eceae7; color: var(--muted); font-size: 20px; }
 .pictures .what { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+/* The controls of the pictures under Settings: the buttons of the screen, drawn the same,
+   as buttons of this page. The one for pause stands out while the pictures are held. */
+.picture-controls { display: flex; gap: 8px; }
+.picture-controls .secondary { display: flex; align-items: center; justify-content: center; width: 44px; padding: 0; color: var(--ink); }
+.picture-controls .secondary svg { width: 18px; height: 18px; }
+.picture-controls .secondary[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: #fff; }
 .picture-tools { flex: none; display: flex; gap: 8px; }
 .picture-tools .secondary { height: 32px; font-size: 13px; }
 /* A file on one line: its start gives way, with "…", where there is no room for all of
@@ -195,6 +201,6 @@ body.idle .deck-controls { opacity: 0; pointer-events: none; }
 .deck-controls button, .deck-controls a { width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: none; color: #fff; }
 .deck-controls button:hover, .deck-controls a:hover { background: rgba(255, 255, 255, .18); }
 .deck-controls :focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
-.deck-controls svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.deck-controls svg, .picture-controls svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* A button that is on or off shows the one of its two pictures that says what pressing it does. */
 [aria-pressed='false'] .when-on, [aria-pressed='true'] .when-off { display: none; }

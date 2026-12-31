@@ -4,6 +4,7 @@
 // anywhere else. The page is at the deck's address (/personal/), and what it asks the
 // server for is written from there: api/deck is /personal/api/deck.
 import { $, api, deckName } from '/ui.js';
+import { pictureControls } from '/controls.js';
 import { markOf, openSequence } from '/sequence.js';
 import { motion } from '/motion.js';
 
@@ -14,8 +15,9 @@ const REFRESH_SECONDS = 60;
 // How often the page asks whether something of the deck was changed under Settings: a
 // picture excluded or deleted, a setting. That costs the server nothing to answer, and
 // when it was, the page asks what there is to show at once: a picture that was excluded
-// gives way within seconds.
-const CHANGES_SECONDS = 2;
+// gives way within seconds. It is told what the controls of the deck say with it: a
+// control that is pressed under Settings is on the screen within a second.
+const CHANGES_SECONDS = 1;
 // How long the controls and the pointer stay once the pointer was moved.
 const CONTROLS_SECONDS = 3;
 
@@ -31,7 +33,15 @@ let sequence = null;
 let version = null;
 // How often the deck was changed, as the server counted it last; null until it has said.
 let changes = null;
+// What the controls of the deck said last (see src/playing.js): whether the picture that
+// shows is held, how many steps the screens were told to take, and how often a control
+// was pressed. The last two are null until the server has said.
 let paused = false;
+let steps = null;
+let presses = null;
+// The controls of the pictures, on the page: the one before, pause, the next.
+const controls = pictureControls({ keys: true });
+$('controls').prepend(...controls.all);
 // The wait for the next picture: there is one at a time.
 let timer = null;
 // Counts the pictures asked for: one that is still loading when another is asked for is given up.
@@ -259,11 +269,12 @@ async function keepFresh() {
 // pictures: what is changed after that makes it another count.)
 async function watchChanges() {
   try {
-    const said = (await api('GET', 'api/changes')).changes;
-    if (said !== changes) {
-      changes = said;
+    const said = await api('GET', 'api/changes');
+    if (said.changes !== changes) {
+      changes = said.changes;
       await refresh();
     }
+    follow(said);
   } catch (error) {
     // The server does not answer, or the deck is not there any more: the page stays as
     // it is. Asking what there is to show, which goes on, says what is the matter.
@@ -272,15 +283,42 @@ async function watchChanges() {
   }
 }
 
-// Holds the picture that shows, as it is: it does not give way, and does not move.
-function togglePause() {
-  paused = !paused;
-  $('pause').setAttribute('aria-pressed', String(paused));
+// Holds the picture that shows, as it is: it does not give way, and does not move. Or
+// lets the pictures go on again.
+function hold(held) {
+  if (held === paused) return;
+  paused = held;
+  controls.pause.setAttribute('aria-pressed', String(paused));
   for (const movement of movements.get(layers[front]) || []) {
     if (paused) movement.pause();
     else movement.play();
   }
   if (sequence !== null) giveTime();
+}
+
+// Does what the controls of the deck say (`said`: see src/playing.js), as far as this
+// page has not done it yet: holds the picture or lets it go, and takes the steps that
+// were asked for since it last heard, forward or back.
+function follow(said) {
+  // (What was said before something the page knows already came late: it is passed over.)
+  if (presses !== null && said.presses < presses) return;
+  presses = said.presses;
+  hold(said.paused);
+  // The steps that were asked for before the page was opened are not its to take.
+  const ahead = steps === null ? 0 : said.steps - steps;
+  steps = said.steps;
+  if (ahead === 0 || sequence === null) return;
+  // Of several steps, the pictures on the way are passed, and the last one is shown.
+  const direction = ahead > 0 ? 'next' : 'previous';
+  for (let passed = 1; passed < Math.abs(ahead); passed += 1) sequence[direction]();
+  go(direction);
+}
+
+// Pause is of the deck, not of this page alone: it is pressed at the server, and every
+// screen that shows the deck holds its picture, or lets it go. (When the server does not
+// answer, the page stays as it is.)
+function togglePause() {
+  api('POST', 'api/controls', { control: paused ? 'play' : 'pause' }).then(follow).catch(() => {});
 }
 
 // The page takes the whole screen, or gives it back. A browser allows that only at a
@@ -326,9 +364,10 @@ addEventListener('keydown', (event) => {
   act();
 });
 
-$('previous').onclick = () => go('previous');
-$('next').onclick = () => go('next');
-$('pause').onclick = togglePause;
+// The picture before and the next one, pressed here, are for this screen alone.
+controls.previous.onclick = () => go('previous');
+controls.next.onclick = () => go('next');
+controls.pause.onclick = togglePause;
 $('full-screen').onclick = toggleFullScreen;
 // A double click on the picture does the same as the full screen button.
 for (const layer of layers) layer.ondblclick = toggleFullScreen;
