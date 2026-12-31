@@ -270,3 +270,8 @@ test('GET /api/picture-of answers 404 for a file that is no picture of the folde
     assert.deepEqual([status, /is not a picture of the folders that are set$/.test(error)], [404, true], JSON.stringify(query));
   }
 });
+
+test('the button that takes an excluded picture back into the deck says "Include"', async () => {
+  const script = (await get('/settings.js'))[2];
+  assert.match(script, /button\('secondary', 'Include', \(\) => include\(picture\)\)/);
+});

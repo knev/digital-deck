@@ -76,7 +76,7 @@ async function act(work) {
 function showExcluded({ excluded }) {
   $('excluded').replaceChildren(...excluded.map((picture) => (picture.picture === null
     ? pictureRow(picture, 'This file is not a picture of the folders any more.', [button('secondary', 'Take off the list', () => include(picture))], { drawn: false, wrapped: false })
-    : pictureRow(picture, null, [openIt(picture), button('secondary', 're-Include', () => include(picture))], { drawn: false, wrapped: false }))));
+    : pictureRow(picture, null, [openIt(picture), button('secondary', 'Include', () => include(picture))], { drawn: false, wrapped: false }))));
   $('excluded-none').hidden = excluded.length > 0;
 }
 
