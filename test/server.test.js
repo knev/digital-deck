@@ -66,7 +66,7 @@ test('every file that a page or a script of the app names is served', async () =
   // What a page names with src or href, and what a script imports: the addresses that start with /.
   const named = (text) => [...text.matchAll(/(?:src|href)="(\/[^"]*)"|from '(\/[^']*)'/g)].map((found) => found[1] ?? found[2]);
   const seen = new Set();
-  const toSee = ['/', '/settings'];
+  const toSee = ['/', '/settings', '/view'];
   while (toSee.length > 0) {
     const address = toSee.pop();
     if (seen.has(address)) continue;
@@ -75,7 +75,7 @@ test('every file that a page or a script of the app names is served', async () =
     assert.equal(status, 200, address);
     if (/html|javascript/.test(type)) toSee.push(...named(text));
   }
-  for (const address of ['/deck.js', '/sequence.js', '/settings.js', '/duration.js', '/ui.js', '/style.css', '/favicon.svg', '/manifest.webmanifest']) assert.ok(seen.has(address), address);
+  for (const address of ['/deck.js', '/sequence.js', '/settings.js', '/duration.js', '/view.js', '/ui.js', '/style.css', '/favicon.svg', '/manifest.webmanifest']) assert.ok(seen.has(address), address);
 });
 
 test('GET /api/version says which version runs', async () => {
@@ -245,4 +245,28 @@ test('a folder that is set alone gives out none of the pictures of the folders i
   assert.equal((await getJson('/api/deck'))[1].pictures.includes(inside), false);
   assert.equal((await get(inside))[0], 404);
   assert.deepEqual(await post('/api/showing', { picture: inside }), [400, { error: 'That is no picture of the deck' }]);
+});
+
+// ---- One picture by itself, as Open on the Settings page shows it ----
+
+test('the page at /view shows one picture by itself', async () => {
+  const [status, type, page] = await get('/view');
+  assert.deepEqual([status, type], [200, 'text/html; charset=utf-8']);
+  assert.match(page, /<script type="module" src="\/view\.js">/);
+});
+
+test('GET /api/picture-of tells the picture that a file is: the file, and the address to have it at', async () => {
+  const of = (file) => getJson(`/api/picture-of?${new URLSearchParams({ file })}`);
+  assert.deepEqual(await of(fileOfA), [200, { file: fileOfA, picture: A }]);
+  // Also of a picture that is excluded: it is still a picture of its folder.
+  await post('/api/excluded', { file: fileOfA });
+  assert.deepEqual(await of(fileOfA), [200, { file: fileOfA, picture: A }]);
+  await send('DELETE', '/api/excluded', { file: fileOfA });
+});
+
+test('GET /api/picture-of answers 404 for a file that is no picture of the folders', async () => {
+  for (const query of [{ file: join(root, 'secret.jpg') }, { file: join(root, 'holiday', 'gone.jpg') }, { file: '' }, {}]) {
+    const [status, { error }] = await getJson(`/api/picture-of?${new URLSearchParams(query)}`);
+    assert.deepEqual([status, /is not a picture of the folders that are set$/.test(error)], [404, true], JSON.stringify(query));
+  }
 });

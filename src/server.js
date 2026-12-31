@@ -13,6 +13,9 @@ const STATIC = {
   '/sequence.js': own('../public/sequence.js'),
   '/settings': own('../public/settings.html'),
   '/settings.js': own('../public/settings.js'),
+  // One picture by itself, with the file it is: what Open on the Settings page shows.
+  '/view': own('../public/view.html'),
+  '/view.js': own('../public/view.js'),
   '/duration.js': own('../public/duration.js'),
   '/ui.js': own('../public/ui.js'),
   '/style.css': own('../public/style.css'),
@@ -57,6 +60,12 @@ export function createServer({ settings, shown, version }) {
       const file = await settings.picture(folder, path);
       if (!file) throw new HttpError(404, 'No such picture');
       return [200, file];
+    },
+    // The picture that a file is: the file, and the address to have the picture at.
+    'GET /api/picture-of': async (req, url) => {
+      const [picture] = await settings.pictures([url.searchParams.get('file') ?? '']);
+      if (picture.folder === null) throw new HttpError(404, `${picture.file} is not a picture of the folders that are set`);
+      return [200, withAddress(picture)];
     },
     // A page of the deck says which picture it shows now, by the address it had it at.
     'POST /api/showing': async (req) => {

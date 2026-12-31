@@ -29,6 +29,8 @@ h2 { margin: 0 0 4px; font-size: 20px; font-weight: 500; }
 .about p { margin: 0; font-size: 13px; line-height: 1.5; }
 .about p + p { margin-top: 10px; }
 .fields { flex: 3 1 320px; min-width: 0; max-width: 620px; display: flex; flex-direction: column; gap: 20px; }
+/* Fields that take all the room there is beside what they are about. */
+.fields.wide { max-width: none; }
 label { display: flex; flex-direction: column; gap: 8px; font-size: 15px; font-weight: 500; }
 .field { width: 100%; min-height: 40px; border: 1px solid #bdbbb8; border-radius: 4px; padding: 8px 11px; font-size: 15px; font-weight: 400; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
 .field:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
@@ -81,6 +83,11 @@ main > .version { margin: 0; padding: 4px 24px 24px; text-align: right; }
 .pictures .what { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .picture-tools { flex: none; display: flex; gap: 8px; }
 .picture-tools .secondary { height: 32px; font-size: 13px; }
+/* A file on one line: its start gives way, with "…", where there is no room for all of
+   it; its end, the name of the file, stays (and gives way only when it is all there is). */
+.path.one-line { display: flex; min-width: 0; white-space: pre; overflow-wrap: normal; }
+.path.one-line .start { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.path.one-line .end { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 /* (A link that is a button: Open.) */
 .picture-tools a.secondary { display: inline-flex; align-items: center; color: var(--ink); text-decoration: none; }
 
@@ -92,6 +99,13 @@ dialog::backdrop { background: rgba(40, 36, 60, .55); }
 .ask-body .thumb { width: 100%; height: 260px; }
 .form-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; background: #f4f3f1; border-radius: 0 0 10px 10px; }
 .primary.danger { background: #a3261c; }
+
+/* ---- One picture by itself, with the file it is over it ---- */
+body.view { display: block; background: #000; color: #fff; }
+body.view main { height: 100vh; }
+.view-file { flex: none; margin: 0; padding: 10px 14px; background: #1b1b20; }
+.view-picture { flex: 1 1 0; min-height: 0; width: 100%; object-fit: contain; }
+.view-message { margin: auto; padding: 24px; font-size: 18px; line-height: 1.5; text-align: center; overflow-wrap: anywhere; }
 
 /* ---- The deck: a picture on the whole of the window, and nothing around it ---- */
 body.deck { display: block; background: #000; color: #fff; overflow: hidden; }

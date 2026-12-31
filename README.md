@@ -81,7 +81,7 @@ A picture that should not come again is taken out from the Settings page, where 
 
 | Button | Does | Undone by |
 |---|---|---|
-| **Exclude** | The picture is left out of the deck from now on. Its file is not touched. It is put on the list of the excluded (`excluded` in the settings file, each picture as the file it is), which the Settings page shows under *Excluded pictures*: each by its file, with *Open*, which shows the picture in a new tab of the browser. | *Include again*, beside the picture in that list |
+| **Exclude** | The picture is left out of the deck from now on. Its file is not touched. It is put on the list of the excluded (`excluded` in the settings file, each picture as the file it is), which the Settings page shows under *Excluded pictures*: each by its file on one line (a long one with … in its middle), with *Open*, which shows the picture by itself in a new tab of the browser, under the file it is in full. | *re-Include*, beside the picture in that list |
 | **Delete** | After a question that shows the picture: its file is moved into the folder `.digital-deck-deleted` of its picture folder, under the path it had there (`Holiday/day 2/boat.png` becomes `Holiday/.digital-deck-deleted/day 2/boat.png`). Nothing is erased. | moving the file back by hand |
 
 - **The deleted folder is hidden** (its name starts with a dot), so what is in it is no picture of the folder: not shown, not counted, not to be had from the server. Empty it yourself when the pictures in it are really to go; Digital Deck never does.
@@ -205,6 +205,7 @@ src/pictures.js        which files of a folder are pictures, and the file of one
 src/converters.js      the tools that convert HEIC and RAW pictures: which there are, and the JPEG copies they make
 src/http.js            the HTTP plumbing; with paths.js, settings-file.js and validation.js
 public/index.html      the deck (deck.js; the order of the pictures is sequence.js)
+public/view.html       one picture by itself, with the file it is (view.js): what Open on the Settings page shows
 public/settings.html   Settings (settings.js; a time written in seconds, minutes or hours is duration.js)
 docker/                Digital Deck on a server
 tools/check-pages.mjs  looks at the pages in a headless Chrome

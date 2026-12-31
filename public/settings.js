@@ -38,17 +38,28 @@ const thumb = ({ picture }) => (picture === null
   ? el('div', { className: 'thumb gone', textContent: '?' })
   : el('img', { className: 'thumb', src: picture, alt: '', loading: 'lazy' }));
 
+// A file on one line, however long it is: where there is not room for all of it, its
+// middle gives way to "…", and the name of the file, at its end, stays. (All of it is
+// what shows when the pointer rests on it.)
+function onOneLine(file) {
+  const name = Math.max(file.lastIndexOf('/'), file.lastIndexOf('\\'));
+  return el('span', { className: 'path one-line', title: file }, [
+    el('span', { className: 'start', textContent: file.slice(0, name) }),
+    el('span', { className: 'end', textContent: file.slice(name) }),
+  ]);
+}
+
 // A picture in a list: the file it is (with a word about it, when there is one to say)
 // and the buttons for what can be done with it; before them, where `drawn` says so, what
-// the picture looks like.
-function pictureRow(picture, note, buttons, { drawn }) {
-  const what = [el('span', { className: 'path', textContent: picture.file })];
+// the picture looks like. `wrapped` says whether a long file may take several lines.
+function pictureRow(picture, note, buttons, { drawn, wrapped }) {
+  const what = [wrapped ? el('span', { className: 'path', textContent: picture.file }) : onOneLine(picture.file)];
   if (note !== null) what.push(el('span', { className: 'hint small', textContent: note }));
   return el('li', {}, [...(drawn ? [thumb(picture)] : []), el('div', { className: 'what' }, what), el('div', { className: 'picture-tools' }, buttons)]);
 }
 const button = (className, textContent, onclick) => el('button', { type: 'button', className, textContent, onclick });
-// Shows a picture by itself, in a new tab or window of the browser.
-const openIt = (picture) => el('a', { className: 'secondary', textContent: 'Open', href: picture.picture, target: '_blank', rel: 'noopener' });
+// Shows a picture by itself, with the file it is in full, in a new tab or window of the browser.
+const openIt = (picture) => el('a', { className: 'secondary', textContent: 'Open', href: `/view?${new URLSearchParams({ file: picture.file })}`, target: '_blank', rel: 'noopener' });
 
 // Does what a button asks for, and says so on the page when it could not be done.
 async function act(work) {
@@ -64,8 +75,8 @@ async function act(work) {
 // press on Open away. One that is not a picture of the folders any more cannot be opened.
 function showExcluded({ excluded }) {
   $('excluded').replaceChildren(...excluded.map((picture) => (picture.picture === null
-    ? pictureRow(picture, 'This file is not a picture of the folders any more.', [button('secondary', 'Take off the list', () => include(picture))], { drawn: false })
-    : pictureRow(picture, null, [openIt(picture), button('secondary', 'Include again', () => include(picture))], { drawn: false }))));
+    ? pictureRow(picture, 'This file is not a picture of the folders any more.', [button('secondary', 'Take off the list', () => include(picture))], { drawn: false, wrapped: false })
+    : pictureRow(picture, null, [openIt(picture), button('secondary', 're-Include', () => include(picture))], { drawn: false, wrapped: false }))));
   $('excluded-none').hidden = excluded.length > 0;
 }
 
@@ -80,7 +91,7 @@ async function showShown() {
   $('shown').replaceChildren(...pictures.map((picture, place) => pictureRow(picture, place === 0 ? 'The latest.' : null, [
     button('secondary', 'Exclude', () => exclude(picture)),
     button('secondary', 'Delete', () => remove(picture)),
-  ], { drawn: true })));
+  ], { drawn: true, wrapped: true })));
   $('shown-none').hidden = pictures.length > 0;
 }
 
