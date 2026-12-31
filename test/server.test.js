@@ -230,3 +230,10 @@ test('GET /api/settings names the folder that deleted pictures are moved into', 
 test('the Settings page lists what was shown last under the heading "On screen"', async () => {
   assert.match((await get('/settings'))[2], /<h2>On screen<\/h2>\s*<p class="muted">The pictures that were shown last/);
 });
+
+test('on the Settings page what was shown last comes under the picture folders, and the excluded pictures under that', async () => {
+  const page = (await get('/settings'))[2];
+  const places = ['Picture folders', 'On screen', 'Excluded pictures', 'Other kinds of picture'].map((heading) => page.indexOf(`<h2>${heading}</h2>`));
+  assert.ok(places.every((place) => place > 0), 'each heading is on the page');
+  assert.deepEqual(places, [...places].sort((a, b) => a - b));
+});
