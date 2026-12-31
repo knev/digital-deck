@@ -38,14 +38,17 @@ const thumb = ({ picture }) => (picture === null
   ? el('div', { className: 'thumb gone', textContent: '?' })
   : el('img', { className: 'thumb', src: picture, alt: '', loading: 'lazy' }));
 
-// A picture in a list: what it looks like, the file it is (with a word about it, when
-// there is one to say), and the buttons for what can be done with it.
-function pictureRow(picture, note, buttons) {
+// A picture in a list: the file it is (with a word about it, when there is one to say)
+// and the buttons for what can be done with it; before them, where `drawn` says so, what
+// the picture looks like.
+function pictureRow(picture, note, buttons, { drawn }) {
   const what = [el('span', { className: 'path', textContent: picture.file })];
   if (note !== null) what.push(el('span', { className: 'hint small', textContent: note }));
-  return el('li', {}, [thumb(picture), el('div', { className: 'what' }, what), el('div', { className: 'picture-tools' }, buttons)]);
+  return el('li', {}, [...(drawn ? [thumb(picture)] : []), el('div', { className: 'what' }, what), el('div', { className: 'picture-tools' }, buttons)]);
 }
 const button = (className, textContent, onclick) => el('button', { type: 'button', className, textContent, onclick });
+// Shows a picture by itself, in a new tab or window of the browser.
+const openIt = (picture) => el('a', { className: 'secondary', textContent: 'Open', href: picture.picture, target: '_blank', rel: 'noopener' });
 
 // Does what a button asks for, and says so on the page when it could not be done.
 async function act(work) {
@@ -57,10 +60,12 @@ async function act(work) {
   }
 }
 
+// The excluded pictures, each by its file alone: there may be many, and a picture is a
+// press on Open away. One that is not a picture of the folders any more cannot be opened.
 function showExcluded({ excluded }) {
   $('excluded').replaceChildren(...excluded.map((picture) => (picture.picture === null
-    ? pictureRow(picture, 'This file is not a picture of the folders any more.', [button('secondary', 'Take off the list', () => include(picture))])
-    : pictureRow(picture, null, [button('secondary', 'Include again', () => include(picture))]))));
+    ? pictureRow(picture, 'This file is not a picture of the folders any more.', [button('secondary', 'Take off the list', () => include(picture))], { drawn: false })
+    : pictureRow(picture, null, [openIt(picture), button('secondary', 'Include again', () => include(picture))], { drawn: false }))));
   $('excluded-none').hidden = excluded.length > 0;
 }
 
@@ -75,7 +80,7 @@ async function showShown() {
   $('shown').replaceChildren(...pictures.map((picture, place) => pictureRow(picture, place === 0 ? 'The latest.' : null, [
     button('secondary', 'Exclude', () => exclude(picture)),
     button('secondary', 'Delete', () => remove(picture)),
-  ])));
+  ], { drawn: true })));
   $('shown-none').hidden = pictures.length > 0;
 }
 
