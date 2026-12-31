@@ -521,3 +521,8 @@ test('the page for an address with nothing at it says what is not there in its h
   assert.match(page, /<h1 id="what" class="one-line">/);
   assert.match((await get('/style.css'))[2], /h1\.one-line \{[^}]*white-space: nowrap/);
 });
+
+test('in the menu of a deck\'s pages the name of the deck is in small capitals', async () => {
+  assert.match((await get('/ui.js'))[2], /className: group === deck \? 'nav-group deck-name' : 'nav-group'/);
+  assert.match((await get('/style.css'))[2], /\.nav-group\.deck-name \{[^}]*font-variant-caps: small-caps/);
+});

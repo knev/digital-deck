@@ -11,6 +11,8 @@ button { cursor: pointer; }
 .sidebar { flex: 1 1 214px; max-width: 100%; background: #fff; border-right: 1px solid var(--line); padding: 16px 16px 24px 11px; display: flex; flex-direction: column; gap: 6px; }
 .nav-group { font-size: 13px; font-weight: 500; color: var(--accent); padding: 14px 4px 6px; }
 .nav-group:first-child { padding-top: 4px; }
+/* The name of the deck that the pages are of, in small capitals (a little larger, as they are small). */
+.nav-group.deck-name { font-variant-caps: small-caps; font-size: 16px; letter-spacing: .03em; }
 .sidebar a { display: flex; align-items: center; min-height: 34px; padding: 0 9px; border-radius: 6px; font-size: 15px; color: var(--ink); text-decoration: none; }
 .sidebar a:hover { color: var(--accent); }
 .sidebar a[aria-current] { background: #e4e2df; }

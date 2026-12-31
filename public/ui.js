@@ -183,7 +183,8 @@ const APP = ['Digital Deck', [['Decks', '/']]];
 export function mountShell({ deck = deckName() } = {}) {
   const nav = deck === null ? [APP] : [[deck, [['Pictures', `/${deck}/`], ['Settings', `/${deck}/settings`]]], APP];
   const menu = el('nav', { className: 'sidebar' }, nav.flatMap(([group, links]) => [
-    el('div', { className: 'nav-group', textContent: group }),
+    // (The name of the deck is marked as such: it is shown in small capitals.)
+    el('div', { className: group === deck ? 'nav-group deck-name' : 'nav-group', textContent: group }),
     ...links.map(([label, href]) => {
       const link = el('a', { textContent: label, href });
       if (href === location.pathname) link.setAttribute('aria-current', 'page');
