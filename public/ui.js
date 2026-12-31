@@ -67,7 +67,7 @@ export function editThenSave(fields, save) {
 }
 
 const NAV = [
-  ['Deck', [['Pictures', '/']]],
+  ['Digital Deck', [['Pictures', '/']]],
   ['Manage', [['Settings', '/settings']]],
 ];
 

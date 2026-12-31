@@ -1,9 +1,9 @@
-// Opens the pages of the running deck in a headless Chrome and reports what went wrong in
+// Opens the pages of Digital Deck, which has to be running, in a headless Chrome and reports what went wrong in
 // them: a script that threw, an error written to the console, a request that failed.
 // The tests do not run the pages' scripts; this does. Nothing is installed: Chrome is
 // driven over its own debugging protocol.
 //
-//   node tools/check-pages.mjs                      the pages of the deck at http://127.0.0.1:3300
+//   node tools/check-pages.mjs                      the pages of Digital Deck at http://127.0.0.1:3300
 //   node tools/check-pages.mjs --shots <folder>     and a picture of each page, into <folder>
 //   node tools/check-pages.mjs <url> …              only these pages
 //
@@ -20,7 +20,7 @@ const CHROMES = [
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
 ].filter(Boolean);
 
-// The pages of the deck, and on some, what to click to see more of the page's script run.
+// The pages of Digital Deck, and on some, what to click to see more of the page's script run.
 // A step is a selector to click; one that is not there (or hidden) is passed over.
 const BASE = 'http://127.0.0.1:3300';
 const EDIT_THEN_CANCEL = ['.row-tools .secondary', '.row-tools .link'];
@@ -82,7 +82,7 @@ async function check({ send, listeners }, url, steps = []) {
     if (method === 'Runtime.exceptionThrown') problems.push(`script error: ${params.exceptionDetails.exception?.description?.split('\n')[0] ?? params.exceptionDetails.text}`);
     if (method === 'Runtime.consoleAPICalled' && params.type === 'error') problems.push(`console error: ${params.args.map((arg) => arg.value ?? arg.description ?? '').join(' ')}`);
     if (method === 'Network.requestWillBeSent') requests.set(params.requestId, params.request.url);
-    // (A browser asks for a favicon by itself; the deck has none at that address, which is no fault of a page.)
+    // (A browser asks for a favicon by itself; Digital Deck has none at that address, which is no fault of a page.)
     if (method === 'Network.responseReceived' && params.response.status >= 400 && !params.response.url.endsWith('/favicon.ico')) problems.push(`${params.response.status} for ${params.response.url}`);
     if (method === 'Network.loadingFailed' && !params.canceled) problems.push(`failed to load ${requests.get(params.requestId) ?? '?'}: ${params.errorText}`);
   };
@@ -96,7 +96,7 @@ async function check({ send, listeners }, url, steps = []) {
     const clicked = await evaluate(`(() => { const found = [...document.querySelectorAll(${JSON.stringify(selector)})].find((each) => each.offsetParent !== null && !each.disabled); if (found) found.click(); return Boolean(found); })()`);
     if (clicked) await pause(400);
   }
-  // What the page itself says went wrong: the red notice of Settings, and what the deck says when it has nothing to show.
+  // What the page itself says went wrong: the red notice of Settings, and what the page of the deck says when there is nothing to show.
   const said = await evaluate("(() => { const said = [document.getElementById('notice'), document.getElementById('message')].find((each) => each && !each.hidden); return said ? said.textContent.trim() : null; })()");
   if (said) problems.push(`the page says: ${said}`);
   if (shots) {
@@ -111,11 +111,11 @@ async function check({ send, listeners }, url, steps = []) {
   return problems;
 }
 
-// The pages to check: those given, or the pages of the deck, which has to be running.
+// The pages to check: those given, or the pages of Digital Deck, which has to be running.
 async function pagesToCheck() {
   if (given.length > 0) return given.map((url) => [url, []]);
   const up = await fetch(BASE, { signal: AbortSignal.timeout(3000) }).then((answer) => answer.ok, () => false);
-  if (!up) throw new Error(`The deck is not running at ${BASE}: start it with npm start, or name the pages to check`);
+  if (!up) throw new Error(`Digital Deck is not running at ${BASE}: start it with npm start, or name the pages to check`);
   return PAGES.map(([path, steps = []]) => [BASE + path, steps]);
 }
 

@@ -10,7 +10,7 @@ import { FAKES, folderOfTools } from './fake-tools.js';
 const main = fileURLToPath(new URL('../src/main.js', import.meta.url));
 const dir = () => realpathSync(mkdtempSync(join(tmpdir(), 'deck-main-')));
 
-// Every deck a test started is stopped when the test ends, also one that failed half-way:
+// Every Digital Deck a test started is stopped when the test ends, also one that failed half-way:
 // none is left running. It is told to stop, and not killed, so that it can take away the
 // folder it made in the temporary folder.
 const started = [];
@@ -22,7 +22,7 @@ afterEach(async () => {
   }));
 });
 
-// Starts the deck with a settings file of its own, on a port that is free; resolves with
+// Starts Digital Deck with a settings file of its own, on a port that is free; resolves with
 // its address once it is up, or with null when it has stopped instead.
 function start(settingsPath, env = {}) {
   const child = spawn(process.execPath, [main], { env: { ...process.env, DECK_SETTINGS: settingsPath, DECK_HOST: '', PORT: '0', ...env } });
@@ -32,7 +32,7 @@ function start(settingsPath, env = {}) {
   const up = new Promise((resolve) => {
     const read = (chunk) => {
       output += chunk;
-      const said = /Deck: (http:\/\/\S+)/.exec(output);
+      const said = /^Digital Deck: (http:\/\/\S+)/m.exec(output);
       if (said) resolve(said[1]);
     };
     child.stdout.on('data', read);
@@ -42,7 +42,7 @@ function start(settingsPath, env = {}) {
   return { child, up, exited, output: () => output };
 }
 
-test('the deck starts on this computer only, says its address, and stops when it is told to', async () => {
+test('Digital Deck starts on this computer only, says its name and its address, and stops when it is told to', async () => {
   const deck = start(join(dir(), 'settings.json'));
   const address = await deck.up;
   assert.match(address, /^http:\/\/127\.0\.0\.1:\d+$/);
@@ -69,42 +69,42 @@ test('the settings are those of the file that DECK_SETTINGS names, and are chang
   assert.deepEqual(JSON.parse(readFileSync(settingsPath, 'utf8')), { secondsPerPicture: 42, pictureDirs: ['test'] });
 });
 
-test('the deck does not start on a settings file that it cannot make sense of, and says why', async () => {
+test('Digital Deck does not start on a settings file that it cannot make sense of, and says why', async () => {
   const settingsPath = join(dir(), 'settings.json');
   writeFileSync(settingsPath, JSON.stringify({ secondsPerPicture: 'fast' }));
   const deck = start(settingsPath);
   assert.equal(await deck.exited, 1);
-  assert.match(deck.output(), /Deck did not start\. The settings file .*settings\.json has a secondsPerPicture/);
+  assert.match(deck.output(), /^Digital Deck did not start\. The settings file .*settings\.json has a secondsPerPicture/m);
   assert.doesNotMatch(deck.output(), /at .*\.js:\d+/);
 });
 
-test('the deck does not start when the folder its settings file is to be in is not there', async () => {
+test('Digital Deck does not start when the folder its settings file is to be in is not there', async () => {
   const settingsPath = join(dir(), 'gone', 'settings.json');
   const deck = start(settingsPath);
   assert.equal(await deck.exited, 1);
-  assert.match(deck.output(), /Deck did not start\. .*gone.* does not exist/);
+  assert.match(deck.output(), /^Digital Deck did not start\. .*gone.* does not exist/m);
 });
 
 // (Whoever runs as root can write everywhere.)
-test('the deck does not start when it cannot write where its settings file is', { skip: process.getuid?.() === 0 }, async (t) => {
+test('Digital Deck does not start when it cannot write where its settings file is', { skip: process.getuid?.() === 0 }, async (t) => {
   const folder = dir();
   chmodSync(folder, 0o555);
   t.after(() => chmodSync(folder, 0o755));
   const deck = start(join(folder, 'settings.json'));
   assert.equal(await deck.exited, 1);
-  assert.match(deck.output(), /Deck did not start\. .*cannot be written/);
+  assert.match(deck.output(), /^Digital Deck did not start\. .*cannot be written/m);
 });
 
-test('the deck does not start on a port that is taken, and says so', async () => {
+test('Digital Deck does not start on a port that is taken, and says so', async () => {
   const first = start(join(dir(), 'settings.json'));
   const { port } = new URL(await first.up);
   const second = start(join(dir(), 'settings.json'), { PORT: port });
   assert.equal(await second.exited, 1);
-  assert.match(second.output(), /Deck did not start\. .*EADDRINUSE/);
+  assert.match(second.output(), /^Digital Deck did not start\. .*EADDRINUSE/m);
   assert.doesNotMatch(second.output(), /at .*\.js:\d+/);
 });
 
-test('the copies of converted pictures are kept in a folder of the deck\'s own in the temporary folder, which is gone when the deck stops', async () => {
+test('the copies of converted pictures are kept in a folder of Digital Deck\'s own in the temporary folder, which is gone when it stops', async () => {
   const temporary = dir();
   const deck = start(join(dir(), 'settings.json'), { TMPDIR: temporary });
   const { converters } = await (await fetch(`${await deck.up}/api/settings`)).json();
@@ -124,14 +124,14 @@ test('the tools that convert pictures are looked for where programs are: on the 
   assert.deepEqual(converters.kinds.map((kind) => kind.tool), [join(tools, 'sips'), join(tools, 'sips')]);
 });
 
-test('the deck does not start when it cannot make its folder in the temporary folder', async () => {
+test('Digital Deck does not start when it cannot make its folder in the temporary folder', async () => {
   const deck = start(join(dir(), 'settings.json'), { TMPDIR: join(dir(), 'gone') });
   assert.equal(await deck.exited, 1);
-  assert.match(deck.output(), /Deck did not start\. .*converted pictures.*gone/);
+  assert.match(deck.output(), /^Digital Deck did not start\. .*converted pictures.*gone/m);
   assert.doesNotMatch(deck.output(), /at .*\.js:\d+/);
 });
 
-test('a deck that does not start leaves no folder behind in the temporary folder', async () => {
+test('a Digital Deck that does not start leaves no folder behind in the temporary folder', async () => {
   const first = start(join(dir(), 'settings.json'));
   const { port } = new URL(await first.up);
   const temporary = dir();

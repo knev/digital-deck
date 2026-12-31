@@ -42,13 +42,21 @@ const put = async (path, body) => {
   return [answer.status, await answer.json()];
 };
 
-test('the deck is the page at /, and Settings the one at /settings', async () => {
+test('the page at / shows the deck, and the one at /settings is Settings', async () => {
   const [status, type, deck] = await get('/');
   assert.deepEqual([status, type], [200, 'text/html; charset=utf-8']);
   assert.match(deck, /<script type="module" src="\/deck\.js">/);
   const [settingsStatus, , page] = await get('/settings');
   assert.equal(settingsStatus, 200);
   assert.match(page, /<script type="module" src="\/settings\.js">/);
+});
+
+test('the app is called Digital Deck: in the title of its pages, in its menu, and on a home screen', async () => {
+  assert.match((await get('/'))[2], /<title>Digital Deck<\/title>/);
+  assert.match((await get('/settings'))[2], /<title>Settings · Digital Deck<\/title>/);
+  assert.match((await get('/ui.js'))[2], /\['Digital Deck', \[\['Pictures', '\/'\]\]\]/);
+  const { name, short_name: shortName } = JSON.parse((await get('/manifest.webmanifest'))[2]);
+  assert.deepEqual([name, shortName], ['Digital Deck', 'Digital Deck']);
 });
 
 test('every file that a page or a script of the app names is served', async () => {

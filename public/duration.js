@@ -1,5 +1,5 @@
-// A time as a person writes it: an amount of seconds, minutes or hours. The deck keeps a
-// time in seconds; the Settings page shows and takes it in the unit that suits it. It
+// A time as a person writes it: an amount of seconds, minutes or hours. Digital Deck keeps
+// a time in seconds; the Settings page shows and takes it in the unit that suits it. It
 // runs in the page, and is tested by itself.
 
 // The units a time can be written in, each with the seconds it holds, from the smallest.

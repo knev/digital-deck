@@ -1,11 +1,11 @@
-// The deck's HTTP server: its two pages, and what they ask for.
+// Digital Deck's HTTP server: its two pages, and what they ask for.
 import { HttpError, asset, createHttpServer } from './http.js';
 
 const own = (relative) => asset(relative, import.meta.url);
 
 // Every file the browser may fetch.
 const STATIC = {
-  // The deck: the one page the pictures are shown on. Its address never changes: the
+  // The page of the deck: the one page the pictures are shown on. Its address never changes: the
   // pictures are changed in the page, and nothing leads on from it to another address.
   '/': own('../public/index.html'),
   '/deck.js': own('../public/deck.js'),
@@ -16,7 +16,7 @@ const STATIC = {
   '/ui.js': own('../public/ui.js'),
   '/style.css': own('../public/style.css'),
   '/favicon.svg': own('../public/favicon.svg'),
-  // What the deck is as an app on a phone's or a tablet's home screen: one without the browser around it.
+  // What Digital Deck is as an app on a phone's or a tablet's home screen: one without the browser around it.
   '/manifest.webmanifest': own('../public/manifest.webmanifest'),
 };
 

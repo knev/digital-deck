@@ -1,4 +1,4 @@
-# The deck, for a server at home (see "Deck on a server" in the README).
+# Digital Deck, for a server at home (see "Digital Deck on a server" in the README).
 # Built with the repository as its context (compose.yaml says so); what of it is sent to
 # Docker is said in deck.Dockerfile.dockerignore.
 # The base image is pinned by its digest, so a rebuild gets the very image that was looked at:
@@ -18,7 +18,7 @@ COPY package.json ./
 COPY src ./src
 COPY public ./public
 
-# In a container the deck has to answer on all of the container's addresses; which of the
+# In a container Digital Deck has to answer on all of the container's addresses; which of the
 # server's addresses that reaches is said where the port is published (compose.yaml).
 ENV NODE_ENV=production DECK_HOST=0.0.0.0 PORT=3300
 EXPOSE 3300

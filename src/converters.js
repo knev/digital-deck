@@ -17,7 +17,7 @@ const QUALITY = '90';
 const CONVERT_MS = 120_000;
 const ANSWER_MS = 20_000;
 // How long what was found of the tools is held to be so, before they are looked for again:
-// a tool that is installed while the deck runs is found without starting the deck anew.
+// a tool that is installed while Digital Deck runs is found without starting it anew.
 const LOOK_AGAIN_MS = 60_000;
 // A small HEIC picture: a tool converts HEIC if it converts this one. What a tool lists
 // as readable does not say so: ImageMagick lists HEIC also where the decoder is missing.

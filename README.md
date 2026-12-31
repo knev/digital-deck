@@ -1,4 +1,4 @@
-# Deck
+# Digital Deck
 
 A small local app that shows the pictures of one or more folders on a web page, one after the other, on the whole of the screen. The page has one address, which never changes.
 
@@ -8,13 +8,13 @@ It runs on Node.js (22.13 or newer) with no dependencies. Pictures of a kind tha
 |---|---|---|
 | `npm start` | http://127.0.0.1:3300 | its settings: the picture folders, the time per picture, the order (`data/deck.settings.<computer>.json`) |
 
-The pictures themselves are only read: the deck never changes or moves them, and puts nothing into their folders.
+The pictures themselves are only read: Digital Deck never changes or moves them, and puts nothing into their folders.
 
-`npm test` runs the tests. The tests do not run the pages' scripts; `npm run check:pages` does: it opens the pages of the deck that is running in a headless Chrome and reports a script that threw, an error on the console or a request that failed. It only looks, and clicks what changes nothing.
+`npm test` runs the tests. The tests do not run the pages' scripts; `npm run check:pages` does: it opens the pages of Digital Deck, which has to be running, in a headless Chrome and reports a script that threw, an error on the console or a request that failed. It only looks, and clicks what changes nothing.
 
 ## The page
 
-`/` is the deck: a picture as large as fits the window whole, on black, and after its time the next one fades in.
+`/` shows the deck, the pictures of the folders that are set: one picture, as large as fits the window whole, on black, and after its time the next one fades in.
 
 **Its address stays as it is.** A picture is changed in the page: nothing is added to the address, and nothing leads on to another one. A screen that is pointed at `http://<the computer>:3300/` once stays there.
 
@@ -39,7 +39,7 @@ The pictures themselves are only read: the deck never changes or moves them, and
 ### Full screen
 
 - **By hand:** the full screen button, `f`, or a double click. A browser allows a page to take the screen only at a click or a key, never by itself.
-- **A screen that starts by itself** (a television, a small computer behind a display): start the browser in its kiosk mode with the deck's address, for example `chromium --kiosk http://<the computer>:3300/` or `firefox --kiosk http://<the computer>:3300/`. The page then has the whole screen from the start; left alone it shows nothing but the picture.
+- **A screen that starts by itself** (a television, a small computer behind a display): start the browser in its kiosk mode with Digital Deck's address, for example `chromium --kiosk http://<the computer>:3300/` or `firefox --kiosk http://<the computer>:3300/`. The page then has the whole screen from the start; left alone it shows nothing but the picture.
 - **A phone or a tablet:** put the page on the home screen (*Add to Home Screen*). Opened from there it has no browser around it. (Where a browser does not let a page take the screen, as on an iPhone, the page has no full screen button.)
 
 ## Settings
@@ -48,7 +48,7 @@ The pictures themselves are only read: the deck never changes or moves them, and
 
 | Setting | What it is |
 |---|---|
-| Picture folders | The folders whose pictures are shown, one on each line. The folders in a folder are part of it. Each is written as a full path, a path relative to the app's folder, from the home folder with a leading `~`, or with `$VAR` from the environment. Under the box, each folder is listed with where it is on this computer and how many pictures it holds, or with what is wrong with it. |
+| Picture folders | The folders whose pictures are shown, one on each line. The folders in a folder are part of it. Each is written as a full path, a path relative to the app's folder, from the home folder with a leading `~`, or with `$VAR` from the environment. A space in a path needs no quotes; a path that is in quotes, as a shell wants it, is read without them. Under the box, each folder is listed with where it is on this computer and how many pictures it holds, or with what is wrong with it. |
 | Time per picture | How long a picture is shown: an amount in seconds, minutes or hours, from one second to 24 hours. 10 seconds until it is set. It is kept in seconds (`secondsPerPicture`, a whole number of them) and shown in the largest unit that it is a whole number of: 120 minutes come back as 2 hours, and 1.5 hours as 90 minutes. |
 | Order | *Shuffled* (as it is until set): an order of chance, in which every picture comes once before any comes again, and a new round does not open with the picture that ended the last. Otherwise folder by folder, in the order of the names (`IMG_9` before `IMG_10`), a folder's own pictures before those of the folders in it. |
 
@@ -58,7 +58,7 @@ The pictures themselves are only read: the deck never changes or moves them, and
 - **A folder is taken once:** not twice, and not one that is inside another of the folders, whose pictures would then come twice as often.
 - **A folder has to be there when it is set.** Save refuses one that does not exist or cannot be read, and says which.
 
-The settings are kept in a small file, per computer: `data/deck.settings.<computer>.json` in the app's folder, or the file that `DECK_SETTINGS` names. It can also be written by hand, while the deck runs:
+The settings are kept in a small file, per computer: `data/deck.settings.<computer>.json` in the app's folder, or the file that `DECK_SETTINGS` names. It can also be written by hand, while Digital Deck runs:
 
 ```json
 {
@@ -68,15 +68,15 @@ The settings are kept in a small file, per computer: `data/deck.settings.<comput
 }
 ```
 
-A file that holds something that cannot be a setting is an error: the deck does not start on it, and says what is wrong.
+A file that holds something that cannot be a setting is an error: Digital Deck does not start on it, and says what is wrong.
 
 ## HEIC and RAW: pictures a browser cannot show
 
-A browser shows neither HEIC pictures (a phone's) nor RAW pictures (a camera's: `.dng`, `.cr2`, `.cr3`, `.nef`, `.arw`, `.raf`, `.orf`, `.rw2` and more; the list is `KINDS` in `src/converters.js`). The deck shows a JPEG copy of them, which a tool of the computer makes. Without such a tool the pictures of that kind are passed over, as other files are.
+A browser shows neither HEIC pictures (a phone's) nor RAW pictures (a camera's: `.dng`, `.cr2`, `.cr3`, `.nef`, `.arw`, `.raf`, `.orf`, `.rw2` and more; the list is `KINDS` in `src/converters.js`). Digital Deck shows a JPEG copy of them, which a tool of the computer makes. Without such a tool the pictures of that kind are passed over, as other files are.
 
 **What has to be installed**
 
-| The deck runs | HEIC | RAW |
+| Digital Deck runs | HEIC | RAW |
 |---|---|---|
 | on a Mac (`npm start`) | nothing: `sips` is part of macOS | nothing: `sips` |
 | on Linux (`npm start`) | `sudo apt install imagemagick libheif-plugin-libde265` | `sudo apt install imagemagick` |
@@ -89,34 +89,34 @@ A browser shows neither HEIC pictures (a phone's) nor RAW pictures (a camera's: 
 - **Homebrew is not needed on a Mac.** An ImageMagick from `brew install imagemagick` is found too, but only after `sips`; and LibRaw is not among what Homebrew builds it with, so it would not convert RAW.
 - **In Docker, what is installed on the server does not count:** a container sees none of the server's programs. The image has ImageMagick with its parts for HEIC and RAW (`docker/deck.Dockerfile`).
 
-**How the tools are found.** The deck looks for `sips`, then `magick` (ImageMagick 7), then `convert` (ImageMagick 6) among the programs of the computer (the `PATH`), and takes for each kind the first that is seen to convert it:
+**How the tools are found.** Digital Deck looks for `sips`, then `magick` (ImageMagick 7), then `convert` (ImageMagick 6) among the programs of the computer (the `PATH`), and takes for each kind the first that is seen to convert it:
 
-- *HEIC:* the tool converts a small HEIC picture that the deck has with it (`src/heic-sample.heic`). What a tool lists as readable is not taken for it, for the reason above.
+- *HEIC:* the tool converts a small HEIC picture that Digital Deck has with it (`src/heic-sample.heic`). What a tool lists as readable is not taken for it, for the reason above.
 - *RAW:* the tool says so itself: `sips` lists the kinds it reads; ImageMagick says that it was built with LibRaw, and lists the formats.
 
-The Settings page shows, under *Other kinds of picture*, which tool converts each kind, or what the kind takes on this computer. The tools are looked for again every minute, so one that is installed while the deck runs is found without starting the deck anew.
+The Settings page shows, under *Other kinds of picture*, which tool converts each kind, or what the kind takes on this computer. The tools are looked for again every minute, so one that is installed while Digital Deck runs is found without starting it anew.
 
 **How a picture is converted**
 
 - **When it is first asked for**, by a page that is about to show it. The picture before it stays on the screen meanwhile: about a second for a RAW picture on a fast computer, longer on a small one, and much less for HEIC.
 - **One picture at a time**, also when several screens ask at once: converting a RAW picture takes a good deal of memory for as long as it lasts.
 - **The copy is the picture whole**, at JPEG quality 90, turned the way it was taken.
-- **Into a temporary folder of the deck's own** (`deck-…` in the computer's temporary folder, or in the one that `TMPDIR` names), which is made when the deck starts and taken away when it stops. Nothing is written beside the pictures.
+- **Into a temporary folder of Digital Deck's own** (`deck-…` in the computer's temporary folder, or in the one that `TMPDIR` names), which is made when Digital Deck starts and taken away when it stops. Nothing is written beside the pictures.
 - **At most 256 MB of copies are kept;** beyond that the ones longest unused go, and are made again when their picture comes round. A picture that has changed gets a new copy.
-- **A picture that cannot be converted** (a camera too new for the tool, a file that is damaged) is passed over by the page, and the deck's log says which and why.
+- **A picture that cannot be converted** (a camera too new for the tool, a file that is damaged) is passed over by the page, and Digital Deck's log says which and why.
 
 ## Who can reach it
 
 - `npm start` answers on this computer only (`127.0.0.1`). `DECK_HOST` names another address to listen on (`0.0.0.0` for all of them), `PORT` another port.
-- **The deck has no login.** Whoever can reach its address sees the pictures, and can set which folders are shown: any folder the deck's user can read. Of those folders it gives out pictures only, never other files. Put it on a network at home and nowhere else.
+- **Digital Deck has no login.** Whoever can reach its address sees the pictures, and can set which folders are shown: any folder that the user it runs as can read. Of those folders it gives out pictures only, never other files. Put it on a network at home and nowhere else.
 
-## Deck on a server
+## Digital Deck on a server
 
-The deck can run on a server at home (with Docker) and be opened from any screen in a browser. The code is in the image. Outside it are the pictures, which the container can read and not change, and one folder for the settings file:
+Digital Deck can run on a server at home (with Docker) and be opened from any screen in a browser. The code is in the image. Outside it are the pictures, which the container can read and not change, and one folder for the settings file:
 
 ```
 /home/you/Pictures/        the pictures; in the container it is /pictures (read only)
-/home/you/deck/            the settings folder; in the container it is /data
+/home/you/digital-deck/    the settings folder; in the container it is /data
   deck.settings.json       the server's settings, written from the Settings page
 ```
 
@@ -125,18 +125,18 @@ All that Docker needs is in the folder `docker/`: `deck.Dockerfile` (Node, pinne
 On the server:
 
 ```
-git clone <this repository> deck
-cd deck/docker
+git clone <this repository> digital-deck
+cd digital-deck/docker
 cp .env.example .env             # then fill it in, see below (ls -la shows the file: its name starts with a dot)
-mkdir -p /home/you/deck          # the settings folder: it has to be there, and be yours
+mkdir -p /home/you/digital-deck  # the settings folder: it has to be there, and be yours
 sudo docker compose up -d --build
-sudo docker compose logs deck    # "Deck: http://0.0.0.0:3300"
+sudo docker compose logs deck    # "Digital Deck: http://0.0.0.0:3300"
 ```
 
 What goes into `.env`:
 
 ```
-DECK_DIR=/home/you/deck
+DECK_DIR=/home/you/digital-deck
 DECK_PICTURES=/home/you/Pictures
 DECK_UID=1002
 DECK_GID=1002
@@ -144,9 +144,9 @@ DECK_GID=1002
 
 - `DECK_DIR` is the folder for the settings file.
 - `DECK_PICTURES` is the folder the pictures are in.
-- `DECK_UID` and `DECK_GID` are the numbers of the user the deck runs as: one that can read the pictures and write in `DECK_DIR`. `id` shows your own (`uid=1002(you) gid=1002(you)`), and `ls -ln` shows those of the pictures in the third and fourth column. They can be left out when both are 1000.
+- `DECK_UID` and `DECK_GID` are the numbers of the user Digital Deck runs as: one that can read the pictures and write in `DECK_DIR`. `id` shows your own (`uid=1002(you) gid=1002(you)`), and `ls -ln` shows those of the pictures in the third and fourth column. They can be left out when both are 1000.
 
-Then the deck is at `http://<the server>:3300/` from the network at home, and its settings at `http://<the server>:3300/settings`.
+Then Digital Deck is at `http://<the server>:3300/` from the network at home, and its settings at `http://<the server>:3300/settings`.
 
 - **Set the picture folders once, under Settings, as the container sees them:** `/pictures` for all of it, or one line for each folder in it that is wanted (`/pictures/Holiday`, `/pictures/Family 2026`).
 - **Picture folders elsewhere on the server.** The container sees only what is handed to it. For a folder that is not in `DECK_PICTURES`, write a file `compose.override.yaml` beside `compose.yaml` (Docker reads it by itself; it is not in git), run `sudo docker compose up -d` again, and add the folder under Settings by the name it has in the container (`/pictures-scans`):
@@ -157,9 +157,9 @@ Then the deck is at `http://<the server>:3300/` from the network at home, and it
         - "/mnt/disk2/Scans:/pictures-scans:ro"
   ```
 - **The address stays.** It is the server's name and the port. The port is `DECK_PORT` in `.env` (3300 when left out); a restart, a rebuilt container or a new version does not change it.
-- **Who can reach it.** The deck has no login (see above). `compose.yaml` publishes the port on all of the server's addresses, which is right for a network at home and nowhere else. With Tailscale on the server, publish it on the Tailscale address only (see the comment in `compose.yaml`).
+- **Who can reach it.** Digital Deck has no login (see above). `compose.yaml` publishes the port on all of the server's addresses, which is right for a network at home and nowhere else. With Tailscale on the server, publish it on the Tailscale address only (see the comment in `compose.yaml`).
 - **The user it runs as.** The container runs as the user said in `.env`, and reads and writes as that user does on the server. Docker makes no user of its own for this.
-- **It does not start without its settings folder.** When `DECK_DIR` is not there, Docker makes it, as root, and the deck cannot write in it: it stops with "Deck did not start. /data cannot be written to …" in the log, and Docker tries again until the folder is the deck's user's (`sudo chown 1002:1002 /home/you/deck`).
+- **It does not start without its settings folder.** When `DECK_DIR` is not there, Docker makes it, as root, and Digital Deck cannot write in it: it stops with "Digital Deck did not start. /data cannot be written to …" in the log, and Docker tries again until the folder belongs to the user Digital Deck runs as (`sudo chown 1002:1002 /home/you/digital-deck`).
 - **`sudo`, or the docker group.** Docker's commands need root: without `sudo` they end with "permission denied while trying to connect to the docker API". `sudo usermod -aG docker <you>` (and logging in again) does away with the `sudo`, but whoever is in that group has root on the server in all but name.
 - **Converted pictures are kept in memory.** The container can write nowhere but in the settings folder and in its temporary folder, which is in memory: the JPEG copies of HEIC and RAW pictures are there, at most 256 MB of them, and gone when the container stops.
 - **A new version.** On the server: `git pull`, then `sudo docker compose up -d --build` again. The screens that show the deck load it anew by themselves within a minute.
@@ -167,7 +167,7 @@ Then the deck is at `http://<the server>:3300/` from the network at home, and it
 ## The code
 
 ```
-src/main.js            starts the deck: checks the settings file, then listens
+src/main.js            starts Digital Deck: checks the settings file, then listens
 src/config.js          what the environment says: the settings file, the address, the port
 src/server.js          the two pages and what they ask for (/api/deck, /api/picture, /api/settings, /api/version)
 src/deck-settings.js   the settings: what each may hold, the folders as they are on this computer, the deck made of them
@@ -176,6 +176,6 @@ src/converters.js      the tools that convert HEIC and RAW pictures: which there
 src/http.js            the HTTP plumbing; with paths.js, settings-file.js and validation.js
 public/index.html      the deck (deck.js; the order of the pictures is sequence.js)
 public/settings.html   Settings (settings.js; a time written in seconds, minutes or hours is duration.js)
-docker/                the deck on a server
+docker/                Digital Deck on a server
 tools/check-pages.mjs  looks at the pages in a headless Chrome
 ```

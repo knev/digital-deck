@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Settings · Deck</title>
+<title>Settings · Digital Deck</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 <script type="module" src="/settings.js"></script>
@@ -19,14 +19,14 @@
     <section class="split">
       <div class="about">
         <h2>Picture folders</h2>
-        <p class="muted">The folders whose pictures the deck shows, with those of the folders in them. One folder on each line. This setting is of this computer only.</p>
+        <p class="muted">The folders whose pictures Digital Deck shows, with those of the folders in them. One folder on each line. This setting is of this computer only.</p>
       </div>
       <div class="fields">
         <label>Folders <textarea id="picture-dirs" class="field path" rows="4" autocomplete="off" spellcheck="false" disabled></textarea></label>
         <div class="hints">
           <!-- Where each folder is on this computer and how many pictures it holds, or what is wrong with it. -->
           <ul id="folders-where" class="where small" role="status"></ul>
-          <p class="hint small">A full path, a path relative to the app's folder, ~ for your home folder, or $VAR from the environment.</p>
+          <p class="hint small">A full path, a path relative to the app's folder, ~ for your home folder, or $VAR from the environment. A space in a path needs no quotes; a path that is in quotes is read without them.</p>
           <p id="counted" class="hint small"></p>
         </div>
         <div id="folders-buttons"></div>
@@ -38,7 +38,7 @@
     <section class="split">
       <div class="about">
         <h2>Other kinds of picture</h2>
-        <p class="muted">A browser cannot show HEIC pictures (a phone's) or RAW pictures (a camera's). The deck shows a JPEG copy of them, which a tool of this computer makes when a picture is first asked for. The pictures themselves are not changed.</p>
+        <p class="muted">A browser cannot show HEIC pictures (a phone's) or RAW pictures (a camera's). Digital Deck shows a JPEG copy of them, which a tool of this computer makes when a picture is first asked for. The pictures themselves are not changed.</p>
       </div>
       <div class="fields">
         <!-- Each kind with the tool that converts it here, or with what it takes. -->

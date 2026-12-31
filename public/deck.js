@@ -1,4 +1,4 @@
-// The deck: shows the pictures one after the other, on the one page. The address of the
+// The page of the deck: shows the pictures one after the other, on the one page. The address of the
 // page stays as it is: a picture is changed in the page, and what is changed under
 // Settings reaches a page that is open without it being loaded from anywhere else.
 import { $, api } from '/ui.js';

@@ -1,5 +1,5 @@
-# The deck on a server at home; all that Docker needs is in this folder.
-# From here: docker compose up -d --build   (see "Deck on a server" in the README)
+# Digital Deck on a server at home; all that Docker needs is in this folder.
+# From here: docker compose up -d --build   (see "Digital Deck on a server" in the README)
 # What Docker calls this set of containers (it would take the folder's name, "docker").
 name: deck
 services:
@@ -10,9 +10,9 @@ services:
       dockerfile: docker/deck.Dockerfile
     image: deck:local
     restart: unless-stopped
-    # The address of the deck is the server's name and this port: it stays as it is through
+    # The address of Digital Deck is the server's name and this port: it stays as it is through
     # every restart and every new version, so a screen that shows the deck finds it again.
-    # The deck has no login: whoever can reach this port sees the pictures and can change
+    # Digital Deck has no login: whoever can reach this port sees the pictures and can change
     # the settings. This publishes it on all of the server's addresses, for the network at
     # home. To keep it to one address (the server's Tailscale address, say), write it in
     # front: "100.x.y.z:3300:3300".
@@ -23,21 +23,21 @@ services:
       # are kept outside the container, so that they are still there after it is made anew.
       DECK_SETTINGS: /data/deck.settings.json
     volumes:
-      # The folder the deck keeps its settings file in: the one place it can write to.
+      # The folder Digital Deck keeps its settings file in: the one place it can write to.
       # Where that is on the server, is said as DECK_DIR in the file .env beside this one.
-      - "${DECK_DIR:?Write DECK_DIR=<a folder for the settings of the deck> into docker/.env}:/data"
-      # The pictures: a folder of the server (DECK_PICTURES in .env), which the deck reads
+      - "${DECK_DIR:?Write DECK_DIR=<a folder for the settings of Digital Deck> into docker/.env}:/data"
+      # The pictures: a folder of the server (DECK_PICTURES in .env), which Digital Deck reads
       # and cannot change. In the container it is /pictures, and that is how it is written
       # under Settings: /pictures for all of it, or the folders in it that are wanted
       # (/pictures/Holiday). Picture folders that are elsewhere on the server are added in
       # a file compose.override.yaml beside this one (see the README).
       - "${DECK_PICTURES:?Write DECK_PICTURES=<the folder the pictures are in> into docker/.env}:/pictures:ro"
-    # The deck reads the pictures and writes its settings as this user of the server
+    # Digital Deck reads the pictures and writes its settings as this user of the server
     # (id -u and id -g there; set DECK_UID and DECK_GID in .env when they are not 1000).
     user: "${DECK_UID:-1000}:${DECK_GID:-1000}"
     # The container can write to the settings folder above, and to its temporary folder,
     # which is kept in memory and gone with the container: the JPEG copies of the pictures
-    # that are converted (HEIC, RAW) are there. The deck keeps at most 256 MB of them.
+    # that are converted (HEIC, RAW) are there. Digital Deck keeps at most 256 MB of them.
     read_only: true
     tmpfs:
       - /tmp

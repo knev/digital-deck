@@ -3,6 +3,6 @@ node_modules/
 data/
 # What is set for Docker on one server (see docker/.env.example)
 docker/.env
-# More picture folders for Docker on one server (see "Deck on a server" in the README)
+# More picture folders for Docker on one server (see "Digital Deck on a server" in the README)
 docker/compose.override.yaml
 .DS_Store

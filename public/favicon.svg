@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- The deck's icon: two pictures, one lying on the other; the one on top is whole, of
+  <!-- Digital Deck's icon: two pictures, one lying on the other; the one on top is whole, of
        the one under it only its edge shows. It has no background: the pictures are blue
        where the browser is light, and white where it is dark. It is drawn on a grid of
        16 by 16 (4 units a cell), the size of a browser tab's icon, so that the pixels of
