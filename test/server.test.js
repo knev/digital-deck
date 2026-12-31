@@ -187,7 +187,11 @@ test('POST /personal/api/excluded leaves a picture out of the deck, and DELETE /
   assert.deepEqual((await getJson('/personal/api/showing'))[1].pictures.map((each) => each.file), [fileOfC]);
   assert.deepEqual(await get(A), [200, 'image/jpeg', 'the picture holiday/a.jpg']);
   assert.deepEqual((await getJson('/personal/api/settings'))[1].excluded, excluded);
+  // It is on the list at the top of its picture folder, and not in the settings file.
+  assert.deepEqual(JSON.parse(readFileSync(join(root, 'holiday', '.digital-deck-excluded'), 'utf8')), ['a.jpg']);
+  assert.equal(readFileSync(join(root, 'settings.json'), 'utf8').includes('excluded'), false);
   assert.deepEqual(await send('DELETE', '/personal/api/excluded', { file: fileOfA }), [200, { excluded: [] }]);
+  assert.equal(existsSync(join(root, 'holiday', '.digital-deck-excluded')), false);
   assert.equal((await getJson('/personal/api/deck'))[1].pictures.includes(A), true);
   assert.deepEqual((await getJson('/personal/api/showing'))[1].pictures.map((each) => each.file), [fileOfA, fileOfC]);
 });

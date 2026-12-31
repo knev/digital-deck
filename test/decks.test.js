@@ -55,23 +55,50 @@ test('each deck has settings of its own, kept under its name', async () => {
   } });
   assert.deepEqual(await decks.get('personal').settings.deck(), { pictures: [{ folder: 0, path: 'a.jpg' }], secondsPerPicture: 30, shuffle: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
   assert.deepEqual(await decks.get('work').settings.deck(), { pictures: [{ folder: 0, path: 'b.jpg' }], secondsPerPicture: 10, shuffle: false, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
-  // What is excluded in one is still shown in another that has the same folder.
+});
+
+test('what is excluded is kept in the picture folder, not with a deck: it is excluded in every deck that shows the folder, and included again in all of them', async () => {
+  const { decks, root, path } = computer({ files: ['holiday/a.jpg', 'office/b.jpg'] });
+  decks.add('personal');
+  decks.add('work');
+  await decks.get('personal').settings.set({ pictureDirs: ['holiday'] });
   await decks.get('work').settings.set({ pictureDirs: ['office', 'holiday'] });
   await decks.get('personal').settings.exclude(join(root, 'holiday', 'a.jpg'));
   assert.deepEqual((await decks.get('personal').settings.deck()).pictures, []);
-  assert.equal((await decks.get('work').settings.deck()).pictures.length, 2);
+  assert.deepEqual((await decks.get('work').settings.deck()).pictures, [{ folder: 0, path: 'b.jpg' }]);
+  assert.deepEqual(await decks.get('work').settings.excluded(), [{ file: join(root, 'holiday', 'a.jpg'), folder: 1, path: 'a.jpg' }]);
+  assert.deepEqual(written(path), { decks: { personal: { pictureDirs: ['holiday'] }, work: { pictureDirs: ['office', 'holiday'] } } });
+  await decks.get('work').settings.include(join(root, 'holiday', 'a.jpg'));
+  assert.deepEqual((await decks.get('personal').settings.deck()).pictures, [{ folder: 0, path: 'a.jpg' }]);
 });
 
-test('each deck counts by itself what is changed of it', async () => {
-  const { root, decks } = computer({ files: ['holiday/a.jpg'] });
+test('each deck counts by itself what is set of it', async () => {
+  const { decks } = computer({ files: ['holiday/a.jpg'] });
   decks.add('personal');
   decks.add('work');
   const [personal, work] = [decks.get('personal').changes.count(), decks.get('work').changes.count()];
   await decks.get('personal').settings.set({ pictureDirs: ['holiday'] });
   assert.equal(decks.get('personal').changes.count(), personal + 1);
-  await decks.get('personal').settings.exclude(join(root, 'holiday', 'a.jpg'));
-  assert.equal(decks.get('personal').changes.count(), personal + 2);
   assert.equal(decks.get('work').changes.count(), work);
+});
+
+test('a picture that is excluded, included again or deleted is so in every deck that shows it: each deck counts it as a change', async () => {
+  const { root, decks } = computer({ files: ['holiday/a.jpg'] });
+  decks.add('personal');
+  decks.add('work');
+  await decks.get('personal').settings.set({ pictureDirs: ['holiday'] });
+  await decks.get('work').settings.set({ pictureDirs: ['holiday'] });
+  const counts = () => [decks.get('personal').changes.count(), decks.get('work').changes.count()];
+  const [personal, work] = counts();
+  await decks.get('personal').settings.exclude(join(root, 'holiday', 'a.jpg'));
+  assert.deepEqual(counts(), [personal + 1, work + 1]);
+  await decks.get('work').settings.include(join(root, 'holiday', 'a.jpg'));
+  assert.deepEqual(counts(), [personal + 2, work + 2]);
+  await decks.get('work').settings.discard(join(root, 'holiday', 'a.jpg'));
+  assert.deepEqual(counts(), [personal + 3, work + 3]);
+  // What was refused is no change, for none of them.
+  await assert.rejects(decks.get('work').settings.include(join(root, 'holiday', 'a.jpg')));
+  assert.deepEqual(counts(), [personal + 3, work + 3]);
 });
 
 test('every deck looks into the folders from the same place: the home folder, or the one that is named', async () => {
@@ -306,7 +333,7 @@ test('a deck that is renamed is at its new name with all that was set of it, in 
   await decks.rename('personal', 'home');
   assert.deepEqual(decks.names(), ['home', 'work', 'guests']);
   assert.equal(decks.get('personal'), null);
-  assert.deepEqual(written(path).decks.home, { pictureDirs: ['holiday/**'], secondsPerPicture: 30, excluded: [join(root, 'holiday', 'a.jpg')] });
+  assert.deepEqual(written(path).decks.home, { pictureDirs: ['holiday/**'], secondsPerPicture: 30 });
   assert.deepEqual(await decks.get('home').settings.deck(), { pictures: [{ folder: 0, path: 'day 2/b.jpg' }], secondsPerPicture: 30, shuffle: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
   // The other decks are as they were, and what is set from now on is set of the deck at its new name.
   assert.deepEqual(written(path).decks.work, { pictureDirs: ['office'] });

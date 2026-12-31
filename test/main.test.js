@@ -100,6 +100,16 @@ test('Digital Deck does not start on a settings file of the time before there we
   assert.deepEqual(JSON.parse(readFileSync(settingsPath, 'utf8')), { pictureDirs: ['test'], secondsPerPicture: 42 });
 });
 
+test('Digital Deck does not start on a settings file that still names excluded pictures, as before they were kept in the picture folders, and says how to move them', async () => {
+  const settingsPath = settingsWith({ personal: { excluded: ['/pictures/a.jpg'] } });
+  const deck = start(settingsPath);
+  assert.equal(await deck.exited, 1);
+  assert.match(deck.output(), /^Digital Deck did not start\. The deck personal in the settings file .*settings\.json still names excluded pictures.*node src\/move-excluded\.js/m);
+  assert.doesNotMatch(deck.output(), /at .*\.js:\d+/);
+  // The file is as it was: nothing is made of it.
+  assert.deepEqual(JSON.parse(readFileSync(settingsPath, 'utf8')), { decks: { personal: { excluded: ['/pictures/a.jpg'] } } });
+});
+
 test('Digital Deck does not start when the folder its settings file is to be in is not there', async () => {
   const settingsPath = join(dir(), 'gone', 'settings.json');
   const deck = start(settingsPath);

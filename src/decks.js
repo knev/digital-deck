@@ -107,9 +107,12 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
     }
     if (!open.has(name)) {
       const foldersAllowed = (folders) => alone(name, folders, pinOf(name) !== null);
-      // What is changed of the deck is counted, for the pages that show it.
+      // What is changed of the deck is counted, for the pages that show it. A picture
+      // that is excluded, included again or deleted is so in its folder, for every deck
+      // that shows it: each of them counts that.
       const changes = openChanges();
-      open.set(name, { name, settings: openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters, foldersAllowed, changed: changes.mark, browseFrom }), shown: openShown(), changes });
+      const picturesChanged = () => { for (const each of open.values()) each.changes.mark(); };
+      open.set(name, { name, settings: openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters, foldersAllowed, changed: changes.mark, picturesChanged, browseFrom }), shown: openShown(), changes });
     }
     return open.get(name);
   }

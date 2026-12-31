@@ -8,7 +8,7 @@ It runs on Node.js (22.13 or newer) with no dependencies. Pictures of a kind tha
 |---|---|---|
 | `npm start` | http://127.0.0.1:3300 for the decks, and each deck at its name: http://127.0.0.1:3300/personal/ | the decks and their settings: of each the picture folders, the time per picture, the order (`data/deck.settings.<computer>.json`) |
 
-The pictures themselves are only read, with one exception that a person asks for: *Delete* on the Settings page moves a picture's file out of the way, into a hidden folder of its picture folder (see [Pictures that are excluded or deleted](#pictures-that-are-excluded-or-deleted)). Nothing is ever erased or changed.
+The pictures themselves are only read. Two things that a person asks for on the Settings page write in a picture folder, and neither changes a picture: *Exclude* keeps the list of the excluded pictures at the top of the folder, in a hidden file, and *Delete* moves a picture's file out of the way, into a hidden folder there (see [Pictures that are excluded or deleted](#pictures-that-are-excluded-or-deleted)). Nothing is ever erased or changed.
 
 `npm test` runs the tests. The tests do not run the pages' scripts; `npm run check:pages` does: it opens the pages of Digital Deck, which has to be running, in a headless Chrome and reports a script that threw, an error on the console or a request that failed. It only looks, and clicks what changes nothing.
 
@@ -18,8 +18,8 @@ One Digital Deck shows several decks, so that there is no need to run it more th
 
 - **`/` is the page of the decks:** it lists them, adds one, renames one and takes one away. A new deck has no folders yet; they are set on its Settings page. The address of a deck, in the list, opens the deck in a tab of its own.
 - **A deck is at its name:** `/personal/` shows its pictures and `/personal/settings` is its Settings page. The name is part of the address, so it is small letters, digits and dashes, 32 at most, starting with a letter or a digit. `api` is not a name: it is an address of Digital Deck itself.
-- **Each deck has its own** picture folders, time per picture, order, excluded pictures, and its own list of what its screens showed last.
-- **All decks share** the tools that convert pictures and the copies they make, and the pictures on the disk: two decks may show the same folder. A picture that is excluded in one deck is still shown in the other; one that is *deleted* is moved away, and so is gone from both.
+- **Each deck has its own** picture folders, time per picture, order, and its own list of what its screens showed last.
+- **All decks share** the tools that convert pictures and the copies they make, and the pictures on the disk: two decks may show the same folder. Which pictures are excluded is kept in the picture folder, not with a deck: a picture that is excluded in one deck is excluded in every deck that shows its folder. One that is *deleted* is moved away, and so is gone from all of them.
 - **Renaming a deck** gives it another address, as its name is its address: a screen that shows it has to be given the new one, and the old one answers that there is no such deck. All that was set of the deck stays, and what its screens showed is kept.
 - **Removing a deck** takes its settings away, after a question. The pictures and their folders are not touched.
 - **`/personal` without the `/` at its end** leads to `/personal/`.
@@ -35,12 +35,12 @@ One Digital Deck shows several decks, so that there is no need to run it more th
 **What changes elsewhere reaches a page that is open.** Every two seconds the page asks whether something of the deck was changed, which costs nothing to answer, and when it was, asks what there is to show; once a minute it asks that anyway, which has the folders looked through. So, without anyone touching the screen:
 
 - what was changed under Settings is taken up within seconds (the picture that shows stays for its time, and shuffled, the round goes on);
-- a picture that is excluded or deleted while it shows gives way within seconds, to the one that came after it (shuffled, to another);
+- a picture that is excluded or deleted while it shows gives way within seconds, to the one that came after it (shuffled, to another), on the screens of every deck that shows it;
 - pictures that were put into a folder, or taken out of it, are in the deck or out of it within a minute;
 - when another version of the app runs, the page loads itself anew, from the same address;
 - while the app does not answer (it is being restarted), the page stays as it is and asks again.
 
-**When there is nothing to show, the page says why**, with a link to Settings: no folders are set yet, or there are no pictures in them, or a folder that was set is not there (not synced yet, not mounted, a disk that is off), or cannot be read. A folder with a problem stops the deck as a whole: the pictures of the other folders are not shown as if they were all of it. When the folder is back, so are the pictures.
+**When there is nothing to show, the page says why**, with a link to Settings: no folders are set yet, or there are no pictures in them, or a folder that was set is not there (not synced yet, not mounted, a disk that is off), or cannot be read, or has a list of excluded pictures that cannot be one. A folder with a problem stops the deck as a whole: the pictures of the other folders are not shown as if they were all of it. When the folder is back, so are the pictures.
 
 **The controls** show while the pointer moves or the screen is touched, and go, with the pointer, after three seconds:
 
@@ -89,15 +89,14 @@ The decks and their settings are kept in one small file, per computer: `data/dec
       "kenBurnsZoomPercent": 15,
       "kenBurnsHorizontalPixelsPerSecond": 12,
       "kenBurnsVerticalPixelsPerSecond": 0,
-      "shuffle": true,
-      "excluded": ["/Users/you/Pictures/Holiday/blurred.jpg"]
+      "shuffle": true
     },
     "work": {}
   }
 }
 ```
 
-A file that holds something that cannot be is an error: Digital Deck does not start on it, and says what is wrong and in which deck. That goes for a file of the time before there were several decks too, which has the settings of the one deck at its top: they have to be put under `"decks"`, by the name the deck is to have. Digital Deck does not do that by itself.
+A file that holds something that cannot be is an error: Digital Deck does not start on it, and says what is wrong and in which deck. That goes for a file of the time before there were several decks too, which has the settings of the one deck at its top: they have to be put under `"decks"`, by the name the deck is to have. Digital Deck does not do that by itself. And it goes for a file of the time when the excluded pictures of a deck were kept in it, under `"excluded"`: they are kept in the picture folders now, and `node src/move-excluded.js` moves them there (see [Pictures that are excluded or deleted](#pictures-that-are-excluded-or-deleted)).
 
 ## A PIN in front of a deck
 
@@ -151,16 +150,28 @@ A picture that should not come again is taken out from the Settings page, where 
 
 | Button | Does | Undone by |
 |---|---|---|
-| **Exclude** | The picture is left out of the deck from now on. Its file is not touched. It is put on the list of the excluded (`excluded` in the settings file, each picture as the file it is), which the Settings page shows under *Excluded pictures*: each by its file on one line (a long one with … in its middle), with *Open*, which shows the picture by itself in a new tab of the browser, under the file it is in full. There may be many: the list says how many, has the one excluded last first, and is no higher than ten rows and a half, a line of text each, the rest being scrolled to. | *Include*, beside the picture in that list |
+| **Exclude** | The picture is left out from now on. Its file is not touched. It is put on the list of the excluded pictures of its picture folder: the hidden file `.digital-deck-excluded` at the top of that folder, beside the folder of the deleted. The Settings page shows what is excluded under *Excluded pictures*: each by its file on one line (a long one with … in its middle), with *Open*, which shows the picture by itself in a new tab of the browser, under the file it is in full. There may be many: the list says how many, has the one excluded last first, and is no higher than ten rows and a half, a line of text each, the rest being scrolled to. | *Include*, beside the picture in that list |
 | **Delete** | After a question that shows the picture: its file is moved into the folder `.digital-deck-deleted` of its picture folder, under the path it had there (`Holiday/day 2/boat.png` becomes `Holiday/.digital-deck-deleted/day 2/boat.png`). Nothing is erased. | moving the file back by hand |
 
-- **The deleted folder is hidden** (its name starts with a dot), so what is in it is no picture of the folder: not shown, not counted, not to be had from the server. Empty it yourself when the pictures in it are really to go; Digital Deck never does.
+- **The list of the excluded is kept in the picture folder**, not in the settings: a small file that names each picture by its path in the folder, in the order they were excluded in. It can be written by hand, and a list that names nothing more is taken away.
+  ```json
+  [
+    "blurred.jpg",
+    "day 2/boat.png"
+  ]
+  ```
+- **What is excluded goes with the folder:** to another computer, to another place the folder is mounted at, into a copy of it. It is the same for every deck that shows the folder, and a folder that is taken out of a deck takes its list with it: set again, its pictures are excluded as they were.
+- **A list counts for the folder it is in.** In a picture folder that is meant with the folders in it (`/**`), a list at the top of one of those folders counts too, for the pictures in that folder: it was written when that folder was a picture folder by itself. Lists are looked for in a picture folder and in the folders in it, not above it: a deck that is given a folder *inside* the one it had (`~/Pictures/2024` after `~/Pictures/**`) does not see the list of the folder above, and shows what was excluded there.
+- **A list that cannot be one** (a file that was written by hand and holds something else) is a problem of its picture folder: the Settings page says so beside the folder, with the file, and the deck shows nothing until it is put right. Nothing is put on such a list or taken off it.
+- **The order under *Excluded pictures*** is that of the lists: the pictures of one folder as they were excluded, the folder whose list was written last first.
+- **The deleted folder is hidden** (its name starts with a dot), so what is in it is no picture of the folder: not shown, not counted, not to be had from the server. Empty it yourself when the pictures in it are really to go; Digital Deck never does. The list of the excluded is hidden too.
 - **Nothing among the deleted is written over.** A picture of the same name and path as one that was deleted before is refused, until that one is moved away.
 - **Only a picture of the folders that are set can be excluded or deleted:** not another file, not what is hidden, not what a link leads to.
 - **A screen that still shows the picture** goes on to the next within seconds: the one that came after it, or, shuffled, another.
-- **An excluded picture whose file is gone** (moved, renamed, its folder no longer set) stays on the list, marked as no picture of the folders any more, until it is taken off the list there.
-- **A folder that may only be read:** where the picture folder cannot be written to, Delete says so and leaves the picture where it is. That is how it is in Docker until the pictures are handed over writable (see [Digital Deck on a server](#digital-deck-on-a-server)), and how macOS may have it for the folders of the Photos library.
-- **Not for the Photos library.** Photos keeps its own record of every file in `Photos Library.photoslibrary`. A file that is moved away behind its back is a picture that Photos still lists and can no longer open. Exclude is the way there; delete such a picture in Photos.
+- **An excluded picture whose file is gone** (moved, renamed) stays on the list of its folder, marked as no picture of the folders any more, until it is taken off the list there.
+- **A folder that may only be read:** where the picture folder cannot be written to, Exclude and Delete say so, and nothing is changed. That is how it is in Docker where the pictures are handed over to be read only (see [Digital Deck on a server](#digital-deck-on-a-server)), and how macOS may have it for the folders of the Photos library. The lists that are in such a folder still count.
+- **Delete is not for the Photos library.** Photos keeps its own record of every file in `Photos Library.photoslibrary`. A file that is moved away behind its back is a picture that Photos still lists and can no longer open. Exclude is the way there: it adds its list to the folder and touches no picture. Delete such a picture in Photos.
+- **A settings file that still names excluded pictures.** They were kept in the settings file once, under `"excluded"` of each deck, each as the file it is. Digital Deck does not start on such a file, as those pictures would be shown again, and says what to run: `node src/move-excluded.js` (with Docker: `./compose run --rm deck node src/move-excluded.js`). That puts each picture on the list of its picture folder and takes it out of the settings file, and says what it did. A file that is in none of the picture folders of its deck, or in a folder that cannot be written to, is left in the settings file and named: take it out of the file by hand.
 
 ## HEIC and RAW: pictures a browser cannot show
 
@@ -200,14 +211,14 @@ The Settings page shows, under *Supported file types*, which tool converts each 
 ## Who can reach it
 
 - `npm start` answers on this computer only (`127.0.0.1`). `DECK_HOST` names another address to listen on (`0.0.0.0` for all of them), `PORT` another port. `DECK_BROWSE_FROM` names the folder that *Browse…* on a Settings page starts in, where that is not to be the home folder.
-- **Digital Deck has no login.** Whoever can reach its address can add a deck and set which folders it shows: any folder that the user Digital Deck runs as can read, except the folders of a deck with a PIN. Of those folders it gives out pictures only, never other files. *Browse…* on a Settings page tells the names of the folders that this user can look into, anywhere on the computer, and how many pictures each has: no file, and no name of one. Whoever can reach a deck can also exclude pictures in it, and delete them, which moves them into the hidden folder and erases nothing. A deck with a PIN is reached only with that PIN, which is no more than it is said to be above. Put Digital Deck on a network at home and nowhere else.
+- **Digital Deck has no login.** Whoever can reach its address can add a deck and set which folders it shows: any folder that the user Digital Deck runs as can read, except the folders of a deck with a PIN. Of those folders it gives out pictures only, never other files. *Browse…* on a Settings page tells the names of the folders that this user can look into, anywhere on the computer, and how many pictures each has: no file, and no name of one. Whoever can reach a deck can also exclude pictures in it, which writes the list of the excluded in their folder, and delete them, which moves them into the hidden folder and erases nothing. A deck with a PIN is reached only with that PIN, which is no more than it is said to be above. Put Digital Deck on a network at home and nowhere else.
 
 ## Digital Deck on a server
 
-Digital Deck can run on a server at home (with Docker) and be opened from any screen in a browser. The code is in the image. Outside it are the pictures, which the container can read and not change, and one folder for the settings file:
+Digital Deck can run on a server at home (with Docker) and be opened from any screen in a browser. The code is in the image. Outside it are the pictures and one folder for the settings file:
 
 ```
-/home/you/Pictures/                the pictures; in the container it is /pictures (read only)
+/home/you/Pictures/                the pictures; in the container it is /pictures
 /home/you/.config/digital-deck/    the settings folder; in the container it is /data
   deck.settings.json               the server's settings, written from the Settings page
 ```
@@ -229,7 +240,7 @@ cp .env.example .env             # then name the pictures in it, see below (ls -
 - **The user Digital Deck runs as** is the one who calls it. Through `sudo` that is the one who called `sudo`, not root: `sudo` is for Docker, not for Digital Deck. (Docker itself sees only root then.) It is root only when it is root who calls, which is for pictures that are root's.
 - **The folder for the settings** is that user's: `digital-deck` in their configuration folder, `~/.config/digital-deck` (in `$XDG_CONFIG_HOME`, where that is set). When it is not there, `./compose` makes it, as that user. (Docker would make it as root, and every folder on the way to it: Digital Deck could not write in it.)
 
-One user says it all, then: Digital Deck reads the pictures as that user, and its settings are theirs. `.env` names another user, or another folder, where it is to be another.
+One user says it all, then: Digital Deck reads the pictures as that user, writes in their folders as that user (the list of the excluded, the folder of the deleted), and its settings are theirs. `.env` names another user, or another folder, where it is to be another.
 
 What goes into `.env`:
 
@@ -248,34 +259,34 @@ DECK_PORT=3300
 ```
 
 - `DECK_PICTURES` is the folder the pictures are in. In the container it is `/pictures`.
-- `DECK_PICTURES_1`, `DECK_PICTURES_2` and `DECK_PICTURES_3` are up to three more folders of pictures, elsewhere on the server. In the container they are `/pictures-1`, `/pictures-2` and `/pictures-3`, read only as `/pictures` is. Those that are not needed are left out: in the container such a one is an empty folder.
-- `DECK_UID` and `DECK_GID` are the numbers of the user Digital Deck runs as, where that is not to be the one who calls `./compose`: the user whose pictures they are, who has to be able to read them. `id -u them` and `id -g them` show the numbers, and `ls -ln` shows those of the pictures in the third and fourth column; 0 and 0 are root. Pictures of several users are shown where this one user can read them all.
+- `DECK_PICTURES_1`, `DECK_PICTURES_2` and `DECK_PICTURES_3` are up to three more folders of pictures, elsewhere on the server. In the container they are `/pictures-1`, `/pictures-2` and `/pictures-3`, handed over as `/pictures` is. Those that are not needed are left out: in the container such a one is an empty folder.
+- `DECK_UID` and `DECK_GID` are the numbers of the user Digital Deck runs as, where that is not to be the one who calls `./compose`: the user whose pictures they are, who has to be able to read them, and to write in their folders for Exclude and Delete to work. `id -u them` and `id -g them` show the numbers, and `ls -ln` shows those of the pictures in the third and fourth column; 0 and 0 are root. Pictures of several users are shown where this one user can read them all.
 - `DECK_DIR` is the folder for the settings file, where it is not to be `digital-deck` in the configuration folder of that user. It is needed where the server has no home folder for the user that `DECK_UID` names: `./compose` says so. A folder that is named and is not there is made as well, as that user.
 - `DECK_PORT` is the port Digital Deck is reached at on the server. It can be left out when that is 3300. For another one, write it here (`DECK_PORT=8080`) and run `./compose up -d` again: Digital Deck is then at `http://<the server>:8080/`. In the container Digital Deck listens on 3300 whatever is written here (`PORT=3300` in `deck.Dockerfile`, which is not for changing): `compose.yaml` publishes that port of the container as `DECK_PORT` of the server (`"${DECK_PORT:-3300}:3300"`).
 
 Then Digital Deck is at `http://<the server>:3300/` from the network at home: the page of the decks. Add a deck there, `personal` say; it is at `http://<the server>:3300/personal/`, and its settings at `http://<the server>:3300/personal/settings`.
 
 - **Set the picture folders of a deck once, on its Settings page, as the container sees them:** `/pictures/**` for all of it, or one line for each folder in it that is wanted (`/pictures/Holiday` for the pictures in that folder, `/pictures/Family 2026/**` for those in the folders in it as well). *Browse…* on the Settings page starts in `/pictures`, which is what `DECK_PICTURES` is in the container, and shows the folders that are there.
-- **Delete needs pictures that can be written to.** The container is handed the pictures to read only, so Delete answers that the picture could not be moved, and Exclude is what there is. To have Delete, hand the pictures over writable in `compose.override.yaml` (the same file as below; this line takes the place of the one in `compose.yaml`), and run `./compose up -d` again:
+- **Exclude and Delete write in the picture folders.** Exclude keeps the list of the excluded at the top of the picture folder, and Delete moves the file into a hidden folder there. So the container is handed the pictures to write to, and the user Digital Deck runs as has to be able to write in those folders. No picture is changed. To hand the pictures over to be read only, say so in `compose.override.yaml` (the same file as below; this line takes the place of the one in `compose.yaml`), and run `./compose up -d` again. Exclude and Delete then answer that it could not be done; the lists that are in the folders still count.
   ```yaml
   services:
     deck:
       volumes:
-        - "${DECK_PICTURES}:/pictures"
+        - "${DECK_PICTURES}:/pictures:ro"
   ```
 - **Picture folders elsewhere on the server.** The container sees only what is handed to it. A folder that is not in `DECK_PICTURES` is named in `.env` as `DECK_PICTURES_1`, `DECK_PICTURES_2` or `DECK_PICTURES_3`: run `./compose up -d` again, and add it under Settings by the name it has in the container (`/pictures-1/**`). In *Browse…*, which starts in `/pictures`, it is one *Up* away, beside `pictures`. For more than three, write a file `compose.override.yaml` beside `compose.yaml` (Docker reads it by itself; it is not in git), run `./compose up -d` again, and add the folder under Settings by the name it is given there (`/pictures-scans`):
   ```yaml
   services:
     deck:
       volumes:
-        - "/mnt/disk2/Scans:/pictures-scans:ro"
+        - "/mnt/disk2/Scans:/pictures-scans"
   ```
 - **The address stays.** It is the server's name and the port. The port is `DECK_PORT` in `.env` (3300 when left out); a restart, a rebuilt container or a new version does not change it.
 - **Who can reach it.** Digital Deck has no login, and a PIN is only in front of the deck it is set on (see above). `compose.yaml` publishes the port on all of the server's addresses, which is right for a network at home and nowhere else. With Tailscale on the server, publish it on the Tailscale address only: write that address in front of the port in `compose.yaml`, `"100.x.y.z:${DECK_PORT:-3300}:3300"` (see the comment there).
 - **The user it runs as.** The container runs as the user that `./compose` tells Docker, and reads and writes as that user does on the server. Docker makes no user of its own for this.
 - **`docker compose` by itself.** It is `./compose` that tells Docker the settings folder and the user. `docker compose` without it stops with "Start Digital Deck with ./compose …", also for `logs` and `down`: so that Digital Deck is not started with another folder than the one it has its settings in. Where `.env` names `DECK_DIR`, `docker compose` goes on as it did: as the user 1000 unless `.env` names `DECK_UID` and `DECK_GID`, and with a folder that has to be there and be that user's. (Docker makes a folder that is not there as root, and Digital Deck stops with "Digital Deck did not start. /data cannot be written to …" in the log, until the folder is that user's.)
 - **`sudo`, or the docker group.** Docker's commands need root: without `sudo` they end with "permission denied while trying to connect to the docker API". So it is `sudo ./compose …` there, which does not make Digital Deck run as root: it runs as the one who called `sudo`. `sudo usermod -aG docker <you>` (and logging in again) does away with the `sudo`, but whoever is in that group has root on the server in all but name.
-- **Converted pictures are kept in memory.** The container can write nowhere but in the settings folder and in its temporary folder, which is in memory: the JPEG copies of HEIC and RAW pictures are there, at most 256 MB of them, and gone when the container stops.
+- **Converted pictures are kept in memory.** The container can write nowhere but in the picture folders, in the settings folder and in its temporary folder, which is in memory: the JPEG copies of HEIC and RAW pictures are there, at most 256 MB of them, and gone when the container stops.
 - **A new version.** On the server: `git pull`, then `./compose up -d --build` again. The screens that show the deck load it anew by themselves within seconds.
 
 ## The code
@@ -289,6 +300,8 @@ src/pins.js            what a PIN is, the key that the right PIN gives, and the 
 src/shown.js           what the screens showed last
 src/changes.js         how often a deck was changed, for the pages that show it to ask
 src/deck-settings.js   the settings of a deck: what each may hold, the folders as they are on this computer, the deck made of them, and excluding and deleting a picture
+src/excluded.js        the list of the excluded pictures that a picture folder keeps at its top
+src/move-excluded.js   run by hand, once: moves the excluded pictures that a settings file still names to the lists of their picture folders
 src/pictures.js        which files of a folder are pictures, and the file of one of them
 src/folders.js         the folders in a folder, for a picture folder to be chosen by going to it
 src/converters.js      the tools that convert HEIC and RAW pictures: which there are, and the JPEG copies they make

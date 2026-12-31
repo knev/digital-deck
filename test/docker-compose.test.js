@@ -223,3 +223,18 @@ test('root does not make do with a user it knows nothing of: it says what to wri
   assert.match(output, /user 59999/);
   assert.equal(said, null);
 });
+
+// ---- What compose.yaml hands the container ----
+
+const composeFile = readFileSync(fileURLToPath(new URL('../docker/compose.yaml', import.meta.url)), 'utf8');
+
+test('the pictures are handed to the container to write to: Exclude keeps its list in the picture folder, and Delete moves the file there', () => {
+  const mounts = composeFile.split('\n').filter((line) => /^\s*- "\$\{DECK_PICTURES(_\d)?[:}]/.test(line));
+  assert.equal(mounts.length, 4, mounts.join('\n'));
+  for (const mount of mounts) assert.match(mount, /:\/pictures(-\d)?"$/, mount);
+});
+
+test('all else of the container may only be read, but for the settings folder and the temporary folder', () => {
+  assert.match(composeFile, /^\s*read_only: true$/m);
+  assert.match(composeFile, /:\/data"$/m);
+});

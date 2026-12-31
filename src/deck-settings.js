@@ -1,10 +1,12 @@
 // What is set about a deck on this computer: the folders the pictures are in, how long
-// each picture is shown, whether they are shuffled, and which pictures are left out. And
-// the deck that is made of it: the pictures of those folders, and the file of each.
+// each picture is shown, and whether they are shuffled. And the deck that is made of it:
+// the pictures of those folders that are not excluded, and the file of each. Which
+// pictures are excluded is kept in the picture folders themselves (see excluded.js).
 // Where the settings are kept is said by who opens them (see decks.js).
 import { lstatSync, statSync } from 'node:fs';
 import { mkdir, rename } from 'node:fs/promises';
 import { dirname, join, sep } from 'node:path';
+import { EXCLUDED_LIST, filesNamedBy, listsOver, putOnList, takeOffLists } from './excluded.js';
 import { foldersIn } from './folders.js';
 import { FileBody } from './http.js';
 import { resolveDir, withFoldersIn } from './paths.js';
@@ -53,14 +55,10 @@ const SETTINGS = {
     fits: (value) => typeof value === 'boolean',
     form: 'shuffle has to be true or false',
   },
-  // The pictures that are left out of the deck, each as the file it is on this computer.
-  // (They are put on the list and taken off it one at a time: see exclude and include.)
-  excluded: {
-    unset: [],
-    fits: (value) => Array.isArray(value) && value.every((each) => typeof each === 'string' && each !== ''),
-    form: 'The excluded pictures have to be a list of files',
-  },
 };
+// Until the excluded pictures were kept in the picture folders, they were a setting of
+// this name: a list of files.
+const EXCLUDED_BEFORE = 'excluded';
 
 // The folder that deleted pictures are moved into, in the picture folder they were in.
 // Its name starts with a dot, so what is in it is hidden: no picture of the folder.
@@ -77,11 +75,12 @@ export const SETTING_NAMES = Object.keys(SETTINGS);
 // resolved with. `converters` is what converts the pictures that a browser cannot show
 // (see converters.js). `foldersAllowed` is asked before folders are taken, with where
 // each is: it refuses, with a ValidationError, those that this deck may not have (see
-// decks.js, which knows of the other decks). `changed` is told each time something of the
-// deck was changed: a setting, or a picture that was excluded, taken in again or deleted.
-// `browseFrom` is the folder that looking for a folder starts in: the home folder, until
-// another is named.
-export function openDeckSettings({ settings, baseDir, homeDir, env, converters, foldersAllowed = () => {}, changed = () => {}, browseFrom = homeDir }) {
+// decks.js, which knows of the other decks). `changed` is told each time a setting of the
+// deck was changed, and `picturesChanged` each time a picture was excluded, taken in
+// again or deleted: that is so for whoever shows the folder, not for this deck alone.
+// (Where none is given, `changed` is told of that too.) `browseFrom` is the folder that
+// looking for a folder starts in: the home folder, until another is named.
+export function openDeckSettings({ settings, baseDir, homeDir, env, converters, foldersAllowed = () => {}, changed = () => {}, picturesChanged = changed, browseFrom = homeDir }) {
   const locate = (written) => resolveDir(written, { baseDir, homeDir, env });
 
   // The endings of the files that are pictures here now: those a browser shows, and those
@@ -90,20 +89,31 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
 
   // Every setting as the file has it, or as it is until it is set. A file that was written
   // by hand may hold what cannot be a setting: that is an error, not something to make do with.
-  const stored = () => Object.fromEntries(Object.entries(SETTINGS).map(([name, { unset, fits, form }]) => {
-    const written = settings.value(name);
-    if (written === undefined) return [name, unset];
-    if (!fits(written)) throw new Error(`${settings.where} has a ${name} that cannot be one. ${form}`);
-    return [name, written];
-  }));
+  function stored() {
+    // Excluded pictures that are still named here would be shown again, were they passed
+    // over. (A list that names none was left behind empty: there is nothing in it to lose.)
+    const before = settings.value(EXCLUDED_BEFORE);
+    if (before !== undefined && !(Array.isArray(before) && before.length === 0)) {
+      throw new Error(`${settings.where} still names excluded pictures, under "${EXCLUDED_BEFORE}". They are kept in the picture folders now, those of each folder in a list at its top (${EXCLUDED_LIST}). `
+        + 'Move them there with: node src/move-excluded.js (with Docker: ./compose run --rm deck node src/move-excluded.js). '
+        + `Or take "${EXCLUDED_BEFORE}" out of the file, to have those pictures shown again.`);
+    }
+    return Object.fromEntries(Object.entries(SETTINGS).map(([name, { unset, fits, form }]) => {
+      const written = settings.value(name);
+      if (written === undefined) return [name, unset];
+      if (!fits(written)) throw new Error(`${settings.where} has a ${name} that cannot be one. ${form}`);
+      return [name, written];
+    }));
+  }
 
   // Where a folder that was written is on this computer, and whether the folders in it
   // are meant too. A ValidationError when that cannot be told here.
   const place = (written) => ({ directory: locate(written), withFoldersIn: withFoldersIn(written) });
 
   // A folder as it was written: where that is on this computer, whether the folders in it
-  // are meant too, and the pictures in it (the files with one of `endings`); or the
-  // problem with it (it cannot be found here, is not there, cannot be read).
+  // are meant too, the pictures in it (the files with one of `endings`), and the lists
+  // that say which of them are excluded; or the problem with it (it cannot be found here,
+  // is not there, cannot be read, or has a list of excluded pictures that cannot be one).
   async function look(written, endings) {
     let at;
     try {
@@ -115,8 +125,10 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
     const withProblem = (problem) => ({ written, ...at, pictures: null, problem });
     if (!isDirectory(at.directory)) return withProblem(`The folder ${at.directory} does not exist`);
     try {
-      return { written, ...at, pictures: await picturesIn(at.directory, endings, at), problem: null };
+      const pictures = await picturesIn(at.directory, endings, at);
+      return { written, ...at, pictures, lists: listsOver(at.directory, pictures, at), problem: null };
     } catch (error) {
+      if (error instanceof ValidationError) return withProblem(error.message);
       // What the file system refuses (no permission, a disk that is gone) has a code.
       if (typeof error.code !== 'string') throw error;
       return withProblem(`The folder ${at.directory} cannot be read: ${error.message}`);
@@ -130,9 +142,9 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
   // Of each of `files`, the picture that it is: the folder it is in (its place among the
   // folders) and its path in that folder, and whether it is excluded. A file that is no
   // picture of the folders that are set has neither a folder nor a path. The files come
-  // from a browser or from the settings file, and are not trusted to be pictures.
+  // from a browser, and are not trusted to be pictures.
   async function pictures(files) {
-    const { pictureDirs, excluded } = stored();
+    const { pictureDirs } = stored();
     const endings = await pictureEndings();
     // Where each folder is on this computer; null where that cannot be told.
     const places = pictureDirs.map((written) => {
@@ -144,15 +156,35 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
       }
     });
     return Promise.all(files.map(async (file) => {
-      const picture = { file, folder: null, path: null, excluded: excluded.includes(file) };
+      const picture = { file, folder: null, path: null, excluded: false };
       if (typeof file !== 'string') return picture;
       for (const [folder, at] of places.entries()) {
         if (at === null || !file.startsWith(at.directory + sep)) continue;
         const path = file.slice(at.directory.length + 1).split(sep).join('/');
-        if (await pictureAt(at.directory, path, endings, at) !== null) return { ...picture, folder, path };
+        if (await pictureAt(at.directory, path, endings, at) !== null) return { file, folder, path, excluded: filesNamedBy(listsOver(at.directory, [path], at)).includes(file) };
       }
       return picture;
     }));
+  }
+
+  // The excluded pictures of `folders` (each as `look` tells it): every file that a list
+  // names, with where it is among the folders (nowhere, when it is no picture of its
+  // folder: not there any more, or in a folder of it that is not meant). They come in the
+  // order they were excluded in, as far as that is known: the lists by when they were
+  // written, the pictures of a list as it has them. A file that two lists name comes once.
+  function excludedOf(folders) {
+    const lists = folders.flatMap((folder, index) => (folder.lists ?? []).map((list) => ({ list, folder: index })))
+      .sort((a, b) => a.list.writtenMs - b.list.writtenMs);
+    const picturesOf = folders.map((folder) => new Set(folder.pictures ?? []));
+    const named = new Map();
+    for (const { list, folder } of lists) {
+      for (const file of filesNamedBy([list])) {
+        const path = file.slice(folders[folder].directory.length + 1).split(sep).join('/');
+        named.delete(file);
+        named.set(file, picturesOf[folder].has(path) ? { file, folder, path } : { file, folder: null, path: null });
+      }
+    }
+    return [...named.values()];
   }
 
   // The settings as the Settings page shows them: each folder with where it is on this
@@ -162,12 +194,12 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
   // shown), what converts the kinds of picture that a browser cannot show, and the name
   // of the folder that deleted pictures are moved into.
   async function describe() {
-    const { pictureDirs, excluded, ...others } = stored();
+    const { pictureDirs, ...others } = stored();
     const folders = await lookAtAll(pictureDirs);
     return {
-      pictureDirs: folders.map((folder) => ({ ...folder, pictures: folder.pictures?.length ?? null })),
+      pictureDirs: folders.map(({ lists, ...folder }) => ({ ...folder, pictures: folder.pictures?.length ?? null })),
       ...others,
-      excluded: (await pictures(excluded)).map(({ file, folder, path }) => ({ file, folder, path })),
+      excluded: excludedOf(folders),
       pictureEndings: await pictureEndings(),
       converters: await converters.status(),
       deletedDir: DELETED_DIR,
@@ -219,10 +251,10 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
   // shown. A folder with a problem stops it all: the pictures of the others are not shown
   // as if they were the deck.
   async function deck() {
-    const { pictureDirs, excluded, ...others } = stored();
+    const { pictureDirs, ...others } = stored();
     const folders = await lookAtAll(pictureDirs);
-    for (const folder of folders) if (folder.problem) invalid(`${folder.problem}. Choose the picture folders under Settings.`);
-    const leftOut = new Set(excluded);
+    for (const folder of folders) if (folder.problem) invalid(`${folder.problem}. See the picture folders under Settings.`);
+    const leftOut = new Set(folders.flatMap((folder) => filesNamedBy(folder.lists)));
     const shown = (folder) => folder.pictures.filter((path) => !leftOut.has(join(folder.directory, ...path.split('/'))));
     return { pictures: folders.flatMap((folder, index) => shown(folder).map((path) => ({ folder: index, path }))), ...others };
   }
@@ -253,18 +285,36 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
     return found;
   }
 
-  // Leaves the picture at `file` out of the deck from now on. Its file is left alone.
+  // Leaves the picture at `file` out from now on: it is put on the list of the excluded
+  // of its picture folder, at the top of that folder. Its file is left alone.
   async function exclude(file) {
-    const { excluded } = await pictureOfTheFolders(file);
-    if (!excluded) settings.change({ excluded: [...stored().excluded, file] });
+    const { folder, path: at, excluded } = await pictureOfTheFolders(file);
+    if (excluded) return;
+    const directory = locate(stored().pictureDirs[folder]);
+    try {
+      putOnList(directory, at);
+    } catch (error) {
+      // What the file system refuses (a folder that may only be read) has a code.
+      if (typeof error.code !== 'string') throw error;
+      invalid(`${file} could not be excluded: the list of the excluded pictures of its folder, ${join(directory, EXCLUDED_LIST)}, could not be written: ${error.message}`);
+    }
   }
 
-  // Takes `file` off the list of the excluded: the picture is of the deck again. (A file
-  // that is not there any more is taken off the list the same way.)
+  // Takes `file` off those of `lists` that name it, and says whether one did.
+  function offTheLists(lists, file) {
+    try {
+      return takeOffLists(lists, file);
+    } catch (error) {
+      if (typeof error.code !== 'string') throw error;
+      return invalid(`${file} could not be taken off the list of the excluded pictures of its folder: ${error.message}`);
+    }
+  }
+
+  // Takes `file` off every list of the picture folders that names it: the picture is of
+  // the deck again. (A file that is not there any more is taken off the same way.)
   async function include(file) {
-    const { excluded } = stored();
-    if (!excluded.includes(file)) invalid(`${file} is not excluded`);
-    settings.change({ excluded: excluded.filter((each) => each !== file) });
+    const lists = (await lookAtAll(stored().pictureDirs)).flatMap((folder) => folder.lists ?? []);
+    if (!offTheLists(lists, file)) invalid(`${file} is not excluded`);
   }
 
   // Deletes the picture at `file` as far as the deck goes: the file is moved out of the
@@ -272,9 +322,12 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
   // Nothing is erased, and nothing among the deleted is written over. Gives where the file
   // is now.
   async function discard(file) {
-    const { folder, path: at, excluded } = await pictureOfTheFolders(file);
-    const to = join(locate(stored().pictureDirs[folder]), DELETED_DIR, ...at.split('/'));
+    const { folder, path: at } = await pictureOfTheFolders(file);
+    const { directory, ...which } = place(stored().pictureDirs[folder]);
+    const to = join(directory, DELETED_DIR, ...at.split('/'));
     if (lstatSync(to, { throwIfNoEntry: false })) invalid(`${file} is among the deleted already, as ${to}: move that one away first`);
+    // The lists that count for it are looked for while it is still a picture of its folder.
+    const lists = listsOver(directory, [at], which);
     try {
       await mkdir(dirname(to), { recursive: true });
       await rename(file, to);
@@ -284,7 +337,7 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
       invalid(`${file} could not be moved to ${to}: ${error.message}`);
     }
     // It is no longer there to be excluded.
-    if (excluded) await include(file);
+    offTheLists(lists, file);
     return to;
   }
 
@@ -293,10 +346,11 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
   // starts in, where none is named. The pictures counted are those of this deck.
   const lookInto = async (written) => foldersIn(written === '' ? browseFrom : written, await pictureEndings());
 
-  // What changes the deck says so once it is done (and not when it was refused).
-  const telling = (change) => async (...given) => {
+  // What changes the deck says so once it is done (and not when it was refused), to
+  // whoever is to be told of it (`tell`).
+  const telling = (change, tell) => async (...given) => {
     const done = await change(...given);
-    changed();
+    tell();
     return done;
   };
 
@@ -305,14 +359,16 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
     values: stored,
     places,
     describe,
-    set: telling(set),
+    set: telling(set, changed),
     deck,
     pictures,
+    // The pictures that are excluded now, in the order they were excluded in.
+    excluded: async () => excludedOf(await lookAtAll(stored().pictureDirs)),
     fileOf,
     picture,
     foldersIn: lookInto,
-    exclude: telling(exclude),
-    include: telling(include),
-    discard: telling(discard),
+    exclude: telling(exclude, picturesChanged),
+    include: telling(include, picturesChanged),
+    discard: telling(discard, picturesChanged),
   };
 }

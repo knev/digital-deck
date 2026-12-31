@@ -27,33 +27,36 @@ services:
       # Where Browse on the Settings page starts: the pictures, as they are in the container.
       DECK_BROWSE_FROM: /pictures
     volumes:
-      # The folder Digital Deck keeps its settings file in: the one place it can write to.
-      # Where that is on the server is DECK_DIR, which ./compose says: digital-deck in the
-      # configuration folder of the user Digital Deck runs as (~/.config/digital-deck),
-      # unless the file .env beside this one names another.
+      # The folder Digital Deck keeps its settings file in. Where that is on the server is
+      # DECK_DIR, which ./compose says: digital-deck in the configuration folder of the
+      # user Digital Deck runs as (~/.config/digital-deck), unless the file .env beside
+      # this one names another.
       - "${DECK_DIR:?Start Digital Deck with ./compose in the place of docker compose (./compose up -d --build), which sees to the folder for its settings; or write DECK_DIR=<that folder> into docker/.env}:/data"
-      # The pictures: a folder of the server (DECK_PICTURES in .env), which Digital Deck reads
-      # and cannot change. In the container it is /pictures, and that is how it is written
-      # under Settings: /pictures/** for all of it, or the folders in it that are wanted
-      # (/pictures/Holiday).
-      # As the pictures cannot be changed, Delete on the Settings page cannot move one out
-      # of the way, and says so; the README says how to hand the pictures over writable.
-      - "${DECK_PICTURES:?Write DECK_PICTURES=<the folder the pictures are in> into docker/.env}:/pictures:ro"
+      # The pictures: a folder of the server (DECK_PICTURES in .env). In the container it is
+      # /pictures, and that is how it is written under Settings: /pictures/** for all of
+      # it, or the folders in it that are wanted (/pictures/Holiday).
+      # Digital Deck writes to it for two things that a person asks for on the Settings
+      # page, and changes no picture: Exclude keeps the list of the excluded pictures of a
+      # picture folder at the top of that folder (.digital-deck-excluded), and Delete moves
+      # a picture into a hidden folder there (.digital-deck-deleted). The README says how
+      # to hand the pictures over to be read only, which is to do without the two.
+      - "${DECK_PICTURES:?Write DECK_PICTURES=<the folder the pictures are in> into docker/.env}:/pictures"
       # Up to three more folders of pictures, elsewhere on the server: DECK_PICTURES_1,
       # DECK_PICTURES_2 and DECK_PICTURES_3 in .env. In the container they are /pictures-1,
       # /pictures-2 and /pictures-3, beside /pictures. One that is not named in .env is the
       # empty folder no-pictures of this folder: Docker has no way to leave a line out.
-      # (For more than three, or for one that is to be written to, there is the file
+      # (For more than three, or for one that is to be read only, there is the file
       # compose.override.yaml beside this one: see the README.)
-      - "${DECK_PICTURES_1:-./no-pictures}:/pictures-1:ro"
-      - "${DECK_PICTURES_2:-./no-pictures}:/pictures-2:ro"
-      - "${DECK_PICTURES_3:-./no-pictures}:/pictures-3:ro"
-    # Digital Deck reads the pictures and writes its settings as this user of the server.
+      - "${DECK_PICTURES_1:-./no-pictures}:/pictures-1"
+      - "${DECK_PICTURES_2:-./no-pictures}:/pictures-2"
+      - "${DECK_PICTURES_3:-./no-pictures}:/pictures-3"
+    # Digital Deck reads the pictures, writes in their folders what is said above, and
+    # writes its settings, as this user of the server.
     # ./compose says who: the one who called it (through sudo, the one who called sudo),
     # unless .env names another (DECK_UID and DECK_GID: id -u and id -g of that user).
     # (Without ./compose, it is the user 1000 where .env names none.)
     user: "${DECK_UID:-1000}:${DECK_GID:-1000}"
-    # The container can write to the settings folder above, and to its temporary folder,
+    # Beside the folders above, the container can write to its temporary folder alone,
     # which is kept in memory and gone with the container: the JPEG copies of the pictures
     # that are converted (HEIC, RAW) are there. Digital Deck keeps at most 256 MB of them.
     read_only: true

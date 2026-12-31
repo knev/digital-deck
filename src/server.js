@@ -89,7 +89,7 @@ export function createServer({ decks, version }) {
   // The settings as the Settings page is given them: with whether the deck has a PIN, never the PIN.
   const described = ({ excluded, ...others }, { name, withAddress }) => ({ ...others, excluded: excluded.map(withAddress), hasPin: decks.locked(name) });
   // The pictures of a deck that are excluded now.
-  const excludedOf = async ({ settings, withAddress }) => ({ excluded: (await settings.pictures(settings.values().excluded)).map(withAddress) });
+  const excludedOf = async ({ settings, withAddress }) => ({ excluded: (await settings.excluded()).map(withAddress) });
 
   const routes = {
     // The pages ask for it again and again: with another version the page of a deck loads itself anew.
