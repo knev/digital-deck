@@ -85,9 +85,13 @@ async function act(work) {
 // The excluded pictures, each by its file alone: there may be many, and a picture is a
 // press on Open away. One that is not a picture of the folders any more cannot be opened.
 function showExcluded({ excluded }) {
-  $('excluded').replaceChildren(...excluded.map((picture) => (picture.picture === null
+  // They are kept in the order they were excluded in: the one excluded last comes first
+  // here, at the top of a list that is only a few rows high.
+  $('excluded').replaceChildren(...[...excluded].reverse().map((picture) => (picture.picture === null
     ? pictureRow(picture, 'This file is not a picture of the folders any more.', [button('secondary', 'Take off the list', () => include(picture))], { drawn: false })
     : pictureRow(picture, null, [openIt(picture), button('secondary', 'Include', () => include(picture))], { drawn: false }))));
+  $('excluded-count').textContent = excluded.length === 1 ? '1 picture is excluded.' : `${excluded.length} pictures are excluded, the one excluded last first.`;
+  $('excluded-count').hidden = excluded.length === 0;
   $('excluded-none').hidden = excluded.length > 0;
 }
 

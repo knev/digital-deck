@@ -92,6 +92,12 @@ main > .version { margin: 0; padding: 4px 24px 24px; text-align: right; }
 .pictures { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
 .pictures:empty { display: none; }
 .pictures > li { display: flex; align-items: center; gap: 12px; }
+/* A list that may be long (the excluded pictures) is no higher than eight rows and half
+   of the ninth, which says that there are more: the rest is scrolled to. (The room
+   around it is for the mark of the button that has the focus, which would be cut off.) */
+.pictures.scrolls { max-height: 368px; overflow-y: auto; padding: 3px; margin: -3px; }
+/* (A row keeps its height where there are more than fit.) */
+.pictures.scrolls > li { flex: none; }
 /* A picture drawn small, whole, on black as on the screen. */
 .thumb { flex: none; width: 96px; height: 64px; border-radius: 4px; background: #000; object-fit: contain; }
 /* What a picture looks like, as a thing to press on: it opens the picture. */

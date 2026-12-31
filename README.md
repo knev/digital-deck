@@ -151,7 +151,7 @@ A picture that should not come again is taken out from the Settings page, where 
 
 | Button | Does | Undone by |
 |---|---|---|
-| **Exclude** | The picture is left out of the deck from now on. Its file is not touched. It is put on the list of the excluded (`excluded` in the settings file, each picture as the file it is), which the Settings page shows under *Excluded pictures*: each by its file on one line (a long one with … in its middle), with *Open*, which shows the picture by itself in a new tab of the browser, under the file it is in full. | *Include*, beside the picture in that list |
+| **Exclude** | The picture is left out of the deck from now on. Its file is not touched. It is put on the list of the excluded (`excluded` in the settings file, each picture as the file it is), which the Settings page shows under *Excluded pictures*: each by its file on one line (a long one with … in its middle), with *Open*, which shows the picture by itself in a new tab of the browser, under the file it is in full. There may be many: the list says how many, has the one excluded last first, and is no higher than eight rows and a half, the rest being scrolled to. | *Include*, beside the picture in that list |
 | **Delete** | After a question that shows the picture: its file is moved into the folder `.digital-deck-deleted` of its picture folder, under the path it had there (`Holiday/day 2/boat.png` becomes `Holiday/.digital-deck-deleted/day 2/boat.png`). Nothing is erased. | moving the file back by hand |
 
 - **The deleted folder is hidden** (its name starts with a dot), so what is in it is no picture of the folder: not shown, not counted, not to be had from the server. Empty it yourself when the pictures in it are really to go; Digital Deck never does.

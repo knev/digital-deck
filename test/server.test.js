@@ -324,11 +324,23 @@ test('a picture under On screen is opened by a press on what it looks like: the 
 test('under On screen a picture is listed as an excluded one is: its file on one line, and its buttons at the right edge', async () => {
   const page = (await get('/personal/settings'))[2];
   // Both lists are as wide as there is room, which puts the buttons at the right edge.
-  for (const list of ['shown', 'excluded']) assert.match(page, new RegExp(`<div class="fields wide">\\s*<ul id="${list}" class="pictures"></ul>`), list);
+  // (Over the list of the excluded is how many there are.)
+  for (const list of ['shown', 'excluded']) assert.match(page, new RegExp(`<div class="fields wide">\\s*(<p [^>]*></p>\\s*)?<ul id="${list}" class="pictures[^"]*"></ul>`), list);
   // A file is on one line in a list, its middle giving way where there is no room: there is no other way to list one.
   const script = (await get('/settings.js'))[2];
   assert.match(script, /const what = \[onOneLine\(picture\.file\)\];/);
   assert.doesNotMatch(script, /wrapped/);
+});
+
+test('the list of the excluded pictures is no higher than a few rows, however many there are: the rest is scrolled to, the one excluded last comes first, and how many there are is said', async () => {
+  const page = (await get('/personal/settings'))[2];
+  assert.match(page, /<p id="excluded-count" class="hint small" hidden><\/p>\s*<ul id="excluded" class="pictures scrolls"><\/ul>/);
+  // What the screens showed last is a few pictures at the most: that list is as high as it is.
+  assert.match(page, /<ul id="shown" class="pictures"><\/ul>/);
+  assert.match((await get('/style.css'))[2], /\.pictures\.scrolls \{[^}]*max-height: \d+px;[^}]*overflow-y: auto;/);
+  const script = (await get('/settings.js'))[2];
+  assert.match(script, /\[\.\.\.excluded\]\.reverse\(\)/);
+  assert.match(script, /\$\('excluded-count'\)\.textContent = /);
 });
 
 // ---- Several decks, each at its own address ----
