@@ -1,4 +1,8 @@
 :root { --ink: #1c1b22; --muted: #5f5e68; --line: #dddbd8; --accent: #2a12b3; }
+/* Measures that more than one thing is laid out by: how far apart the fields of a section
+   are, how high the buttons of a row are, how wide a picture is drawn small, and how wide
+   and how far apart the controls of the pictures are. */
+:root { --fields-gap: 20px; --tools-high: 32px; --thumb-wide: 96px; --control-wide: 40px; --control-gap: 8px; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; font-family: Inter, system-ui, sans-serif; color: var(--ink); background: #f4f3f1; display: flex; flex-wrap: wrap; min-height: 100vh; }
@@ -38,7 +42,16 @@ h1.one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .about h2 { margin-bottom: 12px; }
 .about p { margin: 0; font-size: 13px; line-height: 1.5; }
 .about p + p { margin-top: 10px; }
-.fields { flex: 3 1 320px; min-width: 0; max-width: 620px; display: flex; flex-direction: column; gap: 20px; }
+/* A section whose title is level with the first row of its fields, a row of buttons: the
+   title is as high as that row, its words in the middle of it, and as far from what is
+   said under it as the row is from what is under the row. So what is said of the section
+   starts where the second row does (under On screen: at the top of the first picture). */
+.split.level .about h2 { display: flex; align-items: center; min-height: var(--tools-high); margin-bottom: var(--fields-gap); }
+/* (It is the letters that start there: the room that a line has over its letters is taken
+   off the first line, down to the top of a capital. A browser that does not know how
+   leaves the room, and the letters are a few pixels lower.) */
+.split.level .about h2 + p { text-box: trim-start cap alphabetic; }
+.fields { flex: 3 1 320px; min-width: 0; max-width: 620px; display: flex; flex-direction: column; gap: var(--fields-gap); }
 /* Fields that take all the room there is beside what they are about. */
 .fields.wide { max-width: none; }
 label { display: flex; flex-direction: column; gap: 8px; font-size: 15px; font-weight: 500; }
@@ -90,7 +103,7 @@ label.beside { flex-direction: row; align-items: center; gap: 8px; font-weight: 
 .primary, .secondary, .link { white-space: nowrap; }
 .row-tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .row-tools.start { justify-content: flex-start; }
-.row-tools .secondary { height: 32px; font-size: 13px; }
+.row-tools .secondary { height: var(--tools-high); font-size: 13px; }
 .row-tools .saved-mark { flex: none; margin: 0 0 0 4px; white-space: nowrap; font-size: 12px; }
 /* A switch: it is stored as it is flipped. */
 .check { flex-direction: row; align-items: center; gap: 10px; }
@@ -124,7 +137,7 @@ label.beside { flex-direction: row; align-items: center; gap: 8px; font-weight: 
 .pictures.compact .link { padding: 0; color: var(--ink); font-size: 13px; text-decoration: none; cursor: pointer; }
 .pictures.compact .link:hover { text-decoration: underline; }
 /* A picture drawn small, whole, on black as on the screen. */
-.thumb { flex: none; width: 96px; height: 64px; border-radius: 4px; background: #000; object-fit: contain; }
+.thumb { flex: none; width: var(--thumb-wide); height: 64px; border-radius: 4px; background: #000; object-fit: contain; }
 /* What a picture looks like, as a thing to press on: it opens the picture. */
 .thumb-link { flex: none; display: block; line-height: 0; border-radius: 4px; }
 .thumb-link:hover .thumb, .thumb-link:focus-visible .thumb { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -132,9 +145,12 @@ label.beside { flex-direction: row; align-items: center; gap: 8px; font-weight: 
 .thumb.gone { display: flex; align-items: center; justify-content: center; background: #eceae7; color: var(--muted); font-size: 20px; }
 .pictures .what { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 /* The controls of the pictures under Settings: the buttons of the screen, drawn the same,
-   as buttons of this page. The one for pause stands out while the pictures are held. */
-.picture-controls { display: flex; gap: 8px; }
-.picture-controls .secondary { display: flex; align-items: center; justify-content: center; width: 44px; padding: 0; color: var(--ink); }
+   as buttons of this page. The one for pause stands out while the pictures are held.
+   They are over the pictures that were shown, drawn small, the middle one (pause) over
+   the middle of a picture: the three are wider than a picture, and begin half of that to
+   the left of it. */
+.picture-controls { display: flex; gap: var(--control-gap); margin-left: calc((var(--thumb-wide) - 3 * var(--control-wide) - 2 * var(--control-gap)) / 2); }
+.picture-controls .secondary { display: flex; align-items: center; justify-content: center; width: var(--control-wide); padding: 0; color: var(--ink); }
 .picture-controls .secondary svg { width: 18px; height: 18px; }
 .picture-controls .secondary[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: #fff; }
 .picture-tools { flex: none; display: flex; gap: 8px; }

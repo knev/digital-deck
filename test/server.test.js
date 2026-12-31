@@ -850,6 +850,23 @@ test('the page of a deck follows the controls of the deck: it holds its picture 
   assert.match(deck, /controls\.next\.onclick = \(\) => go\('next'\);/);
 });
 
+test('under On screen, the title is on a row with the controls of the pictures, what is said of the section starts where the first picture does, and pause is over the middle of that picture', async () => {
+  const page = (await get('/personal/settings'))[2];
+  // The section says that its title is level with the first row of its fields.
+  assert.match(page, /<section class="split level">\s*<div class="about">\s*<h2>On screen<\/h2>/);
+  const style = (await get('/style.css'))[2];
+  // The title is as high as that row, and as far from what is under it as the row is from the pictures: each measure is said once.
+  assert.match(style, /\.split\.level \.about h2 \{[^}]*min-height: var\(--tools-high\);[^}]*margin-bottom: var\(--fields-gap\);/);
+  assert.match(style, /\.fields \{[^}]*gap: var\(--fields-gap\);/);
+  assert.match(style, /\.row-tools \.secondary \{[^}]*height: var\(--tools-high\);/);
+  // It is the letters that start there, not the room over the first line: that room is taken off, down to the top of a capital.
+  assert.match(style, /\.split\.level \.about h2 \+ p \{[^}]*text-box: trim-start cap alphabetic;/);
+  // The three buttons are moved to the left by half of what they are wider than a small picture: the middle one is over its middle.
+  assert.match(style, /\.picture-controls \{[^}]*gap: var\(--control-gap\);[^}]*margin-left: calc\(\(var\(--thumb-wide\) - 3 \* var\(--control-wide\) - 2 \* var\(--control-gap\)\) \/ 2\);/);
+  assert.match(style, /\.picture-controls \.secondary \{[^}]*width: var\(--control-wide\);/);
+  assert.match(style, /\.thumb \{[^}]*width: var\(--thumb-wide\);/);
+});
+
 test('under On screen, the Settings page has the controls of the pictures, over the pictures that were shown last: they are pressed for the screens that show the deck', async () => {
   const page = (await get('/personal/settings'))[2];
   const section = page.slice(page.indexOf('<h2>On screen</h2>'), page.indexOf('<h2>Excluded pictures</h2>'));
