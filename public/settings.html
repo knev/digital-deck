@@ -40,8 +40,12 @@
         <p class="muted">How long each picture is shown before the next one comes.</p>
       </div>
       <div class="fields">
-        <label>Seconds <input id="seconds" class="field seconds" type="number" min="1" max="86400" step="1" inputmode="numeric" disabled></label>
-        <div id="seconds-buttons"></div>
+        <!-- An amount and its unit, side by side: seconds, minutes or hours. -->
+        <div class="row">
+          <label>Time <input id="time-amount" class="field amount" type="number" min="0" step="any" inputmode="decimal" disabled></label>
+          <select id="time-unit" class="field unit" aria-label="Unit of the time" disabled></select>
+        </div>
+        <div id="time-buttons"></div>
       </div>
     </section>
   </form>

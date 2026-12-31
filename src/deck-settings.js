@@ -21,7 +21,7 @@ const SETTINGS = {
   secondsPerPicture: {
     unset: 10,
     fits: (value) => Number.isInteger(value) && value >= 1 && value <= 86400,
-    form: 'The time per picture has to be a whole number of seconds from 1 to 86400',
+    form: 'The time per picture has to be a whole number of seconds from 1 to 86400 (24 hours)',
   },
   // Whether the pictures come in an order of chance, or in that of their folders and names.
   shuffle: {

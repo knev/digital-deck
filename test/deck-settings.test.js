@@ -68,7 +68,7 @@ test('the picture folders are a list of folders that are written out', async () 
 test('the time per picture is a whole number of seconds from 1 to 86400', async () => {
   const { settings } = computer();
   for (const secondsPerPicture of [0, 1.5, '10', 86401, null]) {
-    await assert.rejects(settings.set({ secondsPerPicture }), correctable(/whole number of seconds from 1 to 86400/), JSON.stringify(secondsPerPicture));
+    await assert.rejects(settings.set({ secondsPerPicture }), correctable(/whole number of seconds from 1 to 86400 \(24 hours\)/), JSON.stringify(secondsPerPicture));
   }
   assert.equal((await settings.set({ secondsPerPicture: 1 })).secondsPerPicture, 1);
   assert.equal((await settings.set({ secondsPerPicture: 86400 })).secondsPerPicture, 86400);

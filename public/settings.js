@@ -1,5 +1,6 @@
 // Settings: the picture folders, the time per picture, and the order of the pictures.
 import { $, el, api, showNotice, editThenSave, mountShell } from '/ui.js';
+import { UNITS, asAmount, asSeconds } from '/duration.js';
 
 const counted = (pictures) => (pictures === 0 ? 'no pictures' : pictures === 1 ? '1 picture' : `${pictures} pictures`);
 
@@ -20,7 +21,12 @@ function showFolders({ pictureDirs }) {
   if (pictureDirs.length === 0) $('folders-where').append(line('hint', 'No folder is set yet.'));
 }
 
-const showSeconds = ({ secondsPerPicture }) => { $('seconds').value = secondsPerPicture; };
+// The time in the unit that suits it: 600 seconds are shown as 10 minutes. (It is kept in seconds.)
+function showTime({ secondsPerPicture }) {
+  const { amount, unit } = asAmount(secondsPerPicture);
+  $('time-amount').value = amount;
+  $('time-unit').value = unit;
+}
 const showShuffle = ({ shuffle }) => { $('shuffle').checked = shuffle; };
 
 const change = (values) => api('PUT', '/api/settings', values);
@@ -31,7 +37,8 @@ mountShell('/settings');
 // A form is not sent anywhere: its setting is saved with its own button.
 for (const form of document.forms) form.onsubmit = (event) => event.preventDefault();
 $('folders-buttons').replaceWith(editThenSave([$('picture-dirs')], async () => showFolders(await change({ pictureDirs: foldersWritten() }))));
-$('seconds-buttons').replaceWith(editThenSave([$('seconds')], async () => showSeconds(await change({ secondsPerPicture: Number($('seconds').value) }))));
+$('time-unit').append(...UNITS.map(({ name }) => el('option', { value: name, textContent: name })));
+$('time-buttons').replaceWith(editThenSave([$('time-amount'), $('time-unit')], async () => showTime(await change({ secondsPerPicture: asSeconds(Number($('time-amount').value), $('time-unit').value) }))));
 // The switch is stored as it is flipped, and says so.
 $('shuffle').onchange = async () => {
   const asked = $('shuffle').checked;
@@ -51,7 +58,7 @@ async function start() {
     $('version').textContent = `Version ${(await api('GET', '/api/version')).version}`;
     const settings = await api('GET', '/api/settings');
     showFolders(settings);
-    showSeconds(settings);
+    showTime(settings);
     showShuffle(settings);
     $('counted').textContent = `A picture is a file whose name ends in ${settings.pictureEndings.map((ending) => `.${ending}`).join(', ')}. Hidden files and folders (their names start with a dot) are left out, and links are not followed.`;
   } catch (error) {

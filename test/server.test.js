@@ -58,7 +58,7 @@ test('every file that a page or a script of the app names is served', async () =
     assert.equal(status, 200, address);
     if (/html|javascript/.test(type)) toSee.push(...named(text));
   }
-  for (const address of ['/deck.js', '/sequence.js', '/settings.js', '/ui.js', '/style.css', '/favicon.svg', '/manifest.webmanifest']) assert.ok(seen.has(address), address);
+  for (const address of ['/deck.js', '/sequence.js', '/settings.js', '/duration.js', '/ui.js', '/style.css', '/favicon.svg', '/manifest.webmanifest']) assert.ok(seen.has(address), address);
 });
 
 test('GET /api/version says which version runs', async () => {

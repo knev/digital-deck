@@ -34,7 +34,10 @@ label { display: flex; flex-direction: column; gap: 8px; font-size: 15px; font-w
 .field:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .field:disabled { background: #eceae7; color: #55545b; box-shadow: none; cursor: not-allowed; }
 textarea.field { resize: vertical; line-height: 1.6; }
-.field.seconds { width: 8em; }
+/* Fields side by side: an amount and its unit. */
+.row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.field.amount { width: 8em; }
+.field.unit { width: auto; }
 .path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; overflow-wrap: anywhere; }
 /* Right under the field above them (the fields' gap is taken back), with a blank line between two. */
 .hints { margin-top: -14px; }

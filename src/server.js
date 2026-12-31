@@ -12,6 +12,7 @@ const STATIC = {
   '/sequence.js': own('../public/sequence.js'),
   '/settings': own('../public/settings.html'),
   '/settings.js': own('../public/settings.js'),
+  '/duration.js': own('../public/duration.js'),
   '/ui.js': own('../public/ui.js'),
   '/style.css': own('../public/style.css'),
   '/favicon.svg': own('../public/favicon.svg'),

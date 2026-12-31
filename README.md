@@ -49,7 +49,7 @@ The pictures themselves are only read: the deck never changes, moves or copies t
 | Setting | What it is |
 |---|---|
 | Picture folders | The folders whose pictures are shown, one on each line. The folders in a folder are part of it. Each is written as a full path, a path relative to the app's folder, from the home folder with a leading `~`, or with `$VAR` from the environment. Under the box, each folder is listed with where it is on this computer and how many pictures it holds, or with what is wrong with it. |
-| Time per picture | How long a picture is shown, in seconds: a whole number from 1 to 86400 (a day). 10 until it is set. |
+| Time per picture | How long a picture is shown: an amount in seconds, minutes or hours, from one second to 24 hours. 10 seconds until it is set. It is kept in seconds (`secondsPerPicture`, a whole number of them) and shown in the largest unit that it is a whole number of: 120 minutes come back as 2 hours, and 1.5 hours as 90 minutes. |
 | Order | *Shuffled* (as it is until set): an order of chance, in which every picture comes once before any comes again, and a new round does not open with the picture that ended the last. Otherwise folder by folder, in the order of the names (`IMG_9` before `IMG_10`), a folder's own pictures before those of the folders in it. |
 
 - **What a picture is:** a file whose name ends in one of the endings in `PICTURE_TYPES` (`src/pictures.js`), the kinds a browser shows; the Settings page lists them. Other files are passed over, also pictures of a kind that browsers do not show (HEIC, RAW).
@@ -138,7 +138,7 @@ src/deck-settings.js   the settings: what each may hold, the folders as they are
 src/pictures.js        which files of a folder are pictures, and the file of one of them
 src/http.js            the HTTP plumbing; with paths.js, settings-file.js and validation.js
 public/index.html      the deck (deck.js; the order of the pictures is sequence.js)
-public/settings.html   Settings (settings.js)
+public/settings.html   Settings (settings.js; a time written in seconds, minutes or hours is duration.js)
 docker/                the deck on a server
 tools/check-pages.mjs  looks at the pages in a headless Chrome
 ```
