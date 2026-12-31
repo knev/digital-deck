@@ -342,7 +342,7 @@ test('under On screen a picture is listed as an excluded one is: its file on one
   const page = (await get('/personal/settings'))[2];
   // Both lists are as wide as there is room, which puts the buttons at the right edge.
   // (Over the list of the excluded is how many there are; over what was shown, the controls of the pictures.)
-  const over = { shown: '<!--[^>]*-->\\s*<div class="row-tools">\\s*<span [^>]*>[^<]*</span>\\s*<div id="shown-controls"[^>]*></div>\\s*</div>', excluded: '<p [^>]*></p>' };
+  const over = { shown: '<!--[^>]*-->\\s*<div class="row-tools start">\\s*<div id="shown-controls"[^>]*></div>\\s*<span [^>]*>[^<]*</span>\\s*</div>', excluded: '<p [^>]*></p>' };
   for (const list of ['shown', 'excluded']) assert.match(page, new RegExp(`<div class="fields wide">\\s*${over[list]}\\s*<ul id="${list}" class="pictures[^"]*"></ul>`), list);
   // A file is on one line in a list, its middle giving way where there is no room: there is no other way to list one.
   const script = (await get('/settings.js'))[2];
@@ -808,8 +808,7 @@ test('the page of a deck follows the controls of the deck: it holds its picture 
 test('under On screen, the Settings page has the controls of the pictures, over the pictures that were shown last: they are pressed for the screens that show the deck', async () => {
   const page = (await get('/personal/settings'))[2];
   const section = page.slice(page.indexOf('<h2>On screen</h2>'), page.indexOf('<h2>Excluded pictures</h2>'));
-  // They are at the right edge, over Exclude and Delete of the pictures; that the pictures are held is said before them.
-  assert.match(section, /<div class="row-tools">\s*<span id="shown-paused" class="hint saved-mark" role="status" hidden>[^<]+<\/span>\s*<div id="shown-controls" class="picture-controls"><\/div>\s*<\/div>\s*<ul id="shown" class="pictures"><\/ul>/);
+  assert.match(section, /<div id="shown-controls" class="picture-controls"><\/div>\s*<span id="shown-paused" class="hint saved-mark" role="status" hidden>[^<]+<\/span>\s*<\/div>\s*<ul id="shown" class="pictures"><\/ul>/);
   const script = (await get('/settings.js'))[2];
   assert.match(script, /import \{ pictureControls \} from '\/controls\.js';/);
   assert.match(script, /\$\('shown-controls'\)\.append\(\.\.\.controls\.all\);/);
