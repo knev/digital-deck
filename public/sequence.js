@@ -3,9 +3,11 @@
 
 // `pictures` are the pictures in the order of their folders and names; `shuffle` says
 // whether each round has an order of chance instead. `after` is the picture that is
-// showing now, which the sequence goes on from. `random` gives the chance: a number from 0
-// up to 1.
-export function openSequence({ pictures, shuffle, after = null, random = Math.random }) {
+// showing now, which the sequence goes on from. It may have gone from the pictures (it
+// was excluded, or deleted): `were` are the pictures as they were before, in which it had
+// its place, so that what came after it comes now. `random` gives the chance: a number
+// from 0 up to 1.
+export function openSequence({ pictures, shuffle, after = null, were = [], random = Math.random }) {
   // The pictures in an order of chance, each order as likely as any other.
   function mixed(items) {
     const result = [...items];
@@ -22,6 +24,14 @@ export function openSequence({ pictures, shuffle, after = null, random = Math.ra
   let round = pictures;
   if (shuffle) round = showing ? [after, ...mixed(pictures.filter((each) => each !== after))] : mixed(pictures);
   let at = showing ? round.indexOf(after) : -1;
+  // In their own order, a picture that has gone is followed by the one that came after
+  // it: the sequence goes on from the nearest before it that is still there (from before
+  // the first, when there is none).
+  if (!showing && !shuffle) {
+    let before = were.indexOf(after) - 1;
+    while (before >= 0 && !pictures.includes(were[before])) before -= 1;
+    if (before >= 0) at = pictures.indexOf(were[before]);
+  }
 
   // The round after the one that has ended. Shuffled, it does not open with the picture
   // that ended the last one, which would then be shown twice running: that picture

@@ -76,8 +76,9 @@ export const SETTING_NAMES = Object.keys(SETTINGS);
 // resolved with. `converters` is what converts the pictures that a browser cannot show
 // (see converters.js). `foldersAllowed` is asked before folders are taken, with where
 // each is: it refuses, with a ValidationError, those that this deck may not have (see
-// decks.js, which knows of the other decks).
-export function openDeckSettings({ settings, baseDir, homeDir, env, converters, foldersAllowed = () => {} }) {
+// decks.js, which knows of the other decks). `changed` is told each time something of the
+// deck was changed: a setting, or a picture that was excluded, taken in again or deleted.
+export function openDeckSettings({ settings, baseDir, homeDir, env, converters, foldersAllowed = () => {}, changed = () => {} }) {
   const locate = (written) => resolveDir(written, { baseDir, homeDir, env });
 
   // The endings of the files that are pictures here now: those a browser shows, and those
@@ -284,18 +285,25 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
     return to;
   }
 
+  // What changes the deck says so once it is done (and not when it was refused).
+  const telling = (change) => async (...given) => {
+    const done = await change(...given);
+    changed();
+    return done;
+  };
+
   return {
     // Every setting as it is now; an error when the file holds what cannot be one.
     values: stored,
     places,
     describe,
-    set,
+    set: telling(set),
     deck,
     pictures,
     fileOf,
     picture,
-    exclude,
-    include,
-    discard,
+    exclude: telling(exclude),
+    include: telling(include),
+    discard: telling(discard),
   };
 }

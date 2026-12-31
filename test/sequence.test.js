@@ -57,3 +57,25 @@ test('there is nothing to show without pictures', () => {
   const sequence = openSequence({ pictures: [], shuffle: true });
   assert.deepEqual([sequence.next(), sequence.previous()], [null, null]);
 });
+
+test('when the picture that is showing has gone from the pictures, the one that came after it comes', () => {
+  // c was showing, and is of the deck no more: d comes, which came after it, and then the rest in their order.
+  assert.deepEqual(take(openSequence({ pictures: ['a', 'b', 'd', 'e'], shuffle: false, after: 'c', were: ['a', 'b', 'c', 'd', 'e'] }), 4), ['d', 'e', 'a', 'b']);
+  // The first has gone: the one after it is the first now.
+  assert.deepEqual(take(openSequence({ pictures: ['b', 'c'], shuffle: false, after: 'a', were: ['a', 'b', 'c'] }), 2), ['b', 'c']);
+  // The last has gone: the round starts anew.
+  assert.deepEqual(take(openSequence({ pictures: ['a', 'b'], shuffle: false, after: 'c', were: ['a', 'b', 'c'] }), 2), ['a', 'b']);
+  // It and the one before it have gone together.
+  assert.deepEqual(take(openSequence({ pictures: ['a', 'd'], shuffle: false, after: 'c', were: ['a', 'b', 'c', 'd'] }), 2), ['d', 'a']);
+  // It and the one after it have gone together.
+  assert.deepEqual(take(openSequence({ pictures: ['a', 'b', 'e'], shuffle: false, after: 'c', were: ['a', 'b', 'c', 'd', 'e'] }), 2), ['e', 'a']);
+});
+
+test('a picture that has gone, and was not of the pictures before either, is followed by the first', () => {
+  assert.deepEqual(take(openSequence({ pictures: ['a', 'b'], shuffle: false, after: 'x', were: ['a', 'b', 'c'] }), 2), ['a', 'b']);
+});
+
+test('shuffled, a round of all the pictures comes after one that has gone', () => {
+  const sequence = openSequence({ pictures: ['a', 'b', 'd', 'e'], shuffle: true, after: 'c', were: ['a', 'b', 'c', 'd', 'e'] });
+  assert.deepEqual(take(sequence, 4).sort(), ['a', 'b', 'd', 'e']);
+});

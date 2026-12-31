@@ -140,6 +140,9 @@ export function createServer({ decks, version }) {
 
     'GET /:deck/api/settings': ofDeck(async (deck) => [200, described(await deck.settings.describe(), deck)]),
     'PUT /:deck/api/settings': ofDeck(async (deck, req) => [200, described(await deck.settings.set(await readJson(req)), deck)]),
+    // How often the deck was changed: a page of the deck asks every few seconds, and asks
+    // what there is to show when the count is not the one it knew.
+    'GET /:deck/api/changes': ofDeck(({ changes }) => [200, { changes: changes.count() }]),
     // What there is to show: the address of every picture, and how they are shown.
     'GET /:deck/api/deck': ofDeck(async ({ settings, addressOf }) => {
       const { pictures, ...how } = await settings.deck();

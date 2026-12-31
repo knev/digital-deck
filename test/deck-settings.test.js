@@ -22,7 +22,9 @@ function computer(files = [], tools = {}) {
   }
   const path = join(root, 'settings.json');
   const converters = openConverters({ searchPath: folderOfTools(tools), directory: copies });
-  return { root, home, photos, copies, path, converters, settings: openDeckSettings({ settings: openSettingsFile(path), baseDir: root, homeDir: home, env: { PHOTOS: photos }, converters }) };
+  // How often the settings said that the deck was changed.
+  const told = { times: 0 };
+  return { root, home, photos, copies, path, converters, told, settings: openDeckSettings({ settings: openSettingsFile(path), baseDir: root, homeDir: home, env: { PHOTOS: photos }, converters, changed: () => { told.times += 1; } }) };
 }
 const written = (path) => JSON.parse(readFileSync(path, 'utf8'));
 // What a person can correct, with a message that says `what`.
@@ -390,4 +392,33 @@ test('a settings file whose excluded pictures are not a list of files is an erro
   const { settings, path } = computer();
   writeFileSync(path, JSON.stringify({ excluded: '/pictures/a.jpg' }));
   await assert.rejects(settings.deck(), (error) => !(error instanceof ValidationError) && /excluded/.test(error.message));
+});
+
+test('what changes a deck says so once it is done: setting, excluding, including and deleting; looking at the deck does not, and neither does what is refused', async () => {
+  const { root, settings, told } = computer(['home/holiday/a.jpg', 'home/holiday/b.jpg']);
+  const a = join(root, 'home', 'holiday', 'a.jpg');
+  await settings.set({ pictureDirs: ['~/holiday'] });
+  assert.equal(told.times, 1);
+  await settings.describe();
+  await settings.deck();
+  await settings.pictures([a]);
+  await settings.fileOf(0, 'a.jpg');
+  settings.values();
+  assert.equal(told.times, 1);
+  await assert.rejects(settings.set({ secondsPerPicture: 0 }));
+  await assert.rejects(settings.exclude(join(root, 'home', 'holiday', 'none.jpg')));
+  await assert.rejects(settings.include(a));
+  await assert.rejects(settings.discard(join(root, 'home', 'holiday', 'none.jpg')));
+  assert.equal(told.times, 1);
+  await settings.exclude(a);
+  assert.equal(told.times, 2);
+  await settings.include(a);
+  assert.equal(told.times, 3);
+  await settings.discard(a);
+  assert.equal(told.times, 4);
+  // A picture that is excluded is deleted in one go.
+  const b = join(root, 'home', 'holiday', 'b.jpg');
+  await settings.exclude(b);
+  await settings.discard(b);
+  assert.equal(told.times, 6);
 });

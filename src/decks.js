@@ -11,6 +11,7 @@ import { sep } from 'node:path';
 import { SETTING_NAMES, openDeckSettings } from './deck-settings.js';
 import { isPin, keyFor, newSecret, openRefusals, sameKey } from './pins.js';
 import { openSettingsFile } from './settings-file.js';
+import { openChanges } from './changes.js';
 import { openShown } from './shown.js';
 import { invalid } from './validation.js';
 
@@ -105,7 +106,9 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
     }
     if (!open.has(name)) {
       const foldersAllowed = (folders) => alone(name, folders, pinOf(name) !== null);
-      open.set(name, { name, settings: openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters, foldersAllowed }), shown: openShown() });
+      // What is changed of the deck is counted, for the pages that show it.
+      const changes = openChanges();
+      open.set(name, { name, settings: openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters, foldersAllowed, changed: changes.mark }), shown: openShown(), changes });
     }
     return open.get(name);
   }

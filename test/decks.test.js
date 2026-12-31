@@ -62,6 +62,18 @@ test('each deck has settings of its own, kept under its name', async () => {
   assert.equal((await decks.get('work').settings.deck()).pictures.length, 2);
 });
 
+test('each deck counts by itself what is changed of it', async () => {
+  const { root, decks } = computer({ files: ['holiday/a.jpg'] });
+  decks.add('personal');
+  decks.add('work');
+  const [personal, work] = [decks.get('personal').changes.count(), decks.get('work').changes.count()];
+  await decks.get('personal').settings.set({ pictureDirs: ['holiday'] });
+  assert.equal(decks.get('personal').changes.count(), personal + 1);
+  await decks.get('personal').settings.exclude(join(root, 'holiday', 'a.jpg'));
+  assert.equal(decks.get('personal').changes.count(), personal + 2);
+  assert.equal(decks.get('work').changes.count(), work);
+});
+
 test('each deck remembers by itself what its screens showed', () => {
   const { decks } = computer();
   decks.add('personal');

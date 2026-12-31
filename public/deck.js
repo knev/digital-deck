@@ -7,9 +7,15 @@ import { $, api, deckName } from '/ui.js';
 import { openSequence } from '/sequence.js';
 import { motion } from '/motion.js';
 
-// How often the page asks what there is to show. It is how a screen that nobody touches
-// comes by what was changed under Settings, a picture that was added, and a new version.
+// How often the page asks what there is to show, which has the server look through the
+// folders. It is how a screen that nobody touches comes by a picture that was put into a
+// folder.
 const REFRESH_SECONDS = 60;
+// How often the page asks whether something of the deck was changed under Settings: a
+// picture excluded or deleted, a setting. That costs the server nothing to answer, and
+// when it was, the page asks what there is to show at once: a picture that was excluded
+// gives way within seconds.
+const CHANGES_SECONDS = 2;
 // How long the controls and the pointer stay once the pointer was moved.
 const CONTROLS_SECONDS = 3;
 
@@ -23,6 +29,8 @@ let deck = null;
 let sequence = null;
 // The version of the app that this page was loaded from.
 let version = null;
+// How often the deck was changed, as the server counted it last; null until it has said.
+let changes = null;
 let paused = false;
 // The wait for the next picture: there is one at a time.
 let timer = null;
@@ -154,24 +162,46 @@ async function refresh() {
     return;
   }
   if (deck !== null && JSON.stringify(said) === JSON.stringify(deck)) return;
+  // The pictures as they were: a picture that shows and has gone had its place there.
+  const were = deck === null ? [] : deck.pictures;
   deck = said;
   if (deck.pictures.length === 0) {
     stop('There are no pictures to show. Choose the picture folders under Settings.');
     return;
   }
   $('message').hidden = true;
-  sequence = openSequence({ pictures: deck.pictures, shuffle: deck.shuffle, after: showing });
+  sequence = openSequence({ pictures: deck.pictures, shuffle: deck.shuffle, after: showing, were });
   // The picture that shows stays for its time, as long as it is still one of the deck.
+  // One that is not (it was excluded, or deleted) gives way at once.
   if (showing !== null && deck.pictures.includes(showing)) giveTime();
   else go('next');
 }
 
-// Asks now, and again and again for as long as the page is open.
+// Asks what there is to show again and again, for as long as the page is open.
 async function keepFresh() {
   try {
     await refresh();
   } finally {
     setTimeout(keepFresh, REFRESH_SECONDS * 1000);
+  }
+}
+
+// Asks every few seconds how often the deck was changed, and asks what there is to show
+// when that is not the count the page knew: at first it knows none, so this is also how
+// the page comes by its pictures when it is opened. (The count is asked for before the
+// pictures: what is changed after that makes it another count.)
+async function watchChanges() {
+  try {
+    const said = (await api('GET', 'api/changes')).changes;
+    if (said !== changes) {
+      changes = said;
+      await refresh();
+    }
+  } catch (error) {
+    // The server does not answer, or the deck is not there any more: the page stays as
+    // it is. Asking what there is to show, which goes on, says what is the matter.
+  } finally {
+    setTimeout(watchChanges, CHANGES_SECONDS * 1000);
   }
 }
 
@@ -239,4 +269,7 @@ for (const layer of layers) layer.ondblclick = toggleFullScreen;
 // The tab is called as the deck is.
 document.title = `${deckName()} · Digital Deck`;
 wake();
-keepFresh();
+// The pictures come with the first count of the changes; what there is to show is asked
+// for again after a while, and then again and again.
+watchChanges();
+setTimeout(keepFresh, REFRESH_SECONDS * 1000);

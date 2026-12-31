@@ -32,10 +32,11 @@ One Digital Deck shows several decks, so that there is no need to run it more th
 
 **Its address stays as it is.** A picture is changed in the page: nothing is added to the address, and nothing leads on to another one. A screen that is pointed at `http://<the computer>:3300/personal/` once stays there.
 
-**What changes elsewhere reaches a page that is open.** Once a minute the page asks what there is to show. So, without anyone touching the screen:
+**What changes elsewhere reaches a page that is open.** Every two seconds the page asks whether something of the deck was changed, which costs nothing to answer, and when it was, asks what there is to show; once a minute it asks that anyway, which has the folders looked through. So, without anyone touching the screen:
 
-- what was changed under Settings is taken up (the picture that shows stays for its time);
-- pictures that were added to a folder, or taken out of it, are in the deck or out of it;
+- what was changed under Settings is taken up within seconds (the picture that shows stays for its time);
+- a picture that is excluded or deleted while it shows gives way within seconds, to the one that came after it (shuffled, to another);
+- pictures that were put into a folder, or taken out of it, are in the deck or out of it within a minute;
 - when another version of the app runs, the page loads itself anew, from the same address;
 - while the app does not answer (it is being restarted), the page stays as it is and asks again.
 
@@ -156,7 +157,7 @@ A picture that should not come again is taken out from the Settings page, where 
 - **The deleted folder is hidden** (its name starts with a dot), so what is in it is no picture of the folder: not shown, not counted, not to be had from the server. Empty it yourself when the pictures in it are really to go; Digital Deck never does.
 - **Nothing among the deleted is written over.** A picture of the same name and path as one that was deleted before is refused, until that one is moved away.
 - **Only a picture of the folders that are set can be excluded or deleted:** not another file, not what is hidden, not what a link leads to.
-- **A screen that still shows the picture** keeps it for the rest of its time and then goes on; within a minute it has the deck without it.
+- **A screen that still shows the picture** goes on to the next within seconds: the one that came after it, or, shuffled, another.
 - **An excluded picture whose file is gone** (moved, renamed, its folder no longer set) stays on the list, marked as no picture of the folders any more, until it is taken off the list there.
 - **A folder that may only be read:** where the picture folder cannot be written to, Delete says so and leaves the picture where it is. That is how it is in Docker until the pictures are handed over writable (see [Digital Deck on a server](#digital-deck-on-a-server)), and how macOS may have it for the folders of the Photos library.
 - **Not for the Photos library.** Photos keeps its own record of every file in `Photos Library.photoslibrary`. A file that is moved away behind its back is a picture that Photos still lists and can no longer open. Exclude is the way there; delete such a picture in Photos.
@@ -260,17 +261,18 @@ Then Digital Deck is at `http://<the server>:3300/` from the network at home: th
 - **It does not start without its settings folder.** When `DECK_DIR` is not there, Docker makes it, as root, and Digital Deck cannot write in it: it stops with "Digital Deck did not start. /data cannot be written to …" in the log, and Docker tries again until the folder belongs to the user Digital Deck runs as (`sudo chown 1002:1002 /home/you/digital-deck`).
 - **`sudo`, or the docker group.** Docker's commands need root: without `sudo` they end with "permission denied while trying to connect to the docker API". `sudo usermod -aG docker <you>` (and logging in again) does away with the `sudo`, but whoever is in that group has root on the server in all but name.
 - **Converted pictures are kept in memory.** The container can write nowhere but in the settings folder and in its temporary folder, which is in memory: the JPEG copies of HEIC and RAW pictures are there, at most 256 MB of them, and gone when the container stops.
-- **A new version.** On the server: `git pull`, then `sudo docker compose up -d --build` again. The screens that show the deck load it anew by themselves within a minute.
+- **A new version.** On the server: `git pull`, then `sudo docker compose up -d --build` again. The screens that show the deck load it anew by themselves within seconds.
 
 ## The code
 
 ```
 src/main.js            starts Digital Deck: checks the settings file, then listens
 src/config.js          what the environment says: the settings file, the address, the port
-src/server.js          the page of the decks (/, /api/decks) and, at its name, the pages of each deck and what they ask for (/personal/api/deck, …/picture, …/settings, …/showing, …/excluded, …/deleted)
+src/server.js          the page of the decks (/, /api/decks) and, at its name, the pages of each deck and what they ask for (/personal/api/deck, …/changes, …/picture, …/settings, …/showing, …/excluded, …/deleted)
 src/decks.js           the decks there are, each kept under its name in the settings file; the PIN of a deck, and whose pictures are whose
 src/pins.js            what a PIN is, the key that the right PIN gives, and the wait before a wrong one is answered
 src/shown.js           what the screens showed last
+src/changes.js         how often a deck was changed, for the pages that show it to ask
 src/deck-settings.js   the settings of a deck: what each may hold, the folders as they are on this computer, the deck made of them, and excluding and deleting a picture
 src/pictures.js        which files of a folder are pictures, and the file of one of them
 src/converters.js      the tools that convert HEIC and RAW pictures: which there are, and the JPEG copies they make

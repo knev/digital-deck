@@ -192,6 +192,38 @@ test('POST /personal/api/excluded leaves a picture out of the deck, and DELETE /
   assert.deepEqual((await getJson('/personal/api/showing'))[1].pictures.map((each) => each.file), [fileOfA, fileOfC]);
 });
 
+test('GET /personal/api/changes counts what was changed of the deck: the same until something is, another once a picture is excluded, taken in again, or a setting is changed', async () => {
+  const count = async () => { const [status, { changes }] = await getJson('/personal/api/changes'); assert.equal(status, 200); return changes; };
+  const first = await count();
+  assert.equal(typeof first, 'number');
+  // Looking does not change it, and neither does a screen saying what it shows, nor what is refused.
+  await getJson('/personal/api/deck');
+  await getJson('/personal/api/settings');
+  await post('/personal/api/showing', { picture: A });
+  await post('/personal/api/excluded', { file: join(root, 'secret.jpg') });
+  await put('/personal/api/settings', { secondsPerPicture: 0 });
+  assert.equal(await count(), first);
+  await post('/personal/api/excluded', { file: fileOfA });
+  const excluded = await count();
+  assert.notEqual(excluded, first);
+  await send('DELETE', '/personal/api/excluded', { file: fileOfA });
+  const included = await count();
+  assert.notEqual(included, excluded);
+  const { secondsPerPicture } = (await getJson('/personal/api/settings'))[1];
+  await put('/personal/api/settings', { secondsPerPicture });
+  assert.notEqual(await count(), included);
+  // The count of one deck is not that of another.
+  assert.equal((await getJson('/nowhere/api/changes'))[0], 404);
+});
+
+test('the page of a deck asks every few seconds whether something of the deck was changed, and then asks what there is to show; a picture that has gone gives way to the one that came after it', async () => {
+  const script = (await get('/deck.js'))[2];
+  const [, seconds] = /const CHANGES_SECONDS = (\d+);/.exec(script);
+  assert.ok(Number(seconds) >= 1 && Number(seconds) <= 5);
+  assert.match(script, /api\('GET', 'api\/changes'\)/);
+  assert.match(script, /openSequence\(\{ pictures: deck\.pictures, shuffle: deck\.shuffle, after: showing, were \}\)/);
+});
+
 test('what cannot be excluded, or is not excluded, answers 400 with the reason', async () => {
   const [status, { error }] = await post('/personal/api/excluded', { file: join(root, 'secret.jpg') });
   assert.deepEqual([status, /secret\.jpg is not a picture of the folders/.test(error)], [400, true]);
@@ -388,7 +420,7 @@ test('PUT /:deck/api/pin puts a PIN in front of a deck, and answers with the key
 });
 
 test('a deck with a PIN answers nothing that is asked of it without its key', async () => {
-  for (const address of ['/private/api/deck', '/private/api/settings', '/private/api/showing', '/private/api/picture?folder=0&path=v.jpg', `/private/api/picture-of?${new URLSearchParams({ file: join(root, 'vault', 'v.jpg') })}`]) {
+  for (const address of ['/private/api/deck', '/private/api/settings', '/private/api/showing', '/private/api/changes', '/private/api/picture?folder=0&path=v.jpg', `/private/api/picture-of?${new URLSearchParams({ file: join(root, 'vault', 'v.jpg') })}`]) {
     assert.deepEqual(await getJson(address), LOCKED, address);
   }
   assert.deepEqual(await put('/private/api/settings', { shuffle: false }), LOCKED);
