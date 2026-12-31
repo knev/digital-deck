@@ -40,6 +40,20 @@ refuse() {
   exit 1
 }
 
+# The folders of pictures were called DECK_PICTURES and DECK_PICTURES_1 to _3, and were
+# /pictures and /pictures-1 to /pictures-3 in the container. One that is still named so,
+# in .env or where this is called, would not be handed to the container at all, and
+# nothing would say so: it is said here.
+called_before() {
+  if [ -n "$(said "$1")" ] || [ -n "$(printenv "$1" || true)" ]; then
+    refuse "$1 is called $2 now, and the folder is $3 in the container (the picture folders of the decks are written so under Settings). Call it so in docker/.env."
+  fi
+}
+called_before DECK_PICTURES DECK_MAPPED_DIRECTORY_1 /mapped-dir-1
+called_before DECK_PICTURES_1 DECK_MAPPED_DIRECTORY_2 /mapped-dir-2
+called_before DECK_PICTURES_2 DECK_MAPPED_DIRECTORY_3 /mapped-dir-3
+called_before DECK_PICTURES_3 DECK_MAPPED_DIRECTORY_4 /mapped-dir-4
+
 # Who this runs as, and who called: not the same when it was called with sudo.
 me=$(id -u)
 caller=${SUDO_UID:-$me}

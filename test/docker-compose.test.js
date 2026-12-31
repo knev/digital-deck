@@ -142,7 +142,7 @@ test('the folder of another user is not made by one who is not root: it says so,
 test('what .env says of the folder goes before where it would be, and a folder that it names and that is not there is made as well', () => {
   const made = server();
   const written = join(made.root, 'my settings', 'of the deck');
-  writeFileSync(join(made.docker, '.env'), `# Digital Deck\nDECK_PICTURES=/home/you/My Pictures\n#DECK_DIR=/not/this/one\nDECK_DIR=${written}\n`);
+  writeFileSync(join(made.docker, '.env'), `# Digital Deck\nDECK_MAPPED_DIRECTORY_1=/home/you/My Pictures\n#DECK_DIR=/not/this/one\nDECK_DIR=${written}\n`);
   const { status, output, said } = made.run(['up', '-d']);
   assert.equal(status, 0, output);
   assert.deepEqual([said.dir, said.uid], [written, String(me.uid)]);
@@ -228,10 +228,45 @@ test('root does not make do with a user it knows nothing of: it says what to wri
 
 const composeFile = readFileSync(fileURLToPath(new URL('../docker/compose.yaml', import.meta.url)), 'utf8');
 
-test('the pictures are handed to the container to write to: Exclude keeps its list in the picture folder, and Delete moves the file there', () => {
-  const mounts = composeFile.split('\n').filter((line) => /^\s*- "\$\{DECK_PICTURES(_\d)?[:}]/.test(line));
-  assert.equal(mounts.length, 4, mounts.join('\n'));
-  for (const mount of mounts) assert.match(mount, /:\/pictures(-\d)?"$/, mount);
+test('up to four folders of the server are handed to the container, each named in .env as DECK_MAPPED_DIRECTORY_1 to _4, and each at /mapped-dir-1 to /mapped-dir-4 in the container', () => {
+  const mounts = composeFile.split('\n').filter((line) => /^\s*- "\$\{DECK_MAPPED_DIRECTORY_\d[:}]/.test(line));
+  assert.deepEqual(mounts.map((mount) => /\$\{(DECK_MAPPED_DIRECTORY_\d)[^}]*\}:(\/mapped-dir-\d)"$/.exec(mount).slice(1)), [
+    ['DECK_MAPPED_DIRECTORY_1', '/mapped-dir-1'], ['DECK_MAPPED_DIRECTORY_2', '/mapped-dir-2'], ['DECK_MAPPED_DIRECTORY_3', '/mapped-dir-3'], ['DECK_MAPPED_DIRECTORY_4', '/mapped-dir-4'],
+  ]);
+  // The first has to be named: Digital Deck has nothing to show without a folder. One of the others that is not named is an empty folder.
+  assert.match(mounts[0], /\$\{DECK_MAPPED_DIRECTORY_1:\?[^}]*DECK_MAPPED_DIRECTORY_1=[^}]*\}/);
+  for (const mount of mounts.slice(1)) assert.match(mount, /:-\.\/no-pictures\}/, mount);
+  // They are handed over to be written to: Exclude keeps its list in the picture folder, and Delete moves the file there.
+  for (const mount of mounts) assert.doesNotMatch(mount, /:ro"$/, mount);
+  // Browse on a Settings page starts in the first.
+  assert.match(composeFile, /^\s*DECK_BROWSE_FROM: \/mapped-dir-1$/m);
+  // Nothing is called as it was before.
+  assert.doesNotMatch(composeFile, /DECK_PICTURES|\/pictures/);
+});
+
+test('the example of .env names the first folder, and the three others as lines to take the # off', () => {
+  const example = readFileSync(fileURLToPath(new URL('../docker/.env.example', import.meta.url)), 'utf8');
+  assert.match(example, /^DECK_MAPPED_DIRECTORY_1=\S+$/m);
+  for (const number of [2, 3, 4]) assert.match(example, new RegExp(`^#DECK_MAPPED_DIRECTORY_${number}=`, 'm'), String(number));
+  assert.doesNotMatch(example, /DECK_PICTURES|\/pictures/);
+});
+
+test('a file .env that still names a folder as it was called before (DECK_PICTURES, DECK_PICTURES_1 to _3) is not made do with: what it is called now is said, and Docker is not called', () => {
+  for (const [before, now, at] of [['DECK_PICTURES', 'DECK_MAPPED_DIRECTORY_1', '/mapped-dir-1'], ['DECK_PICTURES_1', 'DECK_MAPPED_DIRECTORY_2', '/mapped-dir-2'], ['DECK_PICTURES_2', 'DECK_MAPPED_DIRECTORY_3', '/mapped-dir-3'], ['DECK_PICTURES_3', 'DECK_MAPPED_DIRECTORY_4', '/mapped-dir-4']]) {
+    const made = server({ env: `DECK_MAPPED_DIRECTORY_1=/home/you/Pictures\n${before}=/mnt/disk2/Scans\n` });
+    const { status, output, said } = made.run(['up', '-d']);
+    assert.notEqual(status, 0, before);
+    assert.ok(output.includes(`${before} `) && output.includes(now) && output.includes(at), output);
+    assert.equal(said, null, before);
+    assert.equal(existsSync(join(made.home, '.config')), false);
+  }
+  // A line that is commented out names nothing; neither does a name that only starts as one of them does.
+  const fine = server({ env: 'DECK_MAPPED_DIRECTORY_1=/home/you/Pictures\n#DECK_PICTURES_1=/mnt/disk2/Scans\nDECK_PICTURES_OF_MINE=1\n' });
+  assert.equal(fine.run(['up', '-d']).status, 0);
+  // What is so called in the environment that Docker is called in is not made do with either.
+  const { status, output } = server().run(['up', '-d'], { DECK_PICTURES: '/home/you/Pictures' });
+  assert.notEqual(status, 0);
+  assert.match(output, /DECK_PICTURES .*DECK_MAPPED_DIRECTORY_1/);
 });
 
 test('all else of the container may only be read, but for the settings folder and the temporary folder', () => {
