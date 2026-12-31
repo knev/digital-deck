@@ -16,7 +16,7 @@ async function start() {
   try {
     const { decks } = await api('GET', '/api/decks');
     const isDeck = decks.some((deck) => deck.name === name);
-    $('what').textContent = isDeck ? `The deck ${name} has nothing at ${after}` : `There is no deck called ${name}`;
+    $('what').textContent = isDeck ? `No page called: "${after}" in the deck "${name}"` : `No deck called: "${name}"`;
     // Each deck by its address, which is the way to its pictures, and the way to its Settings.
     $('decks').replaceChildren(...decks.map((deck) => el('li', {}, [
       el('div', { className: 'what' }, [deckAddress(deck.name)]),

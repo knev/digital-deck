@@ -511,3 +511,13 @@ test('the page for an address with nothing at it lists the decks as the page of 
   assert.doesNotMatch(script, /textContent: 'Pictures'/);
   assert.match(script, /textContent: 'Settings'/);
 });
+
+test('the page for an address with nothing at it says what is not there in its heading, short and on one line', async () => {
+  const script = (await get('/missing.js'))[2];
+  assert.match(script, /`No deck called: "\$\{name\}"`/);
+  assert.match(script, /`No page called: "\$\{after\}" in the deck "\$\{name\}"`/);
+  assert.doesNotMatch(script, /There is no deck called/);
+  const page = await (await fetch(`${base}/settings`, { headers: { accept: 'text/html' } })).text();
+  assert.match(page, /<h1 id="what" class="one-line">/);
+  assert.match((await get('/style.css'))[2], /h1\.one-line \{[^}]*white-space: nowrap/);
+});
