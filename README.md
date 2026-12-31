@@ -8,7 +8,7 @@ It runs on Node.js (22.13 or newer) with no dependencies. Pictures of a kind tha
 |---|---|---|
 | `npm start` | http://127.0.0.1:3300 | its settings: the picture folders, the time per picture, the order (`data/deck.settings.<computer>.json`) |
 
-The pictures themselves are only read: Digital Deck never changes or moves them, and puts nothing into their folders.
+The pictures themselves are only read, with one exception that a person asks for: *Delete* on the Settings page moves a picture's file out of the way, into a hidden folder of its picture folder (see [Pictures that are excluded or deleted](#pictures-that-are-excluded-or-deleted)). Nothing is ever erased or changed.
 
 `npm test` runs the tests. The tests do not run the pages' scripts; `npm run check:pages` does: it opens the pages of Digital Deck, which has to be running, in a headless Chrome and reports a script that threw, an error on the console or a request that failed. It only looks, and clicks what changes nothing.
 
@@ -64,11 +64,32 @@ The settings are kept in a small file, per computer: `data/deck.settings.<comput
 {
   "pictureDirs": ["~/Pictures/Holiday", "$PHOTOS/Family"],
   "secondsPerPicture": 10,
-  "shuffle": true
+  "shuffle": true,
+  "excluded": ["/Users/you/Pictures/Holiday/blurred.jpg"]
 }
 ```
 
 A file that holds something that cannot be a setting is an error: Digital Deck does not start on it, and says what is wrong.
+
+## Pictures that are excluded or deleted
+
+A picture that should not come again is taken out from the Settings page, where the top section, *On the screens*, lists the pictures that were shown last: the latest first, each drawn small, with the file it is.
+
+- **How the page knows.** Every page that shows the deck tells the server which picture it shows, as it shows it. The server remembers the last six, for as long as Digital Deck runs. With several screens they are in one list, in the order they came. The Settings page asks for the list every three seconds.
+- **Why the last few and not only the one that shows:** by the time a button is reached for, the screen has often moved on.
+
+| Button | Does | Undone by |
+|---|---|---|
+| **Exclude** | The picture is left out of the deck from now on. Its file is not touched. It is put on the list of the excluded (`excluded` in the settings file, each picture as the file it is), which the Settings page shows under *Excluded pictures*. | *Include again*, beside the picture in that list |
+| **Delete** | After a question that shows the picture: its file is moved into the folder `.digital-deck-deleted` of its picture folder, under the path it had there (`Holiday/day 2/boat.png` becomes `Holiday/.digital-deck-deleted/day 2/boat.png`). Nothing is erased. | moving the file back by hand |
+
+- **The deleted folder is hidden** (its name starts with a dot), so what is in it is no picture of the folder: not shown, not counted, not to be had from the server. Empty it yourself when the pictures in it are really to go; Digital Deck never does.
+- **Nothing among the deleted is written over.** A picture of the same name and path as one that was deleted before is refused, until that one is moved away.
+- **Only a picture of the folders that are set can be excluded or deleted:** not another file, not what is hidden, not what a link leads to.
+- **A screen that still shows the picture** keeps it for the rest of its time and then goes on; within a minute it has the deck without it.
+- **An excluded picture whose file is gone** (moved, renamed, its folder no longer set) stays on the list, marked as no picture of the folders any more, until it is taken off the list there.
+- **A folder that may only be read:** where the picture folder cannot be written to, Delete says so and leaves the picture where it is. That is how it is in Docker until the pictures are handed over writable (see [Digital Deck on a server](#digital-deck-on-a-server)), and how macOS may have it for the folders of the Photos library.
+- **Not for the Photos library.** Photos keeps its own record of every file in `Photos Library.photoslibrary`. A file that is moved away behind its back is a picture that Photos still lists and can no longer open. Exclude is the way there; delete such a picture in Photos.
 
 ## HEIC and RAW: pictures a browser cannot show
 
@@ -108,7 +129,7 @@ The Settings page shows, under *Other kinds of picture*, which tool converts eac
 ## Who can reach it
 
 - `npm start` answers on this computer only (`127.0.0.1`). `DECK_HOST` names another address to listen on (`0.0.0.0` for all of them), `PORT` another port.
-- **Digital Deck has no login.** Whoever can reach its address sees the pictures, and can set which folders are shown: any folder that the user it runs as can read. Of those folders it gives out pictures only, never other files. Put it on a network at home and nowhere else.
+- **Digital Deck has no login.** Whoever can reach its address sees the pictures, and can set which folders are shown: any folder that the user it runs as can read. Of those folders it gives out pictures only, never other files. Whoever can reach it can also exclude pictures, and delete them, which moves them into the hidden folder and erases nothing. Put it on a network at home and nowhere else.
 
 ## Digital Deck on a server
 
@@ -149,6 +170,13 @@ DECK_GID=1002
 Then Digital Deck is at `http://<the server>:3300/` from the network at home, and its settings at `http://<the server>:3300/settings`.
 
 - **Set the picture folders once, under Settings, as the container sees them:** `/pictures` for all of it, or one line for each folder in it that is wanted (`/pictures/Holiday`, `/pictures/Family 2026`).
+- **Delete needs pictures that can be written to.** The container is handed the pictures to read only, so Delete answers that the picture could not be moved, and Exclude is what there is. To have Delete, hand the pictures over writable in `compose.override.yaml` (the same file as below; this line takes the place of the one in `compose.yaml`), and run `sudo docker compose up -d` again:
+  ```yaml
+  services:
+    deck:
+      volumes:
+        - "${DECK_PICTURES}:/pictures"
+  ```
 - **Picture folders elsewhere on the server.** The container sees only what is handed to it. For a folder that is not in `DECK_PICTURES`, write a file `compose.override.yaml` beside `compose.yaml` (Docker reads it by itself; it is not in git), run `sudo docker compose up -d` again, and add the folder under Settings by the name it has in the container (`/pictures-scans`):
   ```yaml
   services:
@@ -169,8 +197,9 @@ Then Digital Deck is at `http://<the server>:3300/` from the network at home, an
 ```
 src/main.js            starts Digital Deck: checks the settings file, then listens
 src/config.js          what the environment says: the settings file, the address, the port
-src/server.js          the two pages and what they ask for (/api/deck, /api/picture, /api/settings, /api/version)
-src/deck-settings.js   the settings: what each may hold, the folders as they are on this computer, the deck made of them
+src/server.js          the two pages and what they ask for (/api/deck, /api/picture, /api/settings, /api/showing, /api/excluded, /api/deleted, /api/version)
+src/shown.js           what the screens showed last
+src/deck-settings.js   the settings: what each may hold, the folders as they are on this computer, the deck made of them, and excluding and deleting a picture
 src/pictures.js        which files of a folder are pictures, and the file of one of them
 src/converters.js      the tools that convert HEIC and RAW pictures: which there are, and the JPEG copies they make
 src/http.js            the HTTP plumbing; with paths.js, settings-file.js and validation.js

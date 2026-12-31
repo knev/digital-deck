@@ -1,5 +1,6 @@
 // Digital Deck's HTTP server: its two pages, and what they ask for.
-import { HttpError, asset, createHttpServer } from './http.js';
+import { HttpError, asset, createHttpServer, readJson } from './http.js';
+import { invalid } from './validation.js';
 
 const own = (relative) => asset(relative, import.meta.url);
 
@@ -29,10 +30,21 @@ const namedBy = (url) => {
   return { folder: /^\d+$/.test(folder) ? Number(folder) : null, path: url.searchParams.get('path') ?? '' };
 };
 
-// `settings` is what is set about the deck (see deck-settings.js); `version` is the version that runs.
-export function createServer({ settings, version }) {
+// A picture as the pages are given it: the file it is, and the address it is to be had at
+// (none, when it is not a picture of the folders any more).
+const withAddress = ({ file, folder, path }) => ({ file, picture: folder === null ? null : addressOf({ folder, path }) });
+// The settings as the Settings page is given them.
+const withAddresses = ({ excluded, ...others }) => ({ ...others, excluded: excluded.map(withAddress) });
+
+// `settings` is what is set about the deck (see deck-settings.js); `shown` remembers what
+// the screens showed last (see shown.js); `version` is the version that runs.
+export function createServer({ settings, shown, version }) {
+  // The pictures that are excluded now.
+  const excluded = async () => ({ excluded: (await settings.pictures(settings.values().excluded)).map(withAddress) });
+
   const routes = {
-    ...settings.routes,
+    'GET /api/settings': async () => [200, withAddresses(await settings.describe())],
+    'PUT /api/settings': async (req) => [200, withAddresses(await settings.set(await readJson(req)))],
     // The page of the deck asks for it again and again: with another version it loads itself anew.
     'GET /api/version': () => [200, { version }],
     // What there is to show: the address of every picture, and how they are shown.
@@ -46,6 +58,33 @@ export function createServer({ settings, version }) {
       if (!file) throw new HttpError(404, 'No such picture');
       return [200, file];
     },
+    // A page of the deck says which picture it shows now, by the address it had it at.
+    'POST /api/showing': async (req) => {
+      const said = (await readJson(req))?.picture;
+      const url = typeof said === 'string' && URL.canParse(said, 'http://localhost') ? new URL(said, 'http://localhost') : null;
+      const { folder, path } = url?.pathname === PICTURE ? namedBy(url) : { folder: null, path: '' };
+      const file = await settings.fileOf(folder, path);
+      if (file === null) invalid('That is no picture of the deck');
+      shown.show(file);
+      return [200, {}];
+    },
+    // The pictures that the screens showed last, the latest first, for the Settings page:
+    // those that are still pictures of the deck.
+    'GET /api/showing': async () => {
+      const pictures = await settings.pictures(shown.recent());
+      return [200, { pictures: pictures.filter((picture) => picture.folder !== null && !picture.excluded).map(withAddress) }];
+    },
+    // Leaves a picture out of the deck, and takes it in again; each answers with the pictures that are excluded then.
+    'POST /api/excluded': async (req) => {
+      await settings.exclude((await readJson(req))?.file);
+      return [200, await excluded()];
+    },
+    'DELETE /api/excluded': async (req) => {
+      await settings.include((await readJson(req))?.file);
+      return [200, await excluded()];
+    },
+    // Deletes a picture, which moves its file out of the way: the answer says where to.
+    'POST /api/deleted': async (req) => [200, { movedTo: await settings.discard((await readJson(req))?.file) }],
   };
 
   return createHttpServer({ statics: STATIC, routes });

@@ -31,6 +31,8 @@ services:
       # under Settings: /pictures for all of it, or the folders in it that are wanted
       # (/pictures/Holiday). Picture folders that are elsewhere on the server are added in
       # a file compose.override.yaml beside this one (see the README).
+      # As the pictures cannot be changed, Delete on the Settings page cannot move one out
+      # of the way, and says so; the README says how to hand the pictures over writable.
       - "${DECK_PICTURES:?Write DECK_PICTURES=<the folder the pictures are in> into docker/.env}:/pictures:ro"
     # Digital Deck reads the pictures and writes its settings as this user of the server
     # (id -u and id -g there; set DECK_UID and DECK_GID in .env when they are not 1000).

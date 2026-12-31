@@ -1,5 +1,5 @@
 // Settings: the picture folders, the time per picture, and the order of the pictures.
-import { $, el, api, showNotice, editThenSave, mountShell } from '/ui.js';
+import { $, el, api, ask, showNotice, editThenSave, mountShell } from '/ui.js';
 import { UNITS, asAmount, asSeconds } from '/duration.js';
 
 const counted = (pictures) => (pictures === 0 ? 'no pictures' : pictures === 1 ? '1 picture' : `${pictures} pictures`);
@@ -7,11 +7,9 @@ const counted = (pictures) => (pictures === 0 ? 'no pictures' : pictures === 1 ?
 // Each part of the page shows its own setting, so that saving one leaves what is being
 // typed in another as it is.
 
-// The folders as they were written, and under them, for each: where it is on this
-// computer and how many pictures it holds, or what is wrong with it.
-function showFolders({ pictureDirs }) {
-  $('picture-dirs').value = pictureDirs.map((folder) => folder.written).join('\n');
-  $('picture-dirs').rows = Math.max(4, pictureDirs.length + 1);
+// Under the folders, for each: where it is on this computer and how many pictures it
+// holds, or what is wrong with it.
+function showFolderStatus({ pictureDirs }) {
   const line = (className, textContent) => el('li', { className, textContent });
   $('folders-where').replaceChildren(...pictureDirs.map((folder) => {
     if (folder.problem === null) return line('hint', `${folder.directory}: ${counted(folder.pictures)}`);
@@ -20,6 +18,90 @@ function showFolders({ pictureDirs }) {
   }));
   if (pictureDirs.length === 0) $('folders-where').append(line('hint', 'No folder is set yet.'));
 }
+
+// The folders as they were written, and what there is to say of each.
+function showFolders(settings) {
+  $('picture-dirs').value = settings.pictureDirs.map((folder) => folder.written).join('\n');
+  $('picture-dirs').rows = Math.max(4, settings.pictureDirs.length + 1);
+  showFolderStatus(settings);
+}
+
+// ---- Pictures in a list: what the screens showed last, and what is excluded ----
+
+// The name of the folder that deleted pictures are moved into, as the server says it.
+let deletedDir = '';
+
+// What a picture looks like, small: the picture itself, drawn small by the browser. One
+// that is not a picture of the folders any more has nothing to show.
+const thumb = ({ picture }) => (picture === null
+  ? el('div', { className: 'thumb gone', textContent: '?' })
+  : el('img', { className: 'thumb', src: picture, alt: '', loading: 'lazy' }));
+
+// A picture in a list: what it looks like, the file it is (with a word about it, when
+// there is one to say), and the buttons for what can be done with it.
+function pictureRow(picture, note, buttons) {
+  const what = [el('span', { className: 'path', textContent: picture.file })];
+  if (note !== null) what.push(el('span', { className: 'hint small', textContent: note }));
+  return el('li', {}, [thumb(picture), el('div', { className: 'what' }, what), el('div', { className: 'picture-tools' }, buttons)]);
+}
+const button = (className, textContent, onclick) => el('button', { type: 'button', className, textContent, onclick });
+
+// Does what a button asks for, and says so on the page when it could not be done.
+async function act(work) {
+  $('notice').hidden = true;
+  try {
+    await work();
+  } catch (error) {
+    showNotice(error.message);
+  }
+}
+
+function showExcluded({ excluded }) {
+  $('excluded').replaceChildren(...excluded.map((picture) => (picture.picture === null
+    ? pictureRow(picture, 'This file is not a picture of the folders any more.', [button('secondary', 'Take off the list', () => include(picture))])
+    : pictureRow(picture, null, [button('secondary', 'Include again', () => include(picture))]))));
+  $('excluded-none').hidden = excluded.length > 0;
+}
+
+// The pictures that the screens showed last. The page asks for them again and again, and
+// draws them anew only when they are others than before: a picture is not loaded twice.
+let shownNow = null;
+async function showShown() {
+  const { pictures } = await api('GET', '/api/showing');
+  const asText = JSON.stringify(pictures);
+  if (asText === shownNow) return;
+  shownNow = asText;
+  $('shown').replaceChildren(...pictures.map((picture, place) => pictureRow(picture, place === 0 ? 'The latest.' : null, [
+    button('secondary', 'Exclude', () => exclude(picture)),
+    button('secondary', 'Delete', () => remove(picture)),
+  ])));
+  $('shown-none').hidden = pictures.length > 0;
+}
+
+const exclude = (picture) => act(async () => {
+  showExcluded(await api('POST', '/api/excluded', { file: picture.file }));
+  await showShown();
+});
+const include = (picture) => act(async () => {
+  showExcluded(await api('DELETE', '/api/excluded', { file: picture.file }));
+  await showShown();
+});
+// Deleting is asked about first, with the picture in view: the list above may have moved
+// on since the button was reached for.
+const remove = (picture) => act(async () => {
+  const sure = await ask([
+    thumb(picture),
+    el('span', { className: 'path', textContent: picture.file }),
+    el('p', { textContent: `Delete this picture? Its file is moved into the folder ${deletedDir} of its picture folder, out of the deck. Nothing is erased: it can be moved back from there.` }),
+  ], 'Delete', { danger: true });
+  if (!sure) return;
+  await api('POST', '/api/deleted', { file: picture.file });
+  // One picture fewer in its folder, and none of it among the excluded.
+  const settings = await api('GET', '/api/settings');
+  showFolderStatus(settings);
+  showExcluded(settings);
+  await showShown();
+});
 
 // The kinds of picture that a browser cannot show: each with the tool that converts it on
 // this computer, or, where there is none, with what it takes. And where the copies go.
@@ -71,11 +153,16 @@ async function start() {
   try {
     $('version').textContent = `Version ${(await api('GET', '/api/version')).version}`;
     const settings = await api('GET', '/api/settings');
+    deletedDir = settings.deletedDir;
     showFolders(settings);
+    showExcluded(settings);
     showConverters(settings);
     showTime(settings);
     showShuffle(settings);
     $('counted').textContent = `A picture is a file whose name ends in ${settings.pictureEndings.map((ending) => `.${ending}`).join(', ')}. Hidden files and folders (their names start with a dot) are left out, and links are not followed.`;
+    await showShown();
+    // What the screens show changes all the time.
+    setInterval(() => showShown().catch((error) => showNotice(error.message)), 3000);
   } catch (error) {
     showNotice(error.message);
   }

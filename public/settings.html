@@ -14,6 +14,20 @@
     <h1>Settings</h1>
   </header>
   <p id="notice" class="notice" role="alert" hidden></p>
+  <!-- What the screens showed last: to exclude or to delete a picture that was just seen. -->
+  <div class="panel">
+    <section class="split">
+      <div class="about">
+        <h2>On the screens</h2>
+        <p class="muted">The pictures that were shown last, the latest first.</p>
+        <p class="muted"><strong>Exclude</strong> leaves a picture out from now on, and does not touch its file. <strong>Delete</strong> moves its file out of the way, into a hidden folder of its picture folder: nothing is erased.</p>
+      </div>
+      <div class="fields">
+        <ul id="shown" class="pictures"></ul>
+        <p id="shown-none" class="hint small" hidden>No picture has been shown since Digital Deck started. Open the pictures on a screen: they are listed here as they come.</p>
+      </div>
+    </section>
+  </div>
   <!-- Each setting is a section: what it is on the left, its fields on the right. -->
   <form class="panel" novalidate>
     <section class="split">
@@ -33,6 +47,18 @@
       </div>
     </section>
   </form>
+  <div class="panel">
+    <section class="split">
+      <div class="about">
+        <h2>Excluded pictures</h2>
+        <p class="muted">The pictures that are left out. Each is still in its folder, as it was.</p>
+      </div>
+      <div class="fields">
+        <ul id="excluded" class="pictures"></ul>
+        <p id="excluded-none" class="hint small" hidden>No picture is excluded.</p>
+      </div>
+    </section>
+  </div>
   <!-- Nothing to set here: what this computer has to convert pictures with, as it was found. -->
   <div class="panel">
     <section class="split">

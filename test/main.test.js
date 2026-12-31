@@ -140,3 +140,9 @@ test('a Digital Deck that does not start leaves no folder behind in the temporar
   assert.equal(existsSync(temporary), true);
   assert.deepEqual(readdirSync(temporary), []);
 });
+
+test('Digital Deck remembers what the screens show, from the start: nothing yet', async () => {
+  const deck = start(join(dir(), 'settings.json'));
+  const answer = await fetch(`${await deck.up}/api/showing`);
+  assert.deepEqual([answer.status, await answer.json()], [200, { pictures: [] }]);
+});

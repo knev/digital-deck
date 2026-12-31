@@ -4,6 +4,7 @@ import { config } from './config.js';
 import { openConverters } from './converters.js';
 import { openDeckSettings } from './deck-settings.js';
 import { createServer } from './server.js';
+import { openShown } from './shown.js';
 
 // Says why Digital Deck cannot start, to the person starting it, and ends.
 function refuse(why) {
@@ -47,7 +48,7 @@ try {
   refuse(error.message);
 }
 
-const server = createServer({ settings, version: config.version });
+const server = createServer({ settings, shown: openShown(), version: config.version });
 // (The port is taken, or the address is not one of this computer.)
 server.once('error', (error) => refuse(`${error.message}.`));
 server.listen(config.port, config.host, () => {

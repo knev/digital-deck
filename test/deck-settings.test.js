@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { openDeckSettings } from '../src/deck-settings.js';
@@ -195,4 +195,139 @@ test('a folder written in quotes is taken, and kept as it was written', async ()
   assert.deepEqual((await settings.deck()).pictures, [{ folder: 0, path: 'a.jpg' }]);
   // The same folder with and without quotes is the same folder.
   await assert.rejects(settings.set({ pictureDirs: ["'~/Photos Library'", '~/Photos Library'] }), correctable(/Photos Library is there twice/));
+});
+
+// ---- Pictures that are excluded, and pictures that are deleted ----
+
+// A computer with two picture folders set: ~/holiday (a.jpg and day 2/b.png) and $PHOTOS/family (c.jpg).
+async function withFolders(tools = {}) {
+  const made = computer(['home/holiday/a.jpg', 'home/holiday/day 2/b.png', 'photos/family/c.jpg', 'home/elsewhere.jpg'], tools);
+  await made.settings.set({ pictureDirs: ['~/holiday', '$PHOTOS/family'] });
+  return { ...made, a: join(made.home, 'holiday', 'a.jpg'), b: join(made.home, 'holiday', 'day 2', 'b.png'), c: join(made.photos, 'family', 'c.jpg') };
+}
+const pathsOf = async (settings) => (await settings.deck()).pictures.map((picture) => picture.path);
+
+test('until a picture is excluded, none is', async () => {
+  assert.deepEqual((await computer().settings.describe()).excluded, []);
+});
+
+test('an excluded picture is not of the deck; its file is left alone, and it is listed with where it is', async () => {
+  const { settings, path, a, b } = await withFolders();
+  await settings.exclude(b);
+  assert.deepEqual(await pathsOf(settings), ['a.jpg', 'c.jpg']);
+  assert.equal(readFileSync(b, 'utf8'), 'home/holiday/day 2/b.png');
+  assert.deepEqual((await settings.describe()).excluded, [{ file: b, folder: 0, path: 'day 2/b.png' }]);
+  assert.deepEqual(written(path).excluded, [b]);
+  // Excluded again, it is on the list once; another one comes after it.
+  await settings.exclude(b);
+  await settings.exclude(a);
+  assert.deepEqual(written(path).excluded, [b, a]);
+  assert.deepEqual(await pathsOf(settings), ['c.jpg']);
+});
+
+test('a folder still counts its excluded pictures: they are in it', async () => {
+  const { settings, b } = await withFolders();
+  await settings.exclude(b);
+  assert.deepEqual((await settings.describe()).pictureDirs.map((folder) => folder.pictures), [2, 1]);
+});
+
+test('only a picture of the folders that are set can be excluded', async () => {
+  const { settings, home, path } = await withFolders();
+  writeFileSync(join(home, 'holiday', 'notes.txt'), 'no picture');
+  for (const file of [join(home, 'elsewhere.jpg'), join(home, 'holiday', 'gone.jpg'), join(home, 'holiday', 'notes.txt'), join(home, 'holiday'), 'a.jpg', '', 7, null]) {
+    await assert.rejects(settings.exclude(file), correctable(/is not a picture of the folders/), String(file));
+  }
+  assert.equal(written(path).excluded, undefined);
+});
+
+test('an excluded picture that is included again is of the deck again', async () => {
+  const { settings, path, a, b } = await withFolders();
+  await settings.exclude(a);
+  await settings.exclude(b);
+  await settings.include(a);
+  assert.deepEqual(await pathsOf(settings), ['a.jpg', 'c.jpg']);
+  assert.deepEqual(written(path).excluded, [b]);
+  await assert.rejects(settings.include(a), correctable(/a\.jpg is not excluded/));
+});
+
+test('an excluded picture that is no longer there stays on the list, as one that is nowhere, until it is taken off', async () => {
+  const { settings, a } = await withFolders();
+  await settings.exclude(a);
+  rmSync(a);
+  assert.deepEqual((await settings.describe()).excluded, [{ file: a, folder: null, path: null }]);
+  await settings.include(a);
+  assert.deepEqual((await settings.describe()).excluded, []);
+});
+
+test('the pictures at some files are told: where each is among the folders, and whether it is excluded', async () => {
+  const { settings, home, a, b, c } = await withFolders();
+  await settings.exclude(c);
+  assert.deepEqual(await settings.pictures([b, c, join(home, 'elsewhere.jpg'), a]), [
+    { file: b, folder: 0, path: 'day 2/b.png', excluded: false },
+    { file: c, folder: 1, path: 'c.jpg', excluded: true },
+    { file: join(home, 'elsewhere.jpg'), folder: null, path: null, excluded: false },
+    { file: a, folder: 0, path: 'a.jpg', excluded: false },
+  ]);
+});
+
+test('the file of a picture is told by its folder and its path, without converting anything', async () => {
+  const { settings, home, copies } = await withFolders({ sips: FAKES.sips() });
+  writeFileSync(join(home, 'holiday', 'phone.heic'), 'a phone picture');
+  assert.equal(await settings.fileOf(0, 'phone.heic'), join(home, 'holiday', 'phone.heic'));
+  assert.equal(await settings.fileOf(0, 'gone.heic'), null);
+  assert.equal(await settings.fileOf(5, 'a.jpg'), null);
+  assert.deepEqual(readdirSync(copies), []);
+});
+
+test('a deleted picture is moved into a hidden folder of its picture folder, under its own path, and is no longer of the deck', async () => {
+  const { settings, home, b } = await withFolders();
+  const movedTo = await settings.discard(b);
+  assert.equal(movedTo, join(home, 'holiday', '.digital-deck-deleted', 'day 2', 'b.png'));
+  assert.deepEqual([existsSync(b), readFileSync(movedTo, 'utf8')], [false, 'home/holiday/day 2/b.png']);
+  assert.deepEqual(await pathsOf(settings), ['a.jpg', 'c.jpg']);
+  // What is among the deleted is no picture of the folder: it is not listed, not counted, and not found.
+  assert.deepEqual((await settings.describe()).pictureDirs.map((folder) => folder.pictures), [1, 1]);
+  assert.equal(await settings.fileOf(0, '.digital-deck-deleted/day 2/b.png'), null);
+  assert.equal((await settings.describe()).deletedDir, '.digital-deck-deleted');
+});
+
+test('a picture that is deleted is taken off the list of the excluded', async () => {
+  const { settings, path, a, b } = await withFolders();
+  await settings.exclude(a);
+  await settings.exclude(b);
+  await settings.discard(a);
+  assert.deepEqual(written(path).excluded, [b]);
+});
+
+test('nothing among the deleted is written over', async () => {
+  const { settings, b } = await withFolders();
+  const movedTo = await settings.discard(b);
+  writeFileSync(b, 'another picture of the same name');
+  await assert.rejects(settings.discard(b), correctable(/b\.png is among the deleted already/));
+  assert.deepEqual([readFileSync(b, 'utf8'), readFileSync(movedTo, 'utf8')], ['another picture of the same name', 'home/holiday/day 2/b.png']);
+});
+
+test('only a picture of the folders that are set can be deleted', async () => {
+  const { settings, home, a } = await withFolders();
+  symlinkSync(join(home, 'elsewhere.jpg'), join(home, 'holiday', 'linked.jpg'));
+  for (const file of [join(home, 'elsewhere.jpg'), join(home, 'holiday', 'linked.jpg'), join(home, 'holiday', 'gone.jpg'), join(home, 'holiday'), `${join(home, 'holiday', 'day 2')}/../a.jpg`, '', null]) {
+    await assert.rejects(settings.discard(file), correctable(/is not a picture of the folders/), String(file));
+  }
+  assert.deepEqual([existsSync(a), existsSync(join(home, 'elsewhere.jpg')), existsSync(join(home, 'holiday', '.digital-deck-deleted'))], [true, true, false]);
+});
+
+// (Whoever runs as root can write everywhere.)
+test('a picture that cannot be moved stays where it is, and why is said', { skip: process.getuid?.() === 0 }, async (t) => {
+  const { settings, home, a } = await withFolders();
+  chmodSync(join(home, 'holiday'), 0o555);
+  t.after(() => chmodSync(join(home, 'holiday'), 0o755));
+  await assert.rejects(settings.discard(a), correctable(/a\.jpg could not be moved.*(EACCES|EPERM)/));
+  assert.equal(existsSync(a), true);
+  assert.deepEqual(await pathsOf(settings), ['a.jpg', 'day 2/b.png', 'c.jpg']);
+});
+
+test('a settings file whose excluded pictures are not a list of files is an error', async () => {
+  const { settings, path } = computer();
+  writeFileSync(path, JSON.stringify({ excluded: '/pictures/a.jpg' }));
+  await assert.rejects(settings.deck(), (error) => !(error instanceof ValidationError) && /excluded/.test(error.message));
 });

@@ -53,6 +53,9 @@ async function show(address) {
   layer.classList.add('showing');
   front = 1 - front;
   showing = address;
+  // The server is told, for the Settings page to list what the screens show. (The page
+  // goes on showing pictures whether that was heard or not.)
+  api('POST', '/api/showing', { picture: address }).catch(() => {});
   return true;
 }
 
