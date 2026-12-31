@@ -1,5 +1,7 @@
 # Digital Deck on a server at home; all that Docker needs is in this folder.
-# From here: docker compose up -d --build   (see "Digital Deck on a server" in the README)
+# From here: ./compose up -d --build   (see "Digital Deck on a server" in the README).
+# ./compose is "docker compose" after seeing to what Docker cannot: the user Digital Deck
+# runs as, and the folder for its settings, which is that user's.
 # What Docker calls this set of containers (it would take the folder's name, "docker").
 name: deck
 services:
@@ -26,8 +28,10 @@ services:
       DECK_BROWSE_FROM: /pictures
     volumes:
       # The folder Digital Deck keeps its settings file in: the one place it can write to.
-      # Where that is on the server, is said as DECK_DIR in the file .env beside this one.
-      - "${DECK_DIR:?Write DECK_DIR=<a folder for the settings of Digital Deck> into docker/.env}:/data"
+      # Where that is on the server is DECK_DIR, which ./compose says: digital-deck in the
+      # configuration folder of the user Digital Deck runs as (~/.config/digital-deck),
+      # unless the file .env beside this one names another.
+      - "${DECK_DIR:?Start Digital Deck with ./compose in the place of docker compose (./compose up -d --build), which sees to the folder for its settings; or write DECK_DIR=<that folder> into docker/.env}:/data"
       # The pictures: a folder of the server (DECK_PICTURES in .env), which Digital Deck reads
       # and cannot change. In the container it is /pictures, and that is how it is written
       # under Settings: /pictures/** for all of it, or the folders in it that are wanted
@@ -44,8 +48,10 @@ services:
       - "${DECK_PICTURES_1:-./no-pictures}:/pictures-1:ro"
       - "${DECK_PICTURES_2:-./no-pictures}:/pictures-2:ro"
       - "${DECK_PICTURES_3:-./no-pictures}:/pictures-3:ro"
-    # Digital Deck reads the pictures and writes its settings as this user of the server
-    # (id -u and id -g there; set DECK_UID and DECK_GID in .env when they are not 1000).
+    # Digital Deck reads the pictures and writes its settings as this user of the server.
+    # ./compose says who: the one who called it (through sudo, the one who called sudo),
+    # unless .env names another (DECK_UID and DECK_GID: id -u and id -g of that user).
+    # (Without ./compose, it is the user 1000 where .env names none.)
     user: "${DECK_UID:-1000}:${DECK_GID:-1000}"
     # The container can write to the settings folder above, and to its temporary folder,
     # which is kept in memory and gone with the container: the JPEG copies of the pictures

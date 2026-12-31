@@ -207,52 +207,63 @@ The Settings page shows, under *Supported file types*, which tool converts each 
 Digital Deck can run on a server at home (with Docker) and be opened from any screen in a browser. The code is in the image. Outside it are the pictures, which the container can read and not change, and one folder for the settings file:
 
 ```
-/home/you/Pictures/        the pictures; in the container it is /pictures (read only)
-/home/you/digital-deck/    the settings folder; in the container it is /data
-  deck.settings.json       the server's settings, written from the Settings page
+/home/you/Pictures/                the pictures; in the container it is /pictures (read only)
+/home/you/.config/digital-deck/    the settings folder; in the container it is /data
+  deck.settings.json               the server's settings, written from the Settings page
 ```
 
-All that Docker needs is in the folder `docker/`: `deck.Dockerfile` (Node, pinned by digest, the code, and ImageMagick for the pictures that have to be converted, from Alpine's own packages), `deck.Dockerfile.dockerignore` (what of the repository is sent to Docker: the code, never the data), `compose.yaml`, `.env.example`, and the empty folder `no-pictures` (what a picture folder that is not named in `.env` is in the container).
+All that Docker needs is in the folder `docker/`: `deck.Dockerfile` (Node, pinned by digest, the code, and ImageMagick for the pictures that have to be converted, from Alpine's own packages), `deck.Dockerfile.dockerignore` (what of the repository is sent to Docker: the code, never the data), `compose.yaml`, `compose` (the script Digital Deck is started with: `docker compose`, after seeing to what Docker cannot), `.env.example`, and the empty folder `no-pictures` (what a picture folder that is not named in `.env` is in the container).
 
 On the server:
 
 ```
 git clone <this repository> digital-deck
 cd digital-deck/docker
-cp .env.example .env             # then fill it in, see below (ls -la shows the file: its name starts with a dot)
-mkdir -p /home/you/digital-deck  # the settings folder: it has to be there, and be yours
-sudo docker compose up -d --build
-sudo docker compose logs deck    # "Digital Deck: http://0.0.0.0:3300"
+cp .env.example .env             # then name the pictures in it, see below (ls -la shows the file: its name starts with a dot)
+./compose up -d --build          # sudo ./compose up -d --build, where docker needs sudo
+./compose logs deck              # "Digital Deck: http://0.0.0.0:3300"
 ```
+
+`./compose` is `docker compose`, with the same words after it, once it has seen to two things that Docker cannot see to itself:
+
+- **The user Digital Deck runs as** is the one who calls it. Through `sudo` that is the one who called `sudo`, not root: `sudo` is for Docker, not for Digital Deck. (Docker itself sees only root then.) It is root only when it is root who calls, which is for pictures that are root's.
+- **The folder for the settings** is that user's: `digital-deck` in their configuration folder, `~/.config/digital-deck` (in `$XDG_CONFIG_HOME`, where that is set). When it is not there, `./compose` makes it, as that user. (Docker would make it as root, and every folder on the way to it: Digital Deck could not write in it.)
+
+One user says it all, then: Digital Deck reads the pictures as that user, and its settings are theirs. `.env` names another user, or another folder, where it is to be another.
 
 What goes into `.env`:
 
 ```
-DECK_DIR=/home/you/digital-deck
 DECK_PICTURES=/home/you/Pictures
 DECK_PICTURES_1=/mnt/disk2/Scans
+```
+
+Only the pictures have to be named. What else `.env` can say:
+
+```
 DECK_UID=1002
 DECK_GID=1002
+DECK_DIR=/home/you/.config/digital-deck
 DECK_PORT=3300
 ```
 
-- `DECK_DIR` is the folder for the settings file.
 - `DECK_PICTURES` is the folder the pictures are in. In the container it is `/pictures`.
 - `DECK_PICTURES_1`, `DECK_PICTURES_2` and `DECK_PICTURES_3` are up to three more folders of pictures, elsewhere on the server. In the container they are `/pictures-1`, `/pictures-2` and `/pictures-3`, read only as `/pictures` is. Those that are not needed are left out: in the container such a one is an empty folder.
-- `DECK_UID` and `DECK_GID` are the numbers of the user Digital Deck runs as: one that can read the pictures and write in `DECK_DIR`. `id` shows your own (`uid=1002(you) gid=1002(you)`), and `ls -ln` shows those of the pictures in the third and fourth column. They can be left out when both are 1000.
-- `DECK_PORT` is the port Digital Deck is reached at on the server. It can be left out when that is 3300. For another one, write it here (`DECK_PORT=8080`) and run `sudo docker compose up -d` again: Digital Deck is then at `http://<the server>:8080/`. In the container Digital Deck listens on 3300 whatever is written here (`PORT=3300` in `deck.Dockerfile`, which is not for changing): `compose.yaml` publishes that port of the container as `DECK_PORT` of the server (`"${DECK_PORT:-3300}:3300"`).
+- `DECK_UID` and `DECK_GID` are the numbers of the user Digital Deck runs as, where that is not to be the one who calls `./compose`: the user whose pictures they are, who has to be able to read them. `id -u them` and `id -g them` show the numbers, and `ls -ln` shows those of the pictures in the third and fourth column; 0 and 0 are root. Pictures of several users are shown where this one user can read them all.
+- `DECK_DIR` is the folder for the settings file, where it is not to be `digital-deck` in the configuration folder of that user. It is needed where the server has no home folder for the user that `DECK_UID` names: `./compose` says so. A folder that is named and is not there is made as well, as that user.
+- `DECK_PORT` is the port Digital Deck is reached at on the server. It can be left out when that is 3300. For another one, write it here (`DECK_PORT=8080`) and run `./compose up -d` again: Digital Deck is then at `http://<the server>:8080/`. In the container Digital Deck listens on 3300 whatever is written here (`PORT=3300` in `deck.Dockerfile`, which is not for changing): `compose.yaml` publishes that port of the container as `DECK_PORT` of the server (`"${DECK_PORT:-3300}:3300"`).
 
 Then Digital Deck is at `http://<the server>:3300/` from the network at home: the page of the decks. Add a deck there, `personal` say; it is at `http://<the server>:3300/personal/`, and its settings at `http://<the server>:3300/personal/settings`.
 
 - **Set the picture folders of a deck once, on its Settings page, as the container sees them:** `/pictures/**` for all of it, or one line for each folder in it that is wanted (`/pictures/Holiday` for the pictures in that folder, `/pictures/Family 2026/**` for those in the folders in it as well). *Browse…* on the Settings page starts in `/pictures`, which is what `DECK_PICTURES` is in the container, and shows the folders that are there.
-- **Delete needs pictures that can be written to.** The container is handed the pictures to read only, so Delete answers that the picture could not be moved, and Exclude is what there is. To have Delete, hand the pictures over writable in `compose.override.yaml` (the same file as below; this line takes the place of the one in `compose.yaml`), and run `sudo docker compose up -d` again:
+- **Delete needs pictures that can be written to.** The container is handed the pictures to read only, so Delete answers that the picture could not be moved, and Exclude is what there is. To have Delete, hand the pictures over writable in `compose.override.yaml` (the same file as below; this line takes the place of the one in `compose.yaml`), and run `./compose up -d` again:
   ```yaml
   services:
     deck:
       volumes:
         - "${DECK_PICTURES}:/pictures"
   ```
-- **Picture folders elsewhere on the server.** The container sees only what is handed to it. A folder that is not in `DECK_PICTURES` is named in `.env` as `DECK_PICTURES_1`, `DECK_PICTURES_2` or `DECK_PICTURES_3`: run `sudo docker compose up -d` again, and add it under Settings by the name it has in the container (`/pictures-1/**`). In *Browse…*, which starts in `/pictures`, it is one *Up* away, beside `pictures`. For more than three, write a file `compose.override.yaml` beside `compose.yaml` (Docker reads it by itself; it is not in git), run `sudo docker compose up -d` again, and add the folder under Settings by the name it is given there (`/pictures-scans`):
+- **Picture folders elsewhere on the server.** The container sees only what is handed to it. A folder that is not in `DECK_PICTURES` is named in `.env` as `DECK_PICTURES_1`, `DECK_PICTURES_2` or `DECK_PICTURES_3`: run `./compose up -d` again, and add it under Settings by the name it has in the container (`/pictures-1/**`). In *Browse…*, which starts in `/pictures`, it is one *Up* away, beside `pictures`. For more than three, write a file `compose.override.yaml` beside `compose.yaml` (Docker reads it by itself; it is not in git), run `./compose up -d` again, and add the folder under Settings by the name it is given there (`/pictures-scans`):
   ```yaml
   services:
     deck:
@@ -261,11 +272,11 @@ Then Digital Deck is at `http://<the server>:3300/` from the network at home: th
   ```
 - **The address stays.** It is the server's name and the port. The port is `DECK_PORT` in `.env` (3300 when left out); a restart, a rebuilt container or a new version does not change it.
 - **Who can reach it.** Digital Deck has no login, and a PIN is only in front of the deck it is set on (see above). `compose.yaml` publishes the port on all of the server's addresses, which is right for a network at home and nowhere else. With Tailscale on the server, publish it on the Tailscale address only: write that address in front of the port in `compose.yaml`, `"100.x.y.z:${DECK_PORT:-3300}:3300"` (see the comment there).
-- **The user it runs as.** The container runs as the user said in `.env`, and reads and writes as that user does on the server. Docker makes no user of its own for this.
-- **It does not start without its settings folder.** When `DECK_DIR` is not there, Docker makes it, as root, and Digital Deck cannot write in it: it stops with "Digital Deck did not start. /data cannot be written to …" in the log, and Docker tries again until the folder belongs to the user Digital Deck runs as (`sudo chown 1002:1002 /home/you/digital-deck`).
-- **`sudo`, or the docker group.** Docker's commands need root: without `sudo` they end with "permission denied while trying to connect to the docker API". `sudo usermod -aG docker <you>` (and logging in again) does away with the `sudo`, but whoever is in that group has root on the server in all but name.
+- **The user it runs as.** The container runs as the user that `./compose` tells Docker, and reads and writes as that user does on the server. Docker makes no user of its own for this.
+- **`docker compose` by itself.** It is `./compose` that tells Docker the settings folder and the user. `docker compose` without it stops with "Start Digital Deck with ./compose …", also for `logs` and `down`: so that Digital Deck is not started with another folder than the one it has its settings in. Where `.env` names `DECK_DIR`, `docker compose` goes on as it did: as the user 1000 unless `.env` names `DECK_UID` and `DECK_GID`, and with a folder that has to be there and be that user's. (Docker makes a folder that is not there as root, and Digital Deck stops with "Digital Deck did not start. /data cannot be written to …" in the log, until the folder is that user's.)
+- **`sudo`, or the docker group.** Docker's commands need root: without `sudo` they end with "permission denied while trying to connect to the docker API". So it is `sudo ./compose …` there, which does not make Digital Deck run as root: it runs as the one who called `sudo`. `sudo usermod -aG docker <you>` (and logging in again) does away with the `sudo`, but whoever is in that group has root on the server in all but name.
 - **Converted pictures are kept in memory.** The container can write nowhere but in the settings folder and in its temporary folder, which is in memory: the JPEG copies of HEIC and RAW pictures are there, at most 256 MB of them, and gone when the container stops.
-- **A new version.** On the server: `git pull`, then `sudo docker compose up -d --build` again. The screens that show the deck load it anew by themselves within seconds.
+- **A new version.** On the server: `git pull`, then `./compose up -d --build` again. The screens that show the deck load it anew by themselves within seconds.
 
 ## The code
 

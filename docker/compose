@@ -1,0 +1,124 @@
+#!/bin/sh
+# "docker compose" for Digital Deck, after seeing to what Docker cannot. It is used in the
+# place of "docker compose", with the same words:
+#
+#   ./compose up -d --build        (sudo ./compose up -d --build, where docker needs sudo)
+#   ./compose logs deck
+#
+# One user says it all: the one Digital Deck runs as. It reads the pictures as that user,
+# and its settings are that user's.
+#
+#   DECK_UID,   The user is the one who called this: through sudo, the one who called
+#   DECK_GID    sudo (sudo is for Docker, not for Digital Deck). Root only when it is root
+#               who calls, which is for pictures that are root's. The file .env names
+#               another user, where it is to be another.
+#   DECK_DIR    The folder for the settings is where the settings of that user are:
+#               digital-deck in their configuration folder (~/.config/digital-deck). The
+#               file .env names another folder, where it is to be another. When the
+#               folder is not there, it is made, as that user. Docker would make it as
+#               root, with every folder on the way to it: Digital Deck could not write in
+#               it, and the user not in theirs.
+set -eu
+cd "$(dirname "$0")"
+
+# What .env says that `name` is: the last line that sets it, as "docker compose" reads it
+# (without the quotes around it, or without what comes after " #"). Nothing when no line
+# sets it: one that is commented out does not.
+said() {
+  [ -f .env ] || return 0
+  value=$(sed -n "s/^[[:space:]]*$1=//p" .env | tail -n 1)
+  case $value in
+    \"*) value=${value#\"}; value=${value%%\"*} ;;
+    \'*) value=${value#\'}; value=${value%%\'*} ;;
+    *) value=${value%%[[:space:]]#*}; value=$(printf '%s' "$value" | sed 's/[[:space:]]*$//') ;;
+  esac
+  printf '%s' "$value"
+}
+# Says what is the matter, and ends: Docker is not called.
+refuse() {
+  echo "compose: $1" >&2
+  exit 1
+}
+
+# Who this runs as, and who called: not the same when it was called with sudo.
+me=$(id -u)
+caller=${SUDO_UID:-$me}
+
+# The user that Digital Deck runs as.
+DECK_UID=$(said DECK_UID)
+if [ -z "$DECK_UID" ]; then DECK_UID=$caller; fi
+
+# What the computer's list of users says of that user: the part of their line that has
+# the number `part` (4 is their group, 6 their home folder). Nothing when the computer
+# has no such list to ask, or the user is not in it.
+listed() {
+  if command -v getent >/dev/null 2>&1; then getent passwd "$DECK_UID" | cut -d: -f"$1"; fi
+}
+
+# Their group. For the one who called sudo, sudo says it; for the one this runs as, it is
+# this one's; for anyone else, the list of users says it.
+DECK_GID=$(said DECK_GID)
+if [ -z "$DECK_GID" ]; then
+  if [ "$DECK_UID" = "${SUDO_UID:-}" ] && [ -n "${SUDO_GID:-}" ]; then
+    DECK_GID=$SUDO_GID
+  elif [ "$DECK_UID" = "$me" ]; then
+    DECK_GID=$(id -g)
+  else
+    DECK_GID=$(listed 4)
+    if [ -z "$DECK_GID" ]; then refuse "cannot tell the group of the user $DECK_UID. Write DECK_GID=<its number> into .env."; fi
+  fi
+fi
+
+# Their home folder. For the one who called sudo, sudo says it (since its version
+# 1.9.14); for the one this runs as, it is HOME; for anyone else, and with a sudo from
+# before that, the list of users says it.
+home_of_user() {
+  if [ "$DECK_UID" = "${SUDO_UID:-}" ] && [ -n "${SUDO_HOME:-}" ]; then
+    printf '%s' "$SUDO_HOME"
+    return
+  fi
+  if [ "$DECK_UID" = "$me" ]; then
+    printf '%s' "$HOME"
+    return
+  fi
+  home=$(listed 6)
+  if [ -z "$home" ]; then refuse "cannot tell where the home folder of the user $DECK_UID is. Write DECK_DIR=<a folder for the settings> into .env."; fi
+  printf '%s' "$home"
+}
+
+# The folder for the settings. (XDG_CONFIG_HOME is the configuration folder of the one
+# whose environment this is: the one this runs as, or the one who called sudo.)
+DECK_DIR=$(said DECK_DIR)
+if [ -z "$DECK_DIR" ]; then
+  if [ -n "${XDG_CONFIG_HOME:-}" ] && { [ "$DECK_UID" = "$me" ] || [ "$DECK_UID" = "${SUDO_UID:-}" ]; }; then
+    DECK_DIR=$XDG_CONFIG_HOME/digital-deck
+  else
+    home=$(home_of_user)
+    DECK_DIR=$home/.config/digital-deck
+  fi
+fi
+
+# Before Digital Deck is started, the folder is made when it is not there: as the user it
+# is for. (When it cannot be made, this ends here: Docker is not left to make it.)
+case " $* " in
+  *" up "* | *" create "* | *" run "*)
+    if [ ! -d "$DECK_DIR" ]; then
+      if [ "$DECK_UID" = "$me" ]; then
+        mkdir -p -- "$DECK_DIR"
+      elif [ "$me" -eq 0 ]; then
+        # Root makes it for them: the folder, and those on the way to it that were not
+        # there, are handed to that user.
+        first=$DECK_DIR
+        while [ ! -d "$(dirname "$first")" ]; do first=$(dirname "$first"); done
+        mkdir -p -- "$DECK_DIR"
+        chown -R "$DECK_UID:$DECK_GID" "$first"
+      else
+        refuse "the folder for the settings, $DECK_DIR, is not there, and it is to be that of the user $DECK_UID, who is not the one calling. Make it as that user, or call this with sudo."
+      fi
+      echo "compose: made the folder for the settings of Digital Deck: $DECK_DIR"
+    fi
+    ;;
+esac
+
+export DECK_DIR DECK_UID DECK_GID
+exec docker compose "$@"
