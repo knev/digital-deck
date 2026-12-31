@@ -5,7 +5,7 @@ import { $, el, api, ask, deckName, dropKey, holdKey, showNotice, showVersion, e
 import { UNITS, asAmount, asSeconds } from '/duration.js';
 import { chooseFolder } from '/browse.js';
 import { pictureControls } from '/controls.js';
-import { roundSaid, squareSaid, timesWritten } from '/round.js';
+import { fillOf, roundSaid, squareSaid, timesWritten } from '/round.js';
 
 const counted = (pictures) => (pictures === 0 ? 'no pictures' : pictures === 1 ? '1 picture' : `${pictures} pictures`);
 
@@ -150,12 +150,31 @@ controls.pause.onclick = () => press(held() ? 'play' : 'pause');
 // is on screen. A square is pressed to open its picture, as a small picture is. The map
 // is drawn anew only when it is another than before.
 let roundNow = null;
-function showRound({ pictures }) {
+function showRound({ pictures, time }) {
   const asText = JSON.stringify(pictures);
-  if (asText === roundNow) return;
+  if (asText !== roundNow) drawRound(pictures, asText);
+  showTimeRunning(time);
+}
+function drawRound(pictures, asText) {
   roundNow = asText;
   $('round-said').textContent = roundSaid(pictures);
   $('round-map').replaceChildren(...pictures.map((picture) => opens(picture, { className: `square${picture.shown ? ' shown' : ''}${picture.now ? ' now' : ''}`, title: squareSaid(picture), textContent: timesWritten(picture.times) })));
+}
+// The square of the picture that is on screen fills with the green of one that was shown,
+// from its top, as the time of the picture runs out (round.js: how far, and how long it
+// takes). What fills it is drawn under its number (style.css). It is set going anew each
+// time the map is asked for, from where the server says the time is: so it is right
+// again within three seconds of the pictures being held or let go, a control being
+// pressed on a screen, or the time per picture being changed.
+const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let filling = null;
+function showTimeRunning(time) {
+  filling?.cancel();
+  filling = null;
+  const square = $('round-map').querySelector('.square.now');
+  const fill = fillOf(time, { still: lessMotion.matches });
+  if (square === null || fill === null) return;
+  filling = square.animate([{ transform: `scaleY(${fill.from})` }, { transform: `scaleY(${fill.to})` }], { duration: fill.ms, easing: 'linear', fill: 'forwards', pseudoElement: '::before' });
 }
 // What there is to say of the screens: whether their pictures are held (which may have
 // been said on a screen itself), how far the round has come, and what they showed last.

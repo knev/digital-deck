@@ -3,6 +3,7 @@
 // pointer rests on its square, and what is said over the map. It runs in the page, and is
 // tested by itself. (A picture is as the server tells it: the file it is, how often it
 // came up, whether it was shown in the round that is on, and whether it is on screen now.)
+// And how the square of the picture that is on screen fills, as its time runs out.
 
 // What is written in a square: how often the picture came up. A square has room for
 // three figures: from a thousand on, it is the thousands.
@@ -21,4 +22,18 @@ export function roundSaid(pictures) {
   if (pictures.length === 0) return '';
   const shown = pictures.filter((picture) => picture.shown).length;
   return `${pictures.length} ${pictures.length === 1 ? 'picture' : 'pictures'}, ${shown === 0 ? 'none shown in this round yet' : `${shown} shown in this round`}.`;
+}
+
+// How the square of the picture that is on screen fills, from its top, as the time of the
+// picture runs out: how much of the square is filled now (`from`, of 1), how much at the
+// end (`to`), and how long that takes (`ms`, in milliseconds). `time` is as the server
+// tells it: how much of the time of the picture is `left`, `of` how much; null where no
+// time runs (no picture is on screen, or the pictures are held). Then nothing fills, and
+// the square is empty: let go, a picture has its time again. `still` is for a person who
+// asked their computer for less movement: the square is as full as the time has run, and
+// stays so until the map is asked for again.
+export function fillOf(time, { still = false } = {}) {
+  if (time === null) return null;
+  const from = 1 - time.left / time.of;
+  return still ? { from, to: from, ms: 0 } : { from, to: 1, ms: time.left };
 }

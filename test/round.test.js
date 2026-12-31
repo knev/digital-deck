@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { roundSaid, squareSaid, timesWritten } from '../public/round.js';
+import { fillOf, roundSaid, squareSaid, timesWritten } from '../public/round.js';
 
 const picture = (file, times = 0, shown = false, now = false) => ({ file, times, shown, now });
 
@@ -24,4 +24,21 @@ test('what is said over the map: how many pictures the deck has, and how many of
   assert.equal(roundSaid([picture('a')]), '1 picture, none shown in this round yet.');
   // A deck without pictures has no map, and nothing is said over it.
   assert.equal(roundSaid([]), '');
+});
+
+test('the square of the picture that is on screen fills as the time of the picture runs out: from as much of it as has run, to all of it, in the time that is left', () => {
+  assert.deepEqual(fillOf({ left: 30000, of: 30000 }), { from: 0, to: 1, ms: 30000 });
+  assert.deepEqual(fillOf({ left: 7500, of: 30000 }), { from: 0.75, to: 1, ms: 7500 });
+  // Its time is up, and no screen has asked for the next picture: it is full, and stays so.
+  assert.deepEqual(fillOf({ left: 0, of: 30000 }), { from: 1, to: 1, ms: 0 });
+});
+
+test('where no time runs, the square does not fill: no picture is on screen, or the pictures are held', () => {
+  assert.equal(fillOf(null), null);
+  assert.equal(fillOf(null, { still: true }), null);
+});
+
+test('for a person who asked their computer for less movement, the square is as full as the time has run, and stays so until the map is asked for again', () => {
+  assert.deepEqual(fillOf({ left: 7500, of: 30000 }, { still: true }), { from: 0.75, to: 0.75, ms: 0 });
+  assert.deepEqual(fillOf({ left: 30000, of: 30000 }, { still: true }), { from: 0, to: 0, ms: 0 });
 });

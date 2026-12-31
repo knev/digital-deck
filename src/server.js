@@ -189,11 +189,15 @@ export function createServer({ decks, version }) {
     // its order, as the file it is, with how often it came up, whether it was shown in the
     // round that is on, and whether it is on screen now. (A deck that has nothing to show
     // for a problem with a folder, which the page says where the folders are, has none.)
+    // With them, the time of the picture that is on screen, for its square to fill as it
+    // runs out: how much of it is left, of how much, in milliseconds. None where no time
+    // runs: no picture is on screen, or the pictures are held.
     'GET /:deck/api/map': ofDeck(async ({ listing, playing }) => {
       const found = await listing.current();
-      if (found.problem !== null) return [200, { pictures: [] }];
+      if (found.problem !== null) return [200, { pictures: [], time: null }];
       playing.take(playableOf(found));
-      return [200, { pictures: playing.map() }];
+      const { left } = playing.state();
+      return [200, { pictures: playing.map(), time: left === null ? null : { left, of: found.how.secondsPerPicture * 1000 } }];
     }),
     // What there is to show: the address of every picture, and how they are shown.
     'GET /:deck/api/deck': ofDeck(async ({ settings, addressOf }) => {

@@ -856,7 +856,7 @@ test('a deck that has nothing to show says so to a screen that asks: without pic
 });
 
 test('GET /:deck/api/map is the deck as the Settings page draws it: every picture in its order, with how often it came up, whether it was shown in the round that is on, and whether it is on screen now', async () => {
-  const [status, { pictures }] = await getJson('/screens/api/map');
+  const [status, { pictures, time }] = await getJson('/screens/api/map');
   assert.equal(status, 200);
   assert.deepEqual(pictures.map((each) => each.file), SCREENS.map((name) => join(root, 'screens', name)));
   // x3 is on screen; in their own order, the pictures up to it are those shown in the round.
@@ -865,11 +865,21 @@ test('GET /:deck/api/map is the deck as the Settings page draws it: every pictur
   // x1 and x3 came up. So did x2, which was excluded since and taken in again: a picture that leaves the deck is counted anew.
   for (const each of pictures) assert.ok(Number.isInteger(each.times), JSON.stringify(each));
   assert.deepEqual(pictures.map((each) => each.times >= 1), [true, false, true]);
-  // Looking at the map moves nothing on, and a deck that nobody has shown yet has its pictures, none of them shown.
+  // With them, the time of the picture that is on screen: how much of it is left, of how much, in milliseconds.
+  assert.equal(time.of, 3600 * 1000);
+  assert.ok(time.left > 3590 * 1000 && time.left <= time.of, String(time.left));
+  // No time runs while the pictures are held; let go, the picture has its time again.
+  await post('/screens/api/controls', { control: 'pause' });
+  assert.equal((await getJson('/screens/api/map'))[1].time, null);
+  await post('/screens/api/controls', { control: 'play' });
+  assert.equal((await getJson('/screens/api/map'))[1].time.of, 3600 * 1000);
+  // Looking at the map moves nothing on, and a deck that nobody has shown yet has its pictures, none of them shown, and no time that runs.
   assert.equal((await getJson('/screens/api/playing'))[1].picture, screensPicture('x3.jpg'));
   await post('/api/decks', { name: 'unseen' });
   await put('/unseen/api/settings', { pictureDirs: ['screens'] });
-  assert.deepEqual((await getJson('/unseen/api/map'))[1].pictures.map(({ times, shown, now }) => [times, shown, now]), SCREENS.map(() => [0, false, false]));
+  const [, unseen] = await getJson('/unseen/api/map');
+  assert.deepEqual(unseen.pictures.map(({ times, shown, now }) => [times, shown, now]), SCREENS.map(() => [0, false, false]));
+  assert.equal(unseen.time, null);
   await send('DELETE', '/api/decks', { name: 'unseen' });
 });
 
@@ -952,7 +962,7 @@ test('under Order, below the switch for shuffling, is the deck as a map: a squar
   // The map is as wide as there is room.
   assert.match(order, /<div class="fields wide">/);
   const script = (await get('/settings.js'))[2];
-  assert.match(script, /import \{ roundSaid, squareSaid, timesWritten \} from '\/round\.js';/);
+  assert.match(script, /import \{ fillOf, roundSaid, squareSaid, timesWritten \} from '\/round\.js';/);
   assert.equal((await get('/round.js'))[0], 200);
   // It is asked for with what else there is to say of the screens, again and again.
   assert.match(script, /showRound\(await api\('GET', 'api\/map'\)\);/);
@@ -972,6 +982,14 @@ test('under Order, below the switch for shuffling, is the deck as a map: a squar
   assert.doesNotMatch(map, /max-height|overflow/);
   assert.match(style, /\.round-map \.square\.shown \{[^}]*background:/);
   assert.match(style, /\.round-map \.square\.now \{[^}]*outline:/);
+  // The square of the picture that is on screen fills with the green of one that was shown, from its top, as the time of the
+  // picture runs out: what fills it is drawn under the number, and the page sets it going from where the server says the time is.
+  const [, shownGreen] = /\.round-map \.square\.shown \{[^}]*background: (#[0-9a-f]+);/.exec(style);
+  const filling = /\.round-map \.square\.now::before \{[^}]*\}/.exec(style)[0];
+  assert.match(filling, new RegExp(`background: ${shownGreen};`));
+  assert.match(filling, /transform-origin: top;[^}]*transform: scaleY\(0\);/);
+  assert.match(script, /fillOf\(time, \{ still: lessMotion\.matches \}\)/);
+  assert.match(script, /\.animate\(\[\{ transform: `scaleY\(\$\{fill\.from\}\)` \}, \{ transform: `scaleY\(\$\{fill\.to\}\)` \}\], \{ duration: fill\.ms, easing: 'linear', fill: 'forwards', pseudoElement: '::before' \}\)/);
 });
 
 test('under On screen, the title is on a row with the controls of the pictures, what is said of the section starts where the first picture does, and pause is over the middle of that picture', async () => {
