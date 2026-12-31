@@ -289,6 +289,16 @@ test('a picture under On screen is opened by a press on what it looks like: the 
   assert.match((await get('/style.css'))[2], /\.thumb-link \{/);
 });
 
+test('under On screen a picture is listed as an excluded one is: its file on one line, and its buttons at the right edge', async () => {
+  const page = (await get('/personal/settings'))[2];
+  // Both lists are as wide as there is room, which puts the buttons at the right edge.
+  for (const list of ['shown', 'excluded']) assert.match(page, new RegExp(`<div class="fields wide">\\s*<ul id="${list}" class="pictures"></ul>`), list);
+  // A file is on one line in a list, its middle giving way where there is no room: there is no other way to list one.
+  const script = (await get('/settings.js'))[2];
+  assert.match(script, /const what = \[onOneLine\(picture\.file\)\];/);
+  assert.doesNotMatch(script, /wrapped/);
+});
+
 // ---- Several decks, each at its own address ----
 
 const names = async () => (await getJson('/api/decks'))[1].decks.map((deck) => deck.name);

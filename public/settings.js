@@ -62,12 +62,11 @@ const opens = (picture, looks, inside = []) => el('a', { ...looks, href: `view?$
 const openIt = (picture) => opens(picture, { className: 'secondary', textContent: 'Open' });
 const openThumb = (picture) => (picture.picture === null ? thumb(picture) : opens(picture, { className: 'thumb-link', title: 'Open' }, [thumb(picture)]));
 
-// A picture in a list: the file it is (with a word about it, when there is one to say)
-// and the buttons for what can be done with it; before them, where `drawn` says so, what
-// the picture looks like, which opens it. `wrapped` says whether a long file may take
-// several lines.
-function pictureRow(picture, note, buttons, { drawn, wrapped }) {
-  const what = [wrapped ? el('span', { className: 'path', textContent: picture.file }) : onOneLine(picture.file)];
+// A picture in a list: the file it is, on one line (with a word about it under that, when
+// there is one to say), and at the right edge the buttons for what can be done with it;
+// before them, where `drawn` says so, what the picture looks like, which opens it.
+function pictureRow(picture, note, buttons, { drawn }) {
+  const what = [onOneLine(picture.file)];
   if (note !== null) what.push(el('span', { className: 'hint small', textContent: note }));
   return el('li', {}, [...(drawn ? [openThumb(picture)] : []), el('div', { className: 'what' }, what), el('div', { className: 'picture-tools' }, buttons)]);
 }
@@ -87,8 +86,8 @@ async function act(work) {
 // press on Open away. One that is not a picture of the folders any more cannot be opened.
 function showExcluded({ excluded }) {
   $('excluded').replaceChildren(...excluded.map((picture) => (picture.picture === null
-    ? pictureRow(picture, 'This file is not a picture of the folders any more.', [button('secondary', 'Take off the list', () => include(picture))], { drawn: false, wrapped: false })
-    : pictureRow(picture, null, [openIt(picture), button('secondary', 'Include', () => include(picture))], { drawn: false, wrapped: false }))));
+    ? pictureRow(picture, 'This file is not a picture of the folders any more.', [button('secondary', 'Take off the list', () => include(picture))], { drawn: false })
+    : pictureRow(picture, null, [openIt(picture), button('secondary', 'Include', () => include(picture))], { drawn: false }))));
   $('excluded-none').hidden = excluded.length > 0;
 }
 
@@ -103,7 +102,7 @@ async function showShown() {
   $('shown').replaceChildren(...pictures.map((picture, place) => pictureRow(picture, place === 0 ? 'The latest.' : null, [
     button('secondary', 'Exclude', () => exclude(picture)),
     button('secondary', 'Delete', () => remove(picture)),
-  ], { drawn: true, wrapped: true })));
+  ], { drawn: true })));
   $('shown-none').hidden = pictures.length > 0;
 }
 
