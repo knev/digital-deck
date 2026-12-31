@@ -99,7 +99,7 @@ export function createServer({ decks, version }) {
   const playableOf = ({ pictures, how }) => ({ pictures: pictures.map((picture) => picture.file), shuffle: how.shuffle, secondsPerPicture: how.secondsPerPicture });
   // How a deck is played, as a page that shows it is told: `act` is what is done with
   // its playing, and gives how it is played then. The picture that is on screen is told
-  // as the address it is to be had at, with how the pictures are moved, and the version
+  // as the address it is to be had at, with how the pictures are put on the screen and moved there, and the version
   // that runs: a page that was loaded from another loads itself anew. A deck that has
   // nothing to show for a reason a person can put right says the reason, with "400".
   async function played({ listing, playing, addressOf }, act) {
@@ -107,12 +107,12 @@ export function createServer({ decks, version }) {
     if (found.problem !== null) invalid(found.problem);
     playing.take(playableOf(found));
     const { picture, ...how } = act(playing);
-    const { kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond } = found.how;
+    const { fillScreen, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond } = found.how;
     return {
       version,
       picture: picture === null ? null : addressOf(found.byFile.get(picture)),
       ...how,
-      kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond,
+      fillScreen, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond,
     };
   }
 

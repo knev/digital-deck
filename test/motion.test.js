@@ -5,7 +5,7 @@ import { motion } from '../public/motion.js';
 // Chance as it is told: the numbers given, one after the other.
 const chance = (...numbers) => () => numbers.shift();
 // A picture of the shape of a window of 1920 by 1080, with a zoom of 15 of a hundred, moving at 10 pixels a second across and 5 up and down.
-const filling = { on: true, zoomPercent: 15, horizontalPixelsPerSecond: 10, verticalPixelsPerSecond: 5, window: { width: 1920, height: 1080 }, picture: { width: 3840, height: 2160 } };
+const filling = { on: true, fill: false, zoomPercent: 15, horizontalPixelsPerSecond: 10, verticalPixelsPerSecond: 5, window: { width: 1920, height: 1080 }, picture: { width: 3840, height: 2160 } };
 // A photo in that window, 4 by 3: whole, it is as high as the window and 1440 wide, with the window dark at its sides.
 const photo = { ...filling, picture: { width: 4000, height: 3000 } };
 // An upright picture in that window: whole, it is as high as the window and 607.5 wide.
@@ -125,6 +125,32 @@ test('the zoom is of the picture: no more of a picture is out of view than the z
           assert.ok(out / (zoom * size) <= 0.1 / 1.1 + 1e-9, `${width}x${height} in ${window.width}x${window.height} at ${speeds}`);
         }
       }
+    }
+  }
+});
+
+// A deck that fills the screen: a picture is as large as fills the window, and what of it
+// does not fit is cut away. What the window shows of it is then as large as the window.
+const filled = (sizes) => ({ ...sizes, fill: true });
+
+test('a picture that fills the window is larger by the zoom as any other, and goes each way as far as the zoom makes what the window shows of it larger', () => {
+  // A photo, 4 by 3, fills a window of 1920 by 1080 at 1920 by 1440: the window shows all of its width, and 1080 of its height.
+  // With a zoom of 4 that is 76.8 wider and 43.2 higher (not 57.6, which is 4 of a hundred of all its height).
+  const { zoom, across, down } = motion(filled({ ...photo, zoomPercent: 4, horizontalPixelsPerSecond: 6, verticalPixelsPerSecond: 6 }), chance(0.1, 0.1));
+  assert.equal(zoom, 1.04);
+  assert.ok(near(across.from, -38.4) && near(across.to, 38.4) && near(across.seconds, 76.8 / 6));
+  assert.ok(near(down.from, -21.6) && near(down.to, 21.6) && near(down.seconds, 43.2 / 6));
+});
+
+test('a picture that fills the window goes as one of the shape of the window does, whatever its own shape: it is moved behind the window, and nothing but the picture comes into view', () => {
+  for (const window of windows) {
+    for (const [width, height] of shapes) {
+      const { zoom, across, down } = motion(filled({ ...filling, window, picture: { width, height } }), chance(0.1, 0.1));
+      const said = `${width}x${height} in ${window.width}x${window.height}`;
+      assert.equal(zoom, 1.15, said);
+      // Each way it goes all that the zoom puts outside the window, and no further.
+      assert.ok(near(across.from, -0.15 * window.width / 2) && near(across.to, 0.15 * window.width / 2), said);
+      assert.ok(near(down.from, -0.15 * window.height / 2) && near(down.to, 0.15 * window.height / 2), said);
     }
   }
 });

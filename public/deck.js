@@ -32,8 +32,9 @@ let version = null;
 let moves = null;
 // Whether the picture that shows is held.
 let paused = false;
-// How the pictures are moved while they show, as the server said it last (the Ken Burns
-// effect: see motion.js); null until it has said.
+// How the pictures are put on the screen (whole, or so that they fill it) and moved while
+// they show (the Ken Burns effect: see motion.js), as the server said it last; null until
+// it has said.
 let moving = null;
 // The controls of the pictures, on the page: the one before, pause, the next.
 const controls = pictureControls({ keys: true });
@@ -47,11 +48,11 @@ const movements = new Map();
 // still, whatever is set.
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-// What is set of the effect, as one text: the same text is the same movement.
-const movingOf = ({ kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond }) => JSON.stringify([kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond]);
+// What is set of that, as one text: the same text is the same movement.
+const movingOf = ({ fillScreen, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond }) => JSON.stringify([fillScreen, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond]);
 
-// Sets the picture in `layer` moving, as is set for the deck: larger than it fits the
-// window, and across the window and back, for as long as it shows.
+// Sets the picture in `layer` moving, as is set for the deck: larger than it is put on
+// the screen standing still, and across the window and back, for as long as it shows.
 function move(layer) {
   // (What moved in this layer before, a picture that has gone, moves no more, and the
   // layer is as large as the window again.)
@@ -60,6 +61,7 @@ function move(layer) {
   layer.style.transform = '';
   const how = lessMotion.matches ? null : motion({
     on: moving.kenBurns,
+    fill: moving.fillScreen,
     zoomPercent: moving.kenBurnsZoomPercent,
     horizontalPixelsPerSecond: moving.kenBurnsHorizontalPixelsPerSecond,
     verticalPixelsPerSecond: moving.kenBurnsVerticalPixelsPerSecond,
@@ -136,6 +138,9 @@ function follow(said) {
   moves = said.moves;
   const moved = moving === null ? null : movingOf(moving);
   moving = said;
+  // A deck that fills the screen shows a picture as large as fills the window, and cuts
+  // away what does not fit: the page says so of itself, for its style to go by (style.css).
+  document.body.classList.toggle('fill', said.fillScreen);
   hold(said.paused);
   if (said.picture === null) {
     stop('There are no pictures to show. Choose the picture folders under Settings.');
@@ -151,8 +156,8 @@ function follow(said) {
     return;
   }
   // The picture that shows is set moving anew, or still, when the effect was switched on
-  // or off, or was given another zoom or speed: that is seen at once, not only with the
-  // next picture.
+  // or off, or was given another zoom or speed, or when the deck fills the screen now, or
+  // does not any more: that is seen at once, not only with the next picture.
   if (moved !== null && moved !== movingOf(moving) && showing !== null) move(layers[front]);
 }
 

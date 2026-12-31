@@ -211,6 +211,9 @@ function showFileTypes({ converters, pictureEndings }) {
   $('copies').textContent = `The copies are kept in ${converters.directory} while Digital Deck runs: at most ${Math.round(converters.maxBytes / (1024 * 1024))} MB of them, those longest unused going first. A tool that is installed while Digital Deck runs is found within a minute: load this page again then.`;
 }
 
+// Display: whether a picture fills the screen, or is shown whole.
+const showDisplay = ({ fillScreen }) => { $('fill-screen').checked = fillScreen; };
+
 // Timing: how long a picture is shown, in the unit that suits it (600 seconds are shown as
 // 10 minutes; it is kept in seconds), and how it moves meanwhile: whether it does at all,
 // how much larger it is shown, and how fast it goes across and up and down.
@@ -273,6 +276,7 @@ function storedAsFlipped(flip, said, name) {
   };
 }
 storedAsFlipped($('shuffle'), $('shuffle-said'), 'shuffle');
+storedAsFlipped($('fill-screen'), $('fill-screen-said'), 'fillScreen');
 // The Ken Burns effect is turned on and off without Edit, and without a number being changed.
 storedAsFlipped($('ken-burns'), $('ken-burns-said'), 'kenBurns');
 
@@ -312,6 +316,7 @@ async function start() {
     showFolders(settings);
     showExcluded(settings);
     showFileTypes(settings);
+    showDisplay(settings);
     showTiming(settings);
     showShuffle(settings);
     showPin(settings);

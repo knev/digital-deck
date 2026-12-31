@@ -226,8 +226,10 @@ body.view main { height: 100vh; }
 body.deck { display: block; background: #000; color: #fff; overflow: hidden; }
 /* Left alone, the page hides the pointer and the controls. */
 body.deck.idle { cursor: none; }
-/* The two pictures lie one over the other, each as large as fits the window whole; the one that shows fades in as the other fades out. */
+/* The two pictures lie one over the other, each as large as fits the window whole; the one that shows fades in as the other fades out.
+   In a deck that fills the screen (Display, under Settings), each is as large as fills the window, and what does not fit is cut away, the same on both sides. */
 .picture { position: fixed; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 1s; -webkit-user-select: none; user-select: none; }
+body.deck.fill .picture { object-fit: cover; }
 .picture.showing { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .picture { transition: none; } }
 /* What the page says when there is nothing to show. */
