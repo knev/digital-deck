@@ -213,10 +213,12 @@ export function createServer({ decks, version }) {
       return [200, withAddress(picture)];
     }),
     // The pictures that were on screen last in the deck, the latest first, for its
-    // Settings page: those that are still pictures of the deck.
+    // Settings page: the few latest of those that are still pictures of the deck. One
+    // that is not (it was deleted, or excluded) is not listed, and does not count as one
+    // of the few (see shown.js).
     'GET /:deck/api/showing': ofDeck(async ({ settings, shown, withAddress }) => {
-      const pictures = await settings.pictures(shown.recent());
-      return [200, { pictures: pictures.filter((picture) => picture.folder !== null && !picture.excluded).map(withAddress) }];
+      const asListed = async (files) => (await settings.pictures(files)).map((picture) => (picture.folder !== null && !picture.excluded ? withAddress(picture) : null));
+      return [200, { pictures: await shown.latest(asListed) }];
     }),
     // Leaves a picture out of the deck, and takes it in again; each answers with the pictures that are excluded then.
     'POST /:deck/api/excluded': ofDeck(async (deck, req) => {

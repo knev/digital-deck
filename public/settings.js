@@ -158,12 +158,14 @@ function showRound({ pictures }) {
   $('round-map').replaceChildren(...pictures.map((picture) => opens(picture, { className: `square${picture.shown ? ' shown' : ''}${picture.now ? ' now' : ''}`, title: squareSaid(picture), textContent: timesWritten(picture.times) })));
 }
 // What there is to say of the screens: whether their pictures are held (which may have
-// been said on a screen itself), what they showed last, and how far the round has come.
-// Asked for again and again.
+// been said on a screen itself), how far the round has come, and what they showed last.
+// Asked for again and again. The map is asked for before the list: asking for the map
+// has the deck take up what was changed, so when the picture that was on screen has
+// left the deck, the list has the one that came on screen in its place.
 async function showScreens() {
   showPlaying(await api('GET', 'api/controls'));
-  await showShown();
   showRound(await api('GET', 'api/map'));
+  await showShown();
 }
 
 // (What is on screen, and the map of the deck, are another once a picture has left the

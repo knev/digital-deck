@@ -873,6 +873,35 @@ test('GET /:deck/api/map is the deck as the Settings page draws it: every pictur
   await send('DELETE', '/api/decks', { name: 'unseen' });
 });
 
+test('the pictures that were on screen last are the six latest that are still pictures of the deck: one that was deleted or excluded does not count, and no other goes for it', async () => {
+  mkdirSync(join(root, 'seen'));
+  for (let number = 1; number <= 8; number += 1) writeFileSync(join(root, 'seen', `s${number}.jpg`), `the picture s${number}`);
+  await post('/api/decks', { name: 'seen' });
+  await put('/seen/api/settings', { pictureDirs: ['seen'], shuffle: false, secondsPerPicture: 3600 });
+  const file = (number) => join(root, 'seen', `s${number}.jpg`);
+  // The pictures that are listed, each by its number.
+  const listed = async () => (await getJson('/seen/api/showing'))[1].pictures.map((each) => Number(/s(\d)\.jpg$/.exec(each.file)[1]));
+  // Seven come on screen, one after the other: the six latest are listed.
+  await getJson('/seen/api/playing');
+  for (let times = 0; times < 6; times += 1) await post('/seen/api/controls', { control: 'next' });
+  assert.deepEqual(await listed(), [7, 6, 5, 4, 3, 2]);
+  // One of them is deleted: it is not listed, and the one that was on screen before the six is, in its place.
+  await post('/seen/api/deleted', { file: file(5) });
+  assert.deepEqual(await listed(), [7, 6, 4, 3, 2, 1]);
+  // One is excluded: there is none from before to list in its place.
+  await post('/seen/api/excluded', { file: file(6) });
+  assert.deepEqual(await listed(), [7, 4, 3, 2, 1]);
+  // The next picture comes on screen: it is listed over the five, and none of them goes for it.
+  assert.equal((await post('/seen/api/controls', { control: 'next' }))[1].picture, '/seen/api/picture?folder=0&path=s8.jpg');
+  assert.deepEqual(await listed(), [8, 7, 4, 3, 2, 1]);
+  // Included again, the picture is listed where it was, and the one shown longest ago goes for it.
+  await send('DELETE', '/seen/api/excluded', { file: file(6) });
+  assert.deepEqual(await listed(), [8, 7, 6, 4, 3, 2]);
+  // The Settings page asks for the map before the list: asking for the map has the deck take up what was changed (a picture
+  // that left it, say), so the list has the picture that came on screen in its place, and not one from before for a moment.
+  assert.match((await get('/settings.js'))[2], /async function showScreens\(\) \{\s*showPlaying\(await api\('GET', 'api\/controls'\)\);\s*showRound\(await api\('GET', 'api\/map'\)\);\s*await showShown\(\);\s*\}/);
+});
+
 test('what is no control answers 400, with the controls there are', async () => {
   for (const control of ['stop', '', 7, null, undefined]) {
     const [status, { error }] = await post('/screens/api/controls', { control });

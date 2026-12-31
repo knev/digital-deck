@@ -170,7 +170,7 @@ For each deck, Digital Deck keeps what the deck has shown: how often each of its
 
 A picture that should not come again is taken out from the Settings page, where the section *On screen*, under the picture folders, lists the pictures that were shown last: the latest first, each drawn small, with the file it is. A press on the small picture shows the picture by itself in a new tab, with its file in full, as *Open* does for an excluded picture. Over the list are the controls of the pictures, for the screens (see [The page of a deck](#the-page-of-a-deck)): to hold the picture that shows, or to go back to one that went by, before it is excluded or deleted.
 
-- **How the page knows.** The deck is played on the server, which so knows what is on screen; it remembers the last six pictures that were, for as long as Digital Deck runs. The Settings page asks for the list every three seconds, and at once when a control is pressed there.
+- **How the page knows.** The deck is played on the server, which so knows what is on screen; it remembers the pictures that were (the last 500 of them), for as long as Digital Deck runs, and lists the six latest that are still pictures of the deck. One that was deleted or excluded is not listed and does not count as one of the six: the picture that was on screen before them is listed in its place, where there is one, and when the next picture comes on screen, it is the one shown longest ago of the six that goes. A picture that is included again is listed where it was. The Settings page asks for the list every three seconds, and at once when a control is pressed there.
 - **Why the last few and not only the one that shows:** by the time a button is reached for, the screen has often moved on.
 
 | Button | Does | Undone by |
