@@ -107,12 +107,12 @@ export function createServer({ decks, version }) {
     if (found.problem !== null) invalid(found.problem);
     playing.take(playableOf(found));
     const { picture, ...how } = act(playing);
-    const { fillScreen, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond } = found.how;
+    const { fillScreen, crop, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond } = found.how;
     return {
       version,
       picture: picture === null ? null : addressOf(found.byFile.get(picture)),
       ...how,
-      fillScreen, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond,
+      fillScreen, crop, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond,
     };
   }
 

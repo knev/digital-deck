@@ -23,13 +23,22 @@ const SETTINGS = {
     fits: (value) => Array.isArray(value) && value.every((each) => typeof each === 'string' && each.trim() !== ''),
     form: 'The picture folders have to be a list of folders, each written out',
   },
-  // How a picture is put on the screen. Whole, with the screen dark where the picture
-  // does not reach, until this is switched on: then as large as fills the screen, and
-  // what of it does not fit is cut away (see public/style.css and public/motion.js).
+  // How a picture is put on the screen (see public/style.css and public/motion.js).
+  // Whole, with the screen dark where the picture does not reach, until this is switched
+  // on: then as large as the screen, with no dark beside it.
   fillScreen: {
     unset: false,
     fits: (value) => typeof value === 'boolean',
     form: 'fillScreen has to be true or false',
+  },
+  // How a picture is made to fill the screen. Cropped: it keeps its shape, and what of it
+  // does not fit is cut away. Or, with this switched off, stretched: nothing of it is cut
+  // away, and it takes the shape of the screen. (It says nothing of a picture that is
+  // shown whole.)
+  crop: {
+    unset: true,
+    fits: (value) => typeof value === 'boolean',
+    form: 'crop has to be true or false',
   },
   // How long each picture is shown.
   secondsPerPicture: {

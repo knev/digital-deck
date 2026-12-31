@@ -138,9 +138,11 @@ function follow(said) {
   moves = said.moves;
   const moved = moving === null ? null : movingOf(moving);
   moving = said;
-  // A deck that fills the screen shows a picture as large as fills the window, and cuts
-  // away what does not fit: the page says so of itself, for its style to go by (style.css).
+  // A deck that fills the screen shows a picture as large as the window: cropped to it
+  // (what does not fit is cut away) or stretched to it. The page says both of itself, for
+  // its style to go by (style.css).
   document.body.classList.toggle('fill', said.fillScreen);
+  document.body.classList.toggle('crop', said.crop);
   hold(said.paused);
   if (said.picture === null) {
     stop('There are no pictures to show. Choose the picture folders under Settings.');

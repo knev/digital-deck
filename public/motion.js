@@ -21,8 +21,9 @@ function way(far, pixelsPerSecond, startsLow) {
 //
 // `on` says whether the effect is switched on: switched off, every picture stands still,
 // whatever else is set. `fill` says how the deck puts a picture on the screen: whole, as
-// large as fits the window, or (`fill`) as large as fills the window, what does not fit
-// being cut away. `zoomPercent` is how much larger than that the picture is: the zoom is
+// large as fits the window, or (`fill`) as large as the window, what does not fit being
+// cut away, or the picture being stretched to the window's shape: the window shows as
+// much of the picture as it has room for, either way. `zoomPercent` is how much larger than that the picture is: the zoom is
 // of the picture, whatever its shape, so no more of what was in view is out of view than
 // the zoom says. `horizontalPixelsPerSecond` and `verticalPixelsPerSecond`
 // are the two speeds, and `window` and `picture` the sizes of the two.

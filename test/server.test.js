@@ -113,7 +113,7 @@ test('GET /api/version says which version runs', async () => {
 });
 
 test('GET /personal/api/deck is empty until folders are set', async () => {
-  assert.deepEqual(await getJson('/personal/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true, fillScreen: false, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 }]);
+  assert.deepEqual(await getJson('/personal/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true, fillScreen: false, crop: true, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 }]);
 });
 
 test('PUT /personal/api/settings changes what it is sent, and GET /personal/api/settings shows it', async () => {
@@ -432,10 +432,10 @@ test('GET /api/decks lists the decks by their names', async () => {
 test('POST /api/decks adds a deck, which has pages and settings of its own at its address', async () => {
   assert.deepEqual(await post('/api/decks', { name: 'work' }), [200, { decks: [{ name: 'personal', locked: false }, { name: 'work', locked: false }] }]);
   for (const page of ['/work/', '/work/settings', '/work/view', '/work/manifest.webmanifest']) assert.equal((await get(page))[0], 200, page);
-  assert.deepEqual(await getJson('/work/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true, fillScreen: false, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 }]);
+  assert.deepEqual(await getJson('/work/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true, fillScreen: false, crop: true, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 }]);
   // What is set in one deck is not set in the other, and a picture is had at the address of its deck.
   await put('/work/api/settings', { pictureDirs: ['holiday'], secondsPerPicture: 20 });
-  assert.deepEqual((await getJson('/work/api/deck'))[1], { pictures: ['/work/api/picture?folder=0&path=a.jpg'], secondsPerPicture: 20, shuffle: true, fillScreen: false, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
+  assert.deepEqual((await getJson('/work/api/deck'))[1], { pictures: ['/work/api/picture?folder=0&path=a.jpg'], secondsPerPicture: 20, shuffle: true, fillScreen: false, crop: true, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
   assert.deepEqual(await get('/work/api/picture?folder=0&path=a.jpg'), [200, 'image/jpeg', 'the picture holiday/a.jpg']);
   assert.equal((await getJson('/personal/api/deck'))[1].secondsPerPicture, 5);
 });
@@ -583,7 +583,7 @@ test('PUT /api/decks gives a deck another name: it is at the new address, and no
   await post('/api/decks', { name: 'guests' });
   await put('/guests/api/settings', { pictureDirs: ['vault'], secondsPerPicture: 7 });
   assert.deepEqual(await put('/api/decks', { name: 'guests', newName: 'visitors' }), [200, { decks: [{ name: 'personal', locked: false }, { name: 'visitors', locked: false }] }]);
-  assert.deepEqual((await getJson('/visitors/api/deck'))[1], { pictures: ['/visitors/api/picture?folder=0&path=v.jpg'], secondsPerPicture: 7, shuffle: true, fillScreen: false, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
+  assert.deepEqual((await getJson('/visitors/api/deck'))[1], { pictures: ['/visitors/api/picture?folder=0&path=v.jpg'], secondsPerPicture: 7, shuffle: true, fillScreen: false, crop: true, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
   assert.deepEqual(await getJson('/guests/api/deck'), [404, { error: 'There is no deck called guests' }]);
   assert.equal((await get('/guests/'))[0], 404);
 });
@@ -661,12 +661,12 @@ test('in the menu of a deck\'s pages the name of the deck is in small capitals',
   assert.match((await get('/style.css'))[2], /\.nav-group\.deck-name \{[^}]*font-variant-caps: small-caps/);
 });
 
-test('under Display, above Timing, is a switch that has the pictures fill the screen: it is stored as it is flipped, as Shuffle is', async () => {
+test('under Display, above Timing, are two switches, one under the other: Fill the screen, and Crop, which says whether a picture is cropped for that or stretched; each is stored as it is flipped, as Shuffle is', async () => {
   const page = (await get('/personal/settings'))[2];
   assert.match(page, /<h2>Excluded pictures<\/h2>[\s\S]*<h2>Display<\/h2>[\s\S]*<h2>Timing<\/h2>/);
   const display = page.slice(page.indexOf('<h2>Display</h2>'), page.indexOf('<h2>Timing</h2>'));
-  // The switch with its name, and where it says that it was saved; under them, what it does.
-  assert.match(display, /<label class="check"><input id="fill-screen" class="switch" type="checkbox" role="switch"> Fill the screen<\/label>\s*<span id="fill-screen-said" class="hint saved-mark" role="status"><\/span>\s*<\/div>\s*<p class="hint small">/);
+  // Each switch with its name, and where it says that it was saved; under the two, what they do.
+  assert.match(display, /<label class="check"><input id="fill-screen" class="switch" type="checkbox" role="switch"> Fill the screen<\/label>\s*<span id="fill-screen-said" class="hint saved-mark" role="status"><\/span>\s*<\/div>\s*<div class="row-tools start">\s*<label class="check"><input id="crop" class="switch" type="checkbox" role="switch"> Crop<\/label>\s*<span id="crop-said" class="hint saved-mark" role="status"><\/span>\s*<\/div>\s*<\/div>\s*<div class="hints">\s*<p class="hint small">[^<]*(<em>[^<]*<\/em>[^<]*)*<\/p>\s*<p class="hint small">/);
   const script = (await get('/settings.js'))[2];
   assert.match(script, /storedAsFlipped\(\$\('fill-screen'\), \$\('fill-screen-said'\), 'fillScreen'\);/);
   assert.match(script, /\$\('fill-screen'\)\.checked = fillScreen;/);
@@ -677,6 +677,15 @@ test('under Display, above Timing, is a switch that has the pictures fill the sc
   assert.equal((await getJson('/personal/api/deck'))[1].fillScreen, true);
   assert.equal((await put('/personal/api/settings', { fillScreen: 'yes' }))[0], 400);
   assert.equal((await put('/personal/api/settings', { fillScreen: false }))[1].fillScreen, false);
+  // A picture that fills the screen is cropped for it, until Crop is switched off: it is then stretched.
+  assert.match(script, /storedAsFlipped\(\$\('crop'\), \$\('crop-said'\), 'crop'\);/);
+  assert.match(script, /\$\('crop'\)\.checked = crop;/);
+  assert.equal((await getJson('/personal/api/settings'))[1].crop, true);
+  const [stretching, stretched] = await put('/personal/api/settings', { crop: false });
+  assert.deepEqual([stretching, stretched.crop], [200, false]);
+  assert.equal((await getJson('/personal/api/deck'))[1].crop, false);
+  assert.equal((await put('/personal/api/settings', { crop: 'no' }))[0], 400);
+  assert.equal((await put('/personal/api/settings', { crop: true }))[1].crop, true);
 });
 
 test('under Timing a deck is given its time per picture and its Ken Burns timing: how much larger its pictures are shown, and how fast they move across and up and down', async () => {
@@ -724,7 +733,7 @@ test('under Timing, after "Ken Burns", is a switch that turns the effect on and 
   await put('/personal/api/settings', numbers);
   const [status, off] = await put('/personal/api/settings', { kenBurns: false });
   assert.deepEqual([status, off.kenBurns], [200, false]);
-  const { pictures, secondsPerPicture, shuffle, fillScreen, ...moving } = (await getJson('/personal/api/deck'))[1];
+  const { pictures, secondsPerPicture, shuffle, fillScreen, crop, ...moving } = (await getJson('/personal/api/deck'))[1];
   assert.deepEqual(moving, { kenBurns: false, ...numbers });
   assert.equal((await put('/personal/api/settings', { kenBurns: 'off' }))[0], 400);
   await put('/personal/api/settings', { kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
@@ -765,7 +774,7 @@ test('GET /:deck/api/playing is what a screen of the deck asks, again and again:
   const [status, said] = await getJson('/screens/api/playing');
   const { moves, left, ...others } = said;
   assert.deepEqual([status, others], [200, {
-    version: '1.2.3', picture: screensPicture('x1.jpg'), paused: false, fillScreen: false,
+    version: '1.2.3', picture: screensPicture('x1.jpg'), paused: false, fillScreen: false, crop: true,
     kenBurns: true, kenBurnsZoomPercent: 4, kenBurnsHorizontalPixelsPerSecond: 6, kenBurnsVerticalPixelsPerSecond: 0,
   }]);
   // It has its ten seconds, of which hardly any has gone; asked again, it is the same picture, nothing having changed.
@@ -774,16 +783,24 @@ test('GET /:deck/api/playing is what a screen of the deck asks, again and again:
   assert.deepEqual([again.picture, again.moves], [said.picture, moves]);
 });
 
-test('a deck that is set to fill the screen tells its screens, which show a picture as large as fills the window and cut away what does not fit', async () => {
+test('a deck that is set to fill the screen tells its screens, which show a picture as large as the window: cropped to it, or, with Crop switched off, stretched to it', async () => {
   assert.equal((await getJson('/screens/api/playing'))[1].fillScreen, false);
   await put('/screens/api/settings', { fillScreen: true });
   assert.equal((await getJson('/screens/api/playing'))[1].fillScreen, true);
   await put('/screens/api/settings', { fillScreen: false });
+  assert.equal((await getJson('/screens/api/playing'))[1].crop, true);
+  await put('/screens/api/settings', { crop: false });
+  assert.equal((await getJson('/screens/api/playing'))[1].crop, false);
+  await put('/screens/api/settings', { crop: true });
   // The page says so of itself, for its style to go by; and a picture is moved as far as there is to go as it is put on the screen.
   const script = (await get('/deck.js'))[2];
   assert.match(script, /document\.body\.classList\.toggle\('fill', said\.fillScreen\);/);
+  assert.match(script, /document\.body\.classList\.toggle\('crop', said\.crop\);/);
   assert.match(script, /fill: moving\.fillScreen,/);
-  assert.match((await get('/style.css'))[2], /body\.deck\.fill \.picture \{ object-fit: cover; \}/);
+  // Filled, a picture is stretched to the window; cropped as well, it keeps its shape, and what does not fit is cut away.
+  const style = (await get('/style.css'))[2];
+  assert.match(style, /body\.deck\.fill \.picture \{ object-fit: fill; \}/);
+  assert.match(style, /body\.deck\.fill\.crop \.picture \{ object-fit: cover; \}/);
 });
 
 test('POST /:deck/api/controls presses a control of the deck, for all its screens: the answer is what they show from then on', async () => {

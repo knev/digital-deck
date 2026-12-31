@@ -101,12 +101,21 @@
         <p class="muted">How a picture is put on the screen.</p>
       </div>
       <div class="fields">
-        <!-- A switch: it is stored as it is flipped. -->
-        <div class="row-tools start">
-          <label class="check"><input id="fill-screen" class="switch" type="checkbox" role="switch"> Fill the screen</label>
-          <span id="fill-screen-said" class="hint saved-mark" role="status"></span>
+        <!-- Two switches, one under the other: each is stored as it is flipped. The second says how the first is done. Under them, what the two do. -->
+        <div class="group">
+          <div class="row-tools start">
+            <label class="check"><input id="fill-screen" class="switch" type="checkbox" role="switch"> Fill the screen</label>
+            <span id="fill-screen-said" class="hint saved-mark" role="status"></span>
+          </div>
+          <div class="row-tools start">
+            <label class="check"><input id="crop" class="switch" type="checkbox" role="switch"> Crop</label>
+            <span id="crop-said" class="hint saved-mark" role="status"></span>
+          </div>
         </div>
-        <p class="hint small">Switched on, a picture is shown as large as fills the screen, and what of it does not fit is cut away, the same on both sides: left and right, or top and bottom. Switched off, every picture is shown whole, and the screen is dark where the picture does not reach. It is the window of the browser that is filled, whatever its size: in full screen, that is the screen.</p>
+        <div class="hints">
+          <p class="hint small">With <em>Fill the screen</em> switched on, a picture is shown as large as the screen, with no dark beside it. <em>Crop</em> says how. Switched on, the picture keeps its shape, and what of it does not fit is cut away, the same on both sides: left and right, or top and bottom. Switched off, nothing of it is cut away: it is stretched to the shape of the screen, wider or higher than it is.</p>
+          <p class="hint small">With <em>Fill the screen</em> switched off, every picture is shown whole and in its own shape, and the screen is dark where the picture does not reach; <em>Crop</em> does nothing then. It is the window of the browser that is filled, whatever its size: in full screen, that is the screen.</p>
+        </div>
       </div>
     </section>
   </form>

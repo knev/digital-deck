@@ -140,6 +140,7 @@ test('the deck is the pictures of all the folders, each with the folder it is in
     secondsPerPicture: 5,
     shuffle: false,
     fillScreen: false,
+    crop: true,
     kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0,
   });
 });
@@ -188,6 +189,22 @@ test('a picture is shown whole until the deck is set to fill the screen: that is
   for (const value of ['on', 1, null]) await assert.rejects(settings.set({ fillScreen: value }), correctable(/fillScreen has to be true or false/), String(value));
 });
 
+test('a picture that fills the screen is cropped for it until that is switched off: it is then stretched, with nothing of it cut away', async () => {
+  const { settings, path } = computer(['home/holiday/a.jpg']);
+  assert.equal((await settings.describe()).crop, true);
+  assert.equal((await settings.deck()).crop, true);
+  assert.equal((await settings.set({ crop: false })).crop, false);
+  assert.deepEqual(written(path), { crop: false });
+  assert.equal((await settings.deck()).crop, false);
+  assert.equal((await settings.playable()).crop, false);
+  // It is a setting of its own: whether the screen is filled is as it was.
+  assert.equal((await settings.describe()).fillScreen, false);
+  assert.equal((await settings.set({ fillScreen: true })).crop, false);
+  assert.equal((await settings.set({ crop: true })).crop, true);
+  assert.deepEqual(written(path), { crop: true, fillScreen: true });
+  for (const value of ['on', 0, null]) await assert.rejects(settings.set({ crop: value }), correctable(/crop has to be true or false/), String(value));
+});
+
 test('the Ken Burns effect is on until it is switched off; switched off, and on again, the zoom and the speeds are as they were', async () => {
   const { settings, path } = computer(['home/holiday/a.jpg']);
   assert.equal((await settings.describe()).kenBurns, true);
@@ -197,7 +214,7 @@ test('the Ken Burns effect is on until it is switched off; switched off, and on 
   assert.equal((await settings.set({ kenBurns: false })).kenBurns, false);
   assert.deepEqual(written(path), { ...numbers, kenBurns: false });
   const { pictures, ...how } = await settings.deck();
-  assert.deepEqual(how, { secondsPerPicture: 10, shuffle: true, fillScreen: false, kenBurns: false, ...numbers });
+  assert.deepEqual(how, { secondsPerPicture: 10, shuffle: true, fillScreen: false, crop: true, kenBurns: false, ...numbers });
   assert.equal((await settings.set({ kenBurns: true })).kenBurns, true);
   assert.deepEqual(written(path), { ...numbers, kenBurns: true });
   for (const value of ['on', 1, null]) await assert.rejects(settings.set({ kenBurns: value }), correctable(/kenBurns has to be true or false/), String(value));
