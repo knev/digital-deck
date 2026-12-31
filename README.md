@@ -46,7 +46,7 @@ One Digital Deck shows several decks, so that there is no need to run it more th
 | Control | Key | Does |
 |---|---|---|
 | ‹ and › | ← and → | the picture before, the next picture |
-| pause | space | holds the picture that shows; again, and the deck goes on |
+| pause | space | holds the picture that shows, as it is (it does not move either); again, and the deck goes on |
 | full screen | f, or a double click on the picture | the page takes the whole screen; again, or Esc, gives it back |
 | settings | | opens Settings |
 
@@ -63,7 +63,8 @@ One Digital Deck shows several decks, so that there is no need to run it more th
 | Setting | What it is |
 |---|---|
 | Picture folders | The folders whose pictures are shown, one on each line. A folder is meant alone, with the pictures that are in it itself: `~/Pictures/Holiday`, or the same with `/*` after it. With `/**` after it, the pictures in the folders in it are meant too, however deep: `~/Pictures/Holiday/**`. Each is written as a full path, a path relative to the app's folder, from the home folder with a leading `~`, or with `$VAR` from the environment. A space in a path needs no quotes; a path that is in quotes, as a shell wants it, is read without them. Under the box, each folder is listed with where it is on this computer and how many pictures it holds, or with what is wrong with it. |
-| Time per picture | How long a picture is shown: an amount in seconds, minutes or hours, from one second to 24 hours. 10 seconds until it is set. It is kept in seconds (`secondsPerPicture`, a whole number of them) and shown in the largest unit that it is a whole number of: 120 minutes come back as 2 hours, and 1.5 hours as 90 minutes. |
+| Timing: time per picture | How long a picture is shown: an amount in seconds, minutes or hours, from one second to 24 hours. 10 seconds until it is set. It is kept in seconds (`secondsPerPicture`, a whole number of them) and shown in the largest unit that it is a whole number of: 120 minutes come back as 2 hours, and 1.5 hours as 90 minutes. |
+| Timing: Ken Burns timing | How fast a picture moves while it is shown, in pixels per second: a number from 0 to 1000, parts of a pixel allowed. With 0, as it is until set, pictures stand still. A picture that moves is slowly drawn nearer (to a tenth larger) or let go, and shifted a little to a side that chance picks, then back the same way, and so on for as long as it shows: the Ken Burns effect, after the film-maker. The speed is that of the picture's corner, which moves most, and is the same all the way. It stops while the deck is paused, and pictures stand still on a computer that is set to reduce motion. |
 | Order | *Shuffled* (as it is until set): an order of chance, in which every picture comes once before any comes again, and a new round does not open with the picture that ended the last. Otherwise folder by folder, in the order of the names (`IMG_9` before `IMG_10`), a folder's own pictures before those of the folders in it. |
 
 - **What a picture is:** a file whose name ends in one of the endings in `PICTURE_TYPES` (`src/pictures.js`), the kinds a browser shows, or in one of the endings of a kind that is converted on this computer (HEIC, RAW: see below). The Settings page lists the endings that count now, under *Supported file types*. Other files are passed over.
@@ -81,6 +82,7 @@ The decks and their settings are kept in one small file, per computer: `data/dec
     "personal": {
       "pictureDirs": ["~/Pictures/Holiday/**", "$PHOTOS/Family"],
       "secondsPerPicture": 10,
+      "kenBurnsPixelsPerSecond": 12,
       "shuffle": true,
       "excluded": ["/Users/you/Pictures/Holiday/blurred.jpg"]
     },
@@ -270,7 +272,7 @@ src/converters.js      the tools that convert HEIC and RAW pictures: which there
 src/http.js            the HTTP plumbing; with paths.js, settings-file.js and validation.js
 public/decks.html      the page of the decks, at / (decks.js)
 public/missing.html    the page for an address at which there is nothing (missing.js)
-public/index.html      the page of a deck (deck.js; the order of the pictures is sequence.js)
+public/index.html      the page of a deck (deck.js; the order of the pictures is sequence.js, how a picture moves is motion.js)
 public/view.html       one picture by itself, with the file it is (view.js): what Open on the Settings page shows
 public/settings.html   the Settings of a deck (settings.js; a time written in seconds, minutes or hours is duration.js)
 docker/                Digital Deck on a server

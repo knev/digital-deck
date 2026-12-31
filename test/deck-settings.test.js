@@ -136,7 +136,20 @@ test('the deck is the pictures of all the folders, each with the folder it is in
     pictures: [{ folder: 0, path: 'c.jpg' }, { folder: 1, path: 'a.jpg' }, { folder: 1, path: 'day 2/b.png' }],
     secondsPerPicture: 5,
     shuffle: false,
+    kenBurnsPixelsPerSecond: 0,
   });
+});
+
+test('a picture stands still while it is shown, until it is given a speed to move at: so many pixels a second', async () => {
+  const { settings, path } = computer(['home/holiday/a.jpg']);
+  assert.equal((await settings.describe()).kenBurnsPixelsPerSecond, 0);
+  assert.equal((await settings.set({ kenBurnsPixelsPerSecond: 12.5 })).kenBurnsPixelsPerSecond, 12.5);
+  assert.deepEqual(written(path), { kenBurnsPixelsPerSecond: 12.5 });
+  assert.equal((await settings.deck()).kenBurnsPixelsPerSecond, 12.5);
+  for (const speed of [0, 1000]) assert.equal((await settings.set({ kenBurnsPixelsPerSecond: speed })).kenBurnsPixelsPerSecond, speed);
+  for (const speed of [-1, 1000.5, '10', null, true]) {
+    await assert.rejects(settings.set({ kenBurnsPixelsPerSecond: speed }), correctable(/Ken Burns timing has to be a number of pixels per second from 0 to 1000/), String(speed));
+  }
 });
 
 test('a folder that was set and is no longer there stops the deck, which says so', async () => {

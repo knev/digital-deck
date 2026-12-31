@@ -43,6 +43,8 @@ textarea.field { resize: vertical; line-height: 1.6; }
 /* Fields side by side: an amount and its unit. */
 .row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .field.amount { width: 8em; }
+/* What a number is a number of, beside its field. */
+.unit-words { padding-bottom: 10px; font-size: 15px; }
 .field.unit { width: auto; }
 .path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; overflow-wrap: anywhere; }
 /* Right under the field above them (the fields' gap is taken back), with a blank line between two. */

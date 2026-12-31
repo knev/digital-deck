@@ -1,5 +1,5 @@
-// The Settings of a deck: its picture folders, the time per picture, and the order of the
-// pictures. The page is at the deck's address (/personal/settings), and what it asks the
+// The Settings of a deck: its picture folders, the time per picture and how fast the
+// pictures move, and the order of the pictures. The page is at the deck's address (/personal/settings), and what it asks the
 // server for is written from there: api/settings is /personal/api/settings.
 import { $, el, api, ask, deckName, dropKey, holdKey, showNotice, editThenSave, mountShell } from '/ui.js';
 import { UNITS, asAmount, asSeconds } from '/duration.js';
@@ -149,6 +149,7 @@ function showTime({ secondsPerPicture }) {
   $('time-amount').value = amount;
   $('time-unit').value = unit;
 }
+const showKenBurns = ({ kenBurnsPixelsPerSecond }) => { $('ken-burns').value = kenBurnsPixelsPerSecond; };
 const showShuffle = ({ shuffle }) => { $('shuffle').checked = shuffle; };
 
 const change = (values) => api('PUT', 'api/settings', values);
@@ -163,6 +164,7 @@ for (const form of document.forms) form.onsubmit = (event) => event.preventDefau
 $('folders-buttons').replaceWith(editThenSave([$('picture-dirs')], async () => showFolders(await change({ pictureDirs: foldersWritten() }))));
 $('time-unit').append(...UNITS.map(({ name }) => el('option', { value: name, textContent: name })));
 $('time-buttons').replaceWith(editThenSave([$('time-amount'), $('time-unit')], async () => showTime(await change({ secondsPerPicture: asSeconds(Number($('time-amount').value), $('time-unit').value) }))));
+$('ken-burns-buttons').replaceWith(editThenSave([$('ken-burns')], async () => showKenBurns(await change({ kenBurnsPixelsPerSecond: Number($('ken-burns').value) }))));
 // The switch is stored as it is flipped, and says so.
 $('shuffle').onchange = async () => {
   const asked = $('shuffle').checked;
@@ -214,6 +216,7 @@ async function start() {
     showExcluded(settings);
     showFileTypes(settings);
     showTime(settings);
+    showKenBurns(settings);
     showShuffle(settings);
     showPin(settings);
     await showShown();

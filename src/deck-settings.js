@@ -27,6 +27,13 @@ const SETTINGS = {
     fits: (value) => Number.isInteger(value) && value >= 1 && value <= 86400,
     form: 'The time per picture has to be a whole number of seconds from 1 to 86400 (24 hours)',
   },
+  // How fast a picture moves while it is shown (the Ken Burns effect: see
+  // public/motion.js), in pixels a second. With 0 it stands still.
+  kenBurnsPixelsPerSecond: {
+    unset: 0,
+    fits: (value) => typeof value === 'number' && value >= 0 && value <= 1000,
+    form: 'The Ken Burns timing has to be a number of pixels per second from 0 to 1000',
+  },
   // Whether the pictures come in an order of chance, or in that of their folders and names.
   shuffle: {
     unset: true,

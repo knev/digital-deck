@@ -86,7 +86,7 @@ test('GET /api/version says which version runs', async () => {
 });
 
 test('GET /personal/api/deck is empty until folders are set', async () => {
-  assert.deepEqual(await getJson('/personal/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true }]);
+  assert.deepEqual(await getJson('/personal/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true, kenBurnsPixelsPerSecond: 0 }]);
 });
 
 test('PUT /personal/api/settings changes what it is sent, and GET /personal/api/settings shows it', async () => {
@@ -236,7 +236,7 @@ test('the Settings page lists what was shown last under the heading "On screen"'
 
 test('the sections of the Settings page: the picture folders, the supported file types right under them, then what was shown last and what is excluded', async () => {
   const page = (await get('/personal/settings'))[2];
-  const places = ['Picture folders', 'Supported file types', 'On screen', 'Excluded pictures', 'Time per picture', 'Order', 'PIN'].map((heading) => page.indexOf(`<h2>${heading}</h2>`));
+  const places = ['Picture folders', 'Supported file types', 'On screen', 'Excluded pictures', 'Timing', 'Order', 'PIN'].map((heading) => page.indexOf(`<h2>${heading}</h2>`));
   assert.ok(places.every((place) => place > 0), 'each heading is on the page');
   assert.deepEqual(places, [...places].sort((a, b) => a - b));
 });
@@ -296,10 +296,10 @@ test('GET /api/decks lists the decks by their names', async () => {
 test('POST /api/decks adds a deck, which has pages and settings of its own at its address', async () => {
   assert.deepEqual(await post('/api/decks', { name: 'work' }), [200, { decks: [{ name: 'personal', locked: false }, { name: 'work', locked: false }] }]);
   for (const page of ['/work/', '/work/settings', '/work/view', '/work/manifest.webmanifest']) assert.equal((await get(page))[0], 200, page);
-  assert.deepEqual(await getJson('/work/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true }]);
+  assert.deepEqual(await getJson('/work/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true, kenBurnsPixelsPerSecond: 0 }]);
   // What is set in one deck is not set in the other, and a picture is had at the address of its deck.
   await put('/work/api/settings', { pictureDirs: ['holiday'], secondsPerPicture: 20 });
-  assert.deepEqual((await getJson('/work/api/deck'))[1], { pictures: ['/work/api/picture?folder=0&path=a.jpg'], secondsPerPicture: 20, shuffle: true });
+  assert.deepEqual((await getJson('/work/api/deck'))[1], { pictures: ['/work/api/picture?folder=0&path=a.jpg'], secondsPerPicture: 20, shuffle: true, kenBurnsPixelsPerSecond: 0 });
   assert.deepEqual(await get('/work/api/picture?folder=0&path=a.jpg'), [200, 'image/jpeg', 'the picture holiday/a.jpg']);
   assert.equal((await getJson('/personal/api/deck'))[1].secondsPerPicture, 5);
 });
@@ -449,7 +449,7 @@ test('PUT /api/decks gives a deck another name: it is at the new address, and no
   await post('/api/decks', { name: 'guests' });
   await put('/guests/api/settings', { pictureDirs: ['vault'], secondsPerPicture: 7 });
   assert.deepEqual(await put('/api/decks', { name: 'guests', newName: 'visitors' }), [200, { decks: [{ name: 'personal', locked: false }, { name: 'visitors', locked: false }] }]);
-  assert.deepEqual((await getJson('/visitors/api/deck'))[1], { pictures: ['/visitors/api/picture?folder=0&path=v.jpg'], secondsPerPicture: 7, shuffle: true });
+  assert.deepEqual((await getJson('/visitors/api/deck'))[1], { pictures: ['/visitors/api/picture?folder=0&path=v.jpg'], secondsPerPicture: 7, shuffle: true, kenBurnsPixelsPerSecond: 0 });
   assert.deepEqual(await getJson('/guests/api/deck'), [404, { error: 'There is no deck called guests' }]);
   assert.equal((await get('/guests/'))[0], 404);
 });
@@ -525,4 +525,15 @@ test('the page for an address with nothing at it says what is not there in its h
 test('in the menu of a deck\'s pages the name of the deck is in small capitals', async () => {
   assert.match((await get('/ui.js'))[2], /className: group === deck \? 'nav-group deck-name' : 'nav-group'/);
   assert.match((await get('/style.css'))[2], /\.nav-group\.deck-name \{[^}]*font-variant-caps: small-caps/);
+});
+
+test('under Timing a deck is given its time per picture and its Ken Burns timing, the speed its pictures move at, which the page of the deck makes of what a module says', async () => {
+  const page = (await get('/personal/settings'))[2];
+  assert.match(page, /<h2>Timing<\/h2>[\s\S]*id="time-amount"[\s\S]*id="ken-burns"[\s\S]*<h2>Order<\/h2>/);
+  assert.doesNotMatch(page, /<h2>Time per picture<\/h2>/);
+  assert.match((await get('/deck.js'))[2], /from '\/motion\.js'/);
+  assert.equal((await get('/motion.js'))[0], 200);
+  assert.equal((await put('/personal/api/settings', { kenBurnsPixelsPerSecond: 12 }))[1].kenBurnsPixelsPerSecond, 12);
+  assert.equal((await getJson('/personal/api/deck'))[1].kenBurnsPixelsPerSecond, 12);
+  await put('/personal/api/settings', { kenBurnsPixelsPerSecond: 0 });
 });

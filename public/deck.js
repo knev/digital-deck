@@ -5,6 +5,7 @@
 // server for is written from there: api/deck is /personal/api/deck.
 import { $, api, deckName } from '/ui.js';
 import { openSequence } from '/sequence.js';
+import { motion } from '/motion.js';
 
 // How often the page asks what there is to show. It is how a screen that nobody touches
 // comes by what was changed under Settings, a picture that was added, and a new version.
@@ -27,6 +28,30 @@ let paused = false;
 let timer = null;
 // Counts the pictures asked for: one that is still loading when another is asked for is given up.
 let asked = 0;
+// How the picture in each layer moves while it shows (the Ken Burns effect: see
+// motion.js); a layer whose picture stands still has none.
+const movements = new Map();
+// Whether the person has asked their computer for less movement: pictures then stand
+// still, whatever is set.
+const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+// Sets the picture in `layer` moving, at the speed that is set for the deck: back and
+// forth for as long as it shows.
+function move(layer) {
+  // (What moved in this layer before, a picture that has gone, moves no more.)
+  if (movements.has(layer)) movements.get(layer).cancel();
+  movements.delete(layer);
+  const how = lessMotion.matches ? null : motion({
+    pixelsPerSecond: deck.kenBurnsPixelsPerSecond,
+    window: { width: innerWidth, height: innerHeight },
+    picture: { width: layer.naturalWidth, height: layer.naturalHeight },
+  });
+  if (how === null) return;
+  // (At one speed all the way, as the speed is what was set.)
+  const movement = layer.animate([{ transform: how.from }, { transform: how.to }], { duration: how.seconds * 1000, iterations: Infinity, direction: 'alternate', easing: 'linear' });
+  if (paused) movement.pause();
+  movements.set(layer, movement);
+}
 
 // Lets the picture that shows have its time, and then shows the next; while the deck is
 // paused, it stays.
@@ -51,6 +76,7 @@ async function show(address) {
     throw error;
   }
   if (mine !== asked) return false;
+  move(layer);
   layers[front].classList.remove('showing');
   layer.classList.add('showing');
   front = 1 - front;
@@ -136,9 +162,13 @@ async function keepFresh() {
   }
 }
 
+// Holds the picture that shows, as it is: it does not give way, and does not move.
 function togglePause() {
   paused = !paused;
   $('pause').setAttribute('aria-pressed', String(paused));
+  const movement = movements.get(layers[front]);
+  if (movement && paused) movement.pause();
+  if (movement && !paused) movement.play();
   if (sequence !== null) giveTime();
 }
 

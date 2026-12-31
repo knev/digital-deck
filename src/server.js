@@ -19,6 +19,7 @@ const STATIC = {
   '/missing.js': own('../public/missing.js'),
   '/deck.js': own('../public/deck.js'),
   '/sequence.js': own('../public/sequence.js'),
+  '/motion.js': own('../public/motion.js'),
   '/settings.js': own('../public/settings.js'),
   '/view.js': own('../public/view.js'),
   '/duration.js': own('../public/duration.js'),
