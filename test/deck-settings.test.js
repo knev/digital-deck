@@ -186,3 +186,13 @@ test('with the settings comes what converts the other kinds of picture, and thei
   assert.deepEqual(described.converters, await converters.status());
   assert.deepEqual(described.pictureEndings, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'heic', 'heif', ...described.converters.kinds[1].endings]);
 });
+
+test('a folder written in quotes is taken, and kept as it was written', async () => {
+  const { settings, home, path } = computer(['home/Photos Library/a.jpg']);
+  const described = await settings.set({ pictureDirs: ["'~/Photos Library'"] });
+  assert.deepEqual(described.pictureDirs, [{ written: "'~/Photos Library'", directory: join(home, 'Photos Library'), pictures: 1, problem: null }]);
+  assert.deepEqual(written(path), { pictureDirs: ["'~/Photos Library'"] });
+  assert.deepEqual((await settings.deck()).pictures, [{ folder: 0, path: 'a.jpg' }]);
+  // The same folder with and without quotes is the same folder.
+  await assert.rejects(settings.set({ pictureDirs: ["'~/Photos Library'", '~/Photos Library'] }), correctable(/Photos Library is there twice/));
+});

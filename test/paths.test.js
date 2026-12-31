@@ -27,3 +27,22 @@ test('$VAR and ${VAR} are taken from the environment', () => {
 test('a variable that is not set is something the person can correct', () => {
   assert.throws(() => resolveDir('$NOWHERE/2026', on), (error) => error instanceof ValidationError && /NOWHERE is not set/.test(error.message));
 });
+
+test('a folder written in quotes, as a shell wants one with a space in it, is the folder without them', () => {
+  assert.equal(resolveDir(`'${resolve('/pictures/Photos Library.photoslibrary/originals/4')}'`, on), resolve('/pictures/Photos Library.photoslibrary/originals/4'));
+  assert.equal(resolveDir('"~/My Pictures"', on), resolve('/home/anna/My Pictures'));
+  assert.equal(resolveDir("'$PHOTOS/2026 summer'", on), resolve('/mnt/photos/2026 summer'));
+});
+
+test('a quote that has no partner at the other end is part of the name', () => {
+  assert.equal(resolveDir("it's", on), resolve("/app/it's"));
+  assert.equal(resolveDir("'half", on), resolve("/app/'half"));
+  assert.equal(resolveDir(`'one of each"`, on), resolve(`/app/'one of each"`));
+  assert.equal(resolveDir("'", on), resolve("/app/'"));
+});
+
+test('quotes with nothing between them say no folder, which the person can correct', () => {
+  for (const written of ["''", '""', "'  '"]) {
+    assert.throws(() => resolveDir(written, on), (error) => error instanceof ValidationError && /between the quotes/.test(error.message), written);
+  }
+});
