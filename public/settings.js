@@ -57,9 +57,10 @@ function onOneLine(file) {
 // and with it the key of a deck that has a PIN. So a tab that the page opens is not asked
 // for the PIN again; a window that a person opens is.
 const opens = (picture, looks, inside = []) => el('a', { ...looks, href: `view?${new URLSearchParams({ file: picture.file })}`, target: '_blank', rel: 'opener' }, inside);
-// The button that does so, and what the picture looks like, small, as a thing to press on
-// that does the same. (One that is not a picture of the folders any more cannot be opened.)
-const openIt = (picture) => opens(picture, { className: 'secondary', textContent: 'Open' });
+// The word to press that does so (in a list of rows close together, where a button would
+// be too high), and what the picture looks like, small, as a thing to press on that does
+// the same. (One that is not a picture of the folders any more cannot be opened.)
+const openIt = (picture) => opens(picture, { className: 'link', textContent: 'Open' });
 const openThumb = (picture) => (picture.picture === null ? thumb(picture) : opens(picture, { className: 'thumb-link', title: 'Open' }, [thumb(picture)]));
 
 // A picture in a list: the file it is, on one line (with a word about it under that, when
@@ -82,14 +83,14 @@ async function act(work) {
   }
 }
 
-// The excluded pictures, each by its file alone: there may be many, and a picture is a
-// press on Open away. One that is not a picture of the folders any more cannot be opened.
+// The excluded pictures, each by its file alone, on a line of text: there may be many, and
+// a picture is a press on Open away. One that is not a picture of the folders any more cannot be opened.
 function showExcluded({ excluded }) {
   // They are kept in the order they were excluded in: the one excluded last comes first
   // here, at the top of a list that is only a few rows high.
   $('excluded').replaceChildren(...[...excluded].reverse().map((picture) => (picture.picture === null
-    ? pictureRow(picture, 'This file is not a picture of the folders any more.', [button('secondary', 'Take off the list', () => include(picture))], { drawn: false })
-    : pictureRow(picture, null, [openIt(picture), button('secondary', 'Include', () => include(picture))], { drawn: false }))));
+    ? pictureRow(picture, 'This file is not a picture of the folders any more.', [button('link', 'Take off the list', () => include(picture))], { drawn: false })
+    : pictureRow(picture, null, [openIt(picture), button('link', 'Include', () => include(picture))], { drawn: false }))));
   $('excluded-count').textContent = excluded.length === 1 ? '1 picture is excluded.' : `${excluded.length} pictures are excluded, the one excluded last first.`;
   $('excluded-count').hidden = excluded.length === 0;
   $('excluded-none').hidden = excluded.length > 0;

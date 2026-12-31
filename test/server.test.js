@@ -308,7 +308,7 @@ test('GET /personal/api/picture-of answers 404 for a file that is no picture of 
 
 test('the button that takes an excluded picture back into the deck says "Include"', async () => {
   const script = (await get('/settings.js'))[2];
-  assert.match(script, /button\('secondary', 'Include', \(\) => include\(picture\)\)/);
+  assert.match(script, /button\('link', 'Include', \(\) => include\(picture\)\)/);
 });
 
 test('a picture under On screen is opened by a press on what it looks like: the same page, in the same way, as Open on an excluded picture', async () => {
@@ -316,7 +316,7 @@ test('a picture under On screen is opened by a press on what it looks like: the 
   // One place says where a picture is opened, and how: Open and the small picture both go by it.
   assert.equal(script.match(/href: `view\?\$\{new URLSearchParams\(\{ file: picture\.file \}\)\}`, target: '_blank', rel: 'opener'/g).length, 1);
   assert.equal(script.match(/target: '_blank'/g).length, 1);
-  assert.match(script, /const openIt = \(picture\) => opens\(picture, \{ className: 'secondary', textContent: 'Open' \}\);/);
+  assert.match(script, /const openIt = \(picture\) => opens\(picture, \{ className: 'link', textContent: 'Open' \}\);/);
   assert.match(script, /opens\(picture, \{ className: 'thumb-link', title: 'Open' \}, \[thumb\(picture\)\]\)/);
   assert.match((await get('/style.css'))[2], /\.thumb-link \{/);
 });
@@ -334,13 +334,29 @@ test('under On screen a picture is listed as an excluded one is: its file on one
 
 test('the list of the excluded pictures is no higher than a few rows, however many there are: the rest is scrolled to, the one excluded last comes first, and how many there are is said', async () => {
   const page = (await get('/personal/settings'))[2];
-  assert.match(page, /<p id="excluded-count" class="hint small" hidden><\/p>\s*<ul id="excluded" class="pictures scrolls"><\/ul>/);
+  assert.match(page, /<p id="excluded-count" class="hint small" hidden><\/p>\s*<ul id="excluded" class="pictures scrolls compact"><\/ul>/);
   // What the screens showed last is a few pictures at the most: that list is as high as it is.
   assert.match(page, /<ul id="shown" class="pictures"><\/ul>/);
   assert.match((await get('/style.css'))[2], /\.pictures\.scrolls \{[^}]*max-height: \d+px;[^}]*overflow-y: auto;/);
   const script = (await get('/settings.js'))[2];
   assert.match(script, /\[\.\.\.excluded\]\.reverse\(\)/);
   assert.match(script, /\$\('excluded-count'\)\.textContent = /);
+});
+
+test('the excluded pictures are listed close together, a line of text each: what can be done with one is a word to press, not a button', async () => {
+  const page = (await get('/personal/settings'))[2];
+  assert.match(page, /<ul id="excluded" class="pictures scrolls compact"><\/ul>/);
+  const style = (await get('/style.css'))[2];
+  // No room between the rows, and a row no higher than a line of text and a little.
+  assert.match(style, /\.pictures\.compact \{[^}]*gap: 0;/);
+  const [, high] = /\.pictures\.compact > li \{[^}]*min-height: (\d+)px;/.exec(style);
+  assert.ok(Number(high) <= 28, high);
+  // The row under the pointer is marked: its words are far from its file.
+  assert.match(style, /\.pictures\.compact > li:hover \{[^}]*background:/);
+  const script = (await get('/settings.js'))[2];
+  for (const word of ['Include', 'Take off the list']) assert.match(script, new RegExp(`button\\('link', '${word}'`), word);
+  // Under On screen, beside a picture drawn small, they are buttons as before.
+  for (const word of ['Exclude', 'Delete']) assert.match(script, new RegExp(`button\\('secondary', '${word}'`), word);
 });
 
 // ---- Several decks, each at its own address ----
