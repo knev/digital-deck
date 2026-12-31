@@ -86,7 +86,7 @@ test('GET /api/version says which version runs', async () => {
 });
 
 test('GET /personal/api/deck is empty until folders are set', async () => {
-  assert.deepEqual(await getJson('/personal/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 }]);
+  assert.deepEqual(await getJson('/personal/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 }]);
 });
 
 test('PUT /personal/api/settings changes what it is sent, and GET /personal/api/settings shows it', async () => {
@@ -438,10 +438,10 @@ test('GET /api/decks lists the decks by their names', async () => {
 test('POST /api/decks adds a deck, which has pages and settings of its own at its address', async () => {
   assert.deepEqual(await post('/api/decks', { name: 'work' }), [200, { decks: [{ name: 'personal', locked: false }, { name: 'work', locked: false }] }]);
   for (const page of ['/work/', '/work/settings', '/work/view', '/work/manifest.webmanifest']) assert.equal((await get(page))[0], 200, page);
-  assert.deepEqual(await getJson('/work/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 }]);
+  assert.deepEqual(await getJson('/work/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 }]);
   // What is set in one deck is not set in the other, and a picture is had at the address of its deck.
   await put('/work/api/settings', { pictureDirs: ['holiday'], secondsPerPicture: 20 });
-  assert.deepEqual((await getJson('/work/api/deck'))[1], { pictures: ['/work/api/picture?folder=0&path=a.jpg'], secondsPerPicture: 20, shuffle: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
+  assert.deepEqual((await getJson('/work/api/deck'))[1], { pictures: ['/work/api/picture?folder=0&path=a.jpg'], secondsPerPicture: 20, shuffle: true, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
   assert.deepEqual(await get('/work/api/picture?folder=0&path=a.jpg'), [200, 'image/jpeg', 'the picture holiday/a.jpg']);
   assert.equal((await getJson('/personal/api/deck'))[1].secondsPerPicture, 5);
 });
@@ -591,7 +591,7 @@ test('PUT /api/decks gives a deck another name: it is at the new address, and no
   await post('/api/decks', { name: 'guests' });
   await put('/guests/api/settings', { pictureDirs: ['vault'], secondsPerPicture: 7 });
   assert.deepEqual(await put('/api/decks', { name: 'guests', newName: 'visitors' }), [200, { decks: [{ name: 'personal', locked: false }, { name: 'visitors', locked: false }] }]);
-  assert.deepEqual((await getJson('/visitors/api/deck'))[1], { pictures: ['/visitors/api/picture?folder=0&path=v.jpg'], secondsPerPicture: 7, shuffle: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
+  assert.deepEqual((await getJson('/visitors/api/deck'))[1], { pictures: ['/visitors/api/picture?folder=0&path=v.jpg'], secondsPerPicture: 7, shuffle: true, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
   assert.deepEqual(await getJson('/guests/api/deck'), [404, { error: 'There is no deck called guests' }]);
   assert.equal((await get('/guests/'))[0], 404);
 });
@@ -695,6 +695,38 @@ test('Timing is changed as a whole: one place to edit it, at its foot, and all o
   assert.deepEqual([after.secondsPerPicture, after.kenBurnsZoomPercent], [before.secondsPerPicture, before.kenBurnsZoomPercent]);
 });
 
+test('under Timing, after "Ken Burns", is a switch that turns the effect on and off: it is stored as it is flipped, as Shuffle is, and the numbers are left as they are', async () => {
+  const page = (await get('/personal/settings'))[2];
+  const timing = page.slice(page.indexOf('<h2>Timing</h2>'), page.indexOf('<h2>Order</h2>'));
+  // The name, the switch after it, and where it says that it was saved; under them the line of the numbers.
+  assert.match(timing, /<label class="check label">Ken Burns <input id="ken-burns" class="switch" type="checkbox" role="switch"><\/label>\s*<span id="ken-burns-said" class="hint saved-mark" role="status"><\/span>\s*<\/div>\s*<div class="row one-line">/);
+  const script = (await get('/settings.js'))[2];
+  // The two switches of the page are stored in one way.
+  assert.match(script, /storedAsFlipped\(\$\('shuffle'\), \$\('shuffle-said'\), 'shuffle'\);/);
+  assert.match(script, /storedAsFlipped\(\$\('ken-burns'\), \$\('ken-burns-said'\), 'kenBurns'\);/);
+  assert.match(script, /\$\('ken-burns'\)\.checked = kenBurns;/);
+  // It is not among the fields that Edit opens, and Save does not send it: what is being written there stays as it is.
+  assert.doesNotMatch(script, /editThenSave\(\[[^\]]*'ken-burns'[,\]]/);
+  assert.doesNotMatch(/const timingWritten = \(\) => \(\{[\s\S]*?\}\);/.exec(script)[0], /kenBurns:/);
+
+  // Switched off, the deck says so, with the numbers it had.
+  const numbers = { kenBurnsZoomPercent: 4, kenBurnsHorizontalPixelsPerSecond: 6, kenBurnsVerticalPixelsPerSecond: 6 };
+  await put('/personal/api/settings', numbers);
+  const [status, off] = await put('/personal/api/settings', { kenBurns: false });
+  assert.deepEqual([status, off.kenBurns], [200, false]);
+  const { pictures, secondsPerPicture, shuffle, ...moving } = (await getJson('/personal/api/deck'))[1];
+  assert.deepEqual(moving, { kenBurns: false, ...numbers });
+  assert.equal((await put('/personal/api/settings', { kenBurns: 'off' }))[0], 400);
+  await put('/personal/api/settings', { kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
+  // The page of the deck moves its pictures only while the effect is on.
+  const deckScript = (await get('/deck.js'))[2];
+  assert.match(deckScript, /on: deck\.kenBurns,/);
+  // The picture that shows is not left as it was until the next one comes: when what is set
+  // of the effect is another now (switched on or off, another zoom or speed), it is set moving anew, or still.
+  assert.match(deckScript, /const movingOf = \(\{ kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond \}\) => JSON\.stringify\(\[kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond\]\);/);
+  assert.match(deckScript, /if \(moved !== null && moved !== movingOf\(deck\)\) move\(layers\[front\]\);/);
+});
+
 test('under Timing the Ken Burns effect is on one line: a field for the zoom, for horizontal and for vertical, each with what it is beside it on two lines; then what it does, then Edit', async () => {
   const page = (await get('/personal/settings'))[2];
   const timing = page.slice(page.indexOf('<h2>Timing</h2>'), page.indexOf('<h2>Order</h2>'));
@@ -702,7 +734,7 @@ test('under Timing the Ken Burns effect is on one line: a field for the zoom, fo
   // The field comes first, and after it its name over what it is a number of.
   const fields = [...line.matchAll(/<label class="beside"><input id="([a-z-]+)"[^>]*> <span class="wrapped">([^<]+)<br>([^<]+)<\/span><\/label>/g)].map(([, id, name, unit]) => [id, name, unit]);
   assert.deepEqual(fields, [['ken-burns-zoom', 'zoom', '%'], ['ken-burns-horizontal', 'horizontal', 'px/s'], ['ken-burns-vertical', 'vertical', 'px/s']]);
-  assert.match(timing, /Ken Burns<\/div>\s*<div class="row one-line">[\s\S]*<div class="hints">[\s\S]*<div id="timing-buttons">/);
+  assert.match(timing, /Ken Burns <input id="ken-burns"[\s\S]*?<\/div>\s*<div class="row one-line">[\s\S]*<div class="hints">[\s\S]*<div id="timing-buttons">/);
   const style = (await get('/style.css'))[2];
   assert.match(style, /\.row\.one-line \{[^}]*flex-wrap: nowrap/);
   assert.match(style, /\.wrapped \{/);

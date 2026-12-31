@@ -5,7 +5,7 @@ import { motion } from '../public/motion.js';
 // Chance as it is told: the numbers given, one after the other.
 const chance = (...numbers) => () => numbers.shift();
 // A picture of the shape of a window of 1920 by 1080, with a zoom of 15 of a hundred, moving at 10 pixels a second across and 5 up and down.
-const filling = { zoomPercent: 15, horizontalPixelsPerSecond: 10, verticalPixelsPerSecond: 5, window: { width: 1920, height: 1080 }, picture: { width: 3840, height: 2160 } };
+const filling = { on: true, zoomPercent: 15, horizontalPixelsPerSecond: 10, verticalPixelsPerSecond: 5, window: { width: 1920, height: 1080 }, picture: { width: 3840, height: 2160 } };
 // A photo in that window, 4 by 3: whole, it is as high as the window and 1440 wide, with the window dark at its sides.
 const photo = { ...filling, picture: { width: 4000, height: 3000 } };
 // An upright picture in that window: whole, it is as high as the window and 607.5 wide.
@@ -20,6 +20,10 @@ function whole({ window, picture }) {
 test('a picture with no speed, across or up and down, stands still and is shown whole', () => {
   assert.equal(motion({ ...filling, horizontalPixelsPerSecond: 0, verticalPixelsPerSecond: 0 }), null);
   assert.equal(motion({ ...photo, horizontalPixelsPerSecond: 0, verticalPixelsPerSecond: 0 }), null);
+});
+
+test('with the effect switched off, a picture stands still and is shown whole, whatever its zoom and its speeds', () => {
+  for (const sizes of [filling, photo, upright]) assert.equal(motion({ ...sizes, on: false }), null);
 });
 
 test('a picture that moves is shown larger than whole, by as much as is set, whatever its shape and its speeds', () => {

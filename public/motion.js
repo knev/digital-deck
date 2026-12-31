@@ -1,8 +1,8 @@
 // The Ken Burns effect: a picture that is shown does not stand still. It is shown a
 // little larger than the window shows it whole, and is slowly moved, as a film does with
 // a still picture: from one end of its way to the other, and then back, for as long as
-// it shows. How much larger, and how fast across and how fast up and down, is set. It
-// runs in the page, and is tested by itself.
+// it shows. How much larger, and how fast across and how fast up and down, is set, and
+// so is whether it is on at all. It runs in the page, and is tested by itself.
 
 // One way of the two a picture moves in: `far` is how far it goes that way, in pixels,
 // and `pixelsPerSecond` the speed set for that way. It goes from one end to the other,
@@ -19,10 +19,11 @@ function way(far, pixelsPerSecond, startsLow) {
 // a hundred), and how it moves `across` and `down`, each by itself. Null when it stands
 // still: it is then shown whole, as large as fits the window.
 //
-// `zoomPercent` is how much larger than the window shows it whole the picture is: the
-// zoom is of the picture, whatever its shape, so no more of it is out of view than the
-// zoom says. `horizontalPixelsPerSecond` and `verticalPixelsPerSecond` are the two
-// speeds, and `window` and `picture` the sizes of the two.
+// `on` says whether the effect is switched on: switched off, every picture stands still,
+// whatever else is set. `zoomPercent` is how much larger than the window shows it whole
+// the picture is: the zoom is of the picture, whatever its shape, so no more of it is out
+// of view than the zoom says. `horizontalPixelsPerSecond` and `verticalPixelsPerSecond`
+// are the two speeds, and `window` and `picture` the sizes of the two.
 //
 // Each way, the picture goes as far as the zoom makes it larger that way: with a zoom of
 // 4, by 4 of a hundred of its width across, and of its height up and down. Where it
@@ -30,7 +31,8 @@ function way(far, pixelsPerSecond, startsLow) {
 // window, and no edge of it comes into view. Where it does not (a photo is less wide
 // than a wide window), it is moved between the dark at its sides. `random` gives the
 // chance (a number from 0 up to 1): at which end it starts, across and down.
-export function motion({ zoomPercent, horizontalPixelsPerSecond, verticalPixelsPerSecond, window: box, picture }, random = Math.random) {
+export function motion({ on, zoomPercent, horizontalPixelsPerSecond, verticalPixelsPerSecond, window: box, picture }, random = Math.random) {
+  if (!on) return null;
   const zoom = 1 + zoomPercent / 100;
   const fit = Math.min(box.width / picture.width, box.height / picture.height);
   const across = way((zoom - 1) * picture.width * fit, horizontalPixelsPerSecond, random() < 0.5);

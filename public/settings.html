@@ -98,9 +98,12 @@
           <label>Time per picture <input id="time-amount" class="field amount" type="number" min="0" step="any" inputmode="decimal" disabled></label>
           <select id="time-unit" class="field unit" aria-label="Unit of the time" disabled></select>
         </div>
-        <!-- The Ken Burns effect, on one line: how much larger a picture is shown, and how fast it moves, across and up and down. Each a number, and beside it, on two lines, what it is and what it is a number of. -->
+        <!-- The Ken Burns effect. After its name, the switch that turns it on and off: it is stored as it is flipped, and the numbers are kept as they are meanwhile. Then, on one line: how much larger a picture is shown, and how fast it moves, across and up and down. Each a number, and beside it, on two lines, what it is and what it is a number of. -->
         <div class="group">
-          <div class="label">Ken Burns</div>
+          <div class="row-tools start">
+            <label class="check label">Ken Burns <input id="ken-burns" class="switch" type="checkbox" role="switch"></label>
+            <span id="ken-burns-said" class="hint saved-mark" role="status"></span>
+          </div>
           <div class="row one-line">
             <label class="beside"><input id="ken-burns-zoom" class="field short" type="number" min="0" max="100" step="any" inputmode="decimal" disabled> <span class="wrapped">zoom<br>%</span></label>
             <label class="beside"><input id="ken-burns-horizontal" class="field short" type="number" min="0" max="1000" step="any" inputmode="decimal" disabled> <span class="wrapped">horizontal<br>px/s</span></label>
@@ -110,7 +113,7 @@
         <div class="hints">
           <p class="hint small">A picture that is given a speed, in pixels per second, is shown larger than the window shows it whole, by the zoom, and is slowly moved: from one end of its way to the other and then back, as a film does with a still picture, at one speed across (horizontal) and at another up and down (vertical). The zoom is of the picture: with 10, a tenth larger, and no more than that much of it is out of view at a time.</p>
           <p class="hint small">Each way, a picture goes as far as the zoom makes it larger: with 4, by 4 of a hundred of its width across, and of its height up and down. Where it fills the window it is moved behind it, and no edge of it comes into view. Where it does not, as a photo does not fill the width of a wide screen, it is moved between the dark at its sides.</p>
-          <p class="hint small">With no speed, or no zoom, pictures stand still and are shown whole. They also stand still on a computer that is set to reduce motion.</p>
+          <p class="hint small">Switched off, or with no speed, or no zoom, pictures stand still and are shown whole. The switch leaves the numbers as they are, for when it is switched on again. Pictures also stand still on a computer that is set to reduce motion.</p>
         </div>
         <!-- All of Timing is changed in one go: Edit, then Cancel or Save. -->
         <div id="timing-buttons"></div>

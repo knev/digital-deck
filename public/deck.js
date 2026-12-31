@@ -44,6 +44,10 @@ const movements = new Map();
 // still, whatever is set.
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
+// What is set of the effect for a deck, as one text: two decks with the same move their
+// pictures in the same way.
+const movingOf = ({ kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond }) => JSON.stringify([kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond]);
+
 // Sets the picture in `layer` moving, as is set for the deck: larger than it fits the
 // window, and across the window and back, for as long as it shows.
 function move(layer) {
@@ -53,6 +57,7 @@ function move(layer) {
   movements.delete(layer);
   layer.style.transform = '';
   const how = lessMotion.matches ? null : motion({
+    on: deck.kenBurns,
     zoomPercent: deck.kenBurnsZoomPercent,
     horizontalPixelsPerSecond: deck.kenBurnsHorizontalPixelsPerSecond,
     verticalPixelsPerSecond: deck.kenBurnsVerticalPixelsPerSecond,
@@ -207,6 +212,8 @@ async function refresh() {
   if (deck !== null && JSON.stringify(said) === JSON.stringify(deck)) return;
   // The pictures as they were: a picture that shows and has gone had its place there.
   const were = deck === null ? [] : deck.pictures;
+  // How the pictures moved until now.
+  const moved = deck === null ? null : movingOf(deck);
   deck = said;
   if (deck.pictures.length === 0) {
     stop('There are no pictures to show. Choose the picture folders under Settings.');
@@ -229,8 +236,12 @@ async function refresh() {
   sequence = openSequence({ pictures: deck.pictures, shuffle: deck.shuffle, after: showing, were, shown });
   // The picture that shows stays for its time, as long as it is still one of the deck.
   // One that is not (it was excluded, or deleted) gives way at once.
-  if (showing !== null && deck.pictures.includes(showing)) giveTime();
-  else go('next');
+  if (showing !== null && deck.pictures.includes(showing)) {
+    // It is set moving anew, or still, when the effect was switched on or off, or was
+    // given another zoom or speed: that is seen at once, not only with the next picture.
+    if (moved !== null && moved !== movingOf(deck)) move(layers[front]);
+    giveTime();
+  } else go('next');
 }
 
 // Asks what there is to show again and again, for as long as the page is open.

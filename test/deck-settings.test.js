@@ -138,7 +138,7 @@ test('the deck is the pictures of all the folders, each with the folder it is in
     pictures: [{ folder: 0, path: 'c.jpg' }, { folder: 1, path: 'a.jpg' }, { folder: 1, path: 'day 2/b.png' }],
     secondsPerPicture: 5,
     shuffle: false,
-    kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0,
+    kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0,
   });
 });
 
@@ -151,6 +151,21 @@ test('a picture stands still while it is shown, until it is given a speed to mov
   assert.deepEqual(written(path), { kenBurnsZoomPercent: 22.5, kenBurnsHorizontalPixelsPerSecond: 12.5, kenBurnsVerticalPixelsPerSecond: 3 });
   const deck = await settings.deck();
   assert.deepEqual([deck.kenBurnsZoomPercent, deck.kenBurnsHorizontalPixelsPerSecond, deck.kenBurnsVerticalPixelsPerSecond], [22.5, 12.5, 3]);
+});
+
+test('the Ken Burns effect is on until it is switched off; switched off, and on again, the zoom and the speeds are as they were', async () => {
+  const { settings, path } = computer(['home/holiday/a.jpg']);
+  assert.equal((await settings.describe()).kenBurns, true);
+  assert.equal((await settings.deck()).kenBurns, true);
+  const numbers = { kenBurnsZoomPercent: 4, kenBurnsHorizontalPixelsPerSecond: 6, kenBurnsVerticalPixelsPerSecond: 6 };
+  await settings.set(numbers);
+  assert.equal((await settings.set({ kenBurns: false })).kenBurns, false);
+  assert.deepEqual(written(path), { ...numbers, kenBurns: false });
+  const { pictures, ...how } = await settings.deck();
+  assert.deepEqual(how, { secondsPerPicture: 10, shuffle: true, kenBurns: false, ...numbers });
+  assert.equal((await settings.set({ kenBurns: true })).kenBurns, true);
+  assert.deepEqual(written(path), { ...numbers, kenBurns: true });
+  for (const value of ['on', 1, null]) await assert.rejects(settings.set({ kenBurns: value }), correctable(/kenBurns has to be true or false/), String(value));
 });
 
 test('a speed is a number of pixels a second from 0 to 1000, and the zoom a number of percent from 0 to 100', async () => {

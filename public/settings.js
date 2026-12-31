@@ -156,17 +156,19 @@ function showFileTypes({ converters, pictureEndings }) {
 }
 
 // Timing: how long a picture is shown, in the unit that suits it (600 seconds are shown as
-// 10 minutes; it is kept in seconds), and how it moves meanwhile: how much larger it is
-// shown, and how fast it goes across and up and down.
-function showTiming({ secondsPerPicture, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond }) {
+// 10 minutes; it is kept in seconds), and how it moves meanwhile: whether it does at all,
+// how much larger it is shown, and how fast it goes across and up and down.
+function showTiming({ secondsPerPicture, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond }) {
   const { amount, unit } = asAmount(secondsPerPicture);
   $('time-amount').value = amount;
   $('time-unit').value = unit;
+  $('ken-burns').checked = kenBurns;
   $('ken-burns-zoom').value = kenBurnsZoomPercent;
   $('ken-burns-horizontal').value = kenBurnsHorizontalPixelsPerSecond;
   $('ken-burns-vertical').value = kenBurnsVerticalPixelsPerSecond;
 }
-// What the fields of Timing say now, as the settings they are.
+// What the fields of Timing say now, as the settings they are. (The switch of the Ken
+// Burns effect is not one of them: it is stored by itself, as it is flipped.)
 const timingWritten = () => ({
   secondsPerPicture: asSeconds(Number($('time-amount').value), $('time-unit').value),
   kenBurnsZoomPercent: Number($('ken-burns-zoom').value),
@@ -197,19 +199,26 @@ $('browse').onclick = async () => {
 $('time-unit').append(...UNITS.map(({ name }) => el('option', { value: name, textContent: name })));
 // All of Timing is changed in one go, and all of it is taken or none.
 $('timing-buttons').replaceWith(editThenSave(['time-amount', 'time-unit', 'ken-burns-zoom', 'ken-burns-horizontal', 'ken-burns-vertical'].map($), async () => showTiming(await change(timingWritten()))));
-// The switch is stored as it is flipped, and says so.
-$('shuffle').onchange = async () => {
-  const asked = $('shuffle').checked;
-  $('shuffle-said').textContent = '';
-  $('notice').hidden = true;
-  try {
-    showShuffle(await change({ shuffle: asked }));
-    $('shuffle-said').textContent = 'Saved.';
-  } catch (error) {
-    $('shuffle').checked = !asked;
-    showNotice(error.message);
-  }
-};
+// A switch is stored as it is flipped, and says so: `flip` is the switch, `said` where it
+// says so, and `name` the setting it is. Nothing else of the page is touched: what is
+// being written in a field stays as it is.
+function storedAsFlipped(flip, said, name) {
+  flip.onchange = async () => {
+    const asked = flip.checked;
+    said.textContent = '';
+    $('notice').hidden = true;
+    try {
+      flip.checked = (await change({ [name]: asked }))[name];
+      said.textContent = 'Saved.';
+    } catch (error) {
+      flip.checked = !asked;
+      showNotice(error.message);
+    }
+  };
+}
+storedAsFlipped($('shuffle'), $('shuffle-said'), 'shuffle');
+// The Ken Burns effect is turned on and off without Edit, and without a number being changed.
+storedAsFlipped($('ken-burns'), $('ken-burns-said'), 'kenBurns');
 
 // Whether the deck has a PIN; never the PIN itself.
 function showPin({ hasPin }) {
