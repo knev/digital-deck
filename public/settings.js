@@ -166,13 +166,15 @@ async function showScreens() {
   showRound(await api('GET', 'api/map'));
 }
 
+// (What is on screen, and the map of the deck, are another once a picture has left the
+// deck or come back to it: they are asked for at once, not when their turn comes.)
 const exclude = (picture) => act(async () => {
   showExcluded(await api('POST', 'api/excluded', { file: picture.file }));
-  await showShown();
+  await showScreens();
 });
 const include = (picture) => act(async () => {
   showExcluded(await api('DELETE', 'api/excluded', { file: picture.file }));
-  await showShown();
+  await showScreens();
 });
 // Deleting is asked about first, with the picture in view: the list above may have moved
 // on since the button was reached for.
@@ -188,7 +190,7 @@ const remove = (picture) => act(async () => {
   const settings = await api('GET', 'api/settings');
   showFolderStatus(settings);
   showExcluded(settings);
-  await showShown();
+  await showScreens();
 });
 
 // The kinds of file that are pictures here: those a browser shows as they are; then the

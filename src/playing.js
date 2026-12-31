@@ -132,6 +132,7 @@ export function openPlaying({ kept = null, now = Date.now, random = Math.random,
       if (on() !== was) {
         since = now();
         moves += 1;
+        tell();
       }
       toKeep();
     },

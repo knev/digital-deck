@@ -152,12 +152,14 @@ test('the map of a deck is its pictures in their order, each with how often it c
 });
 
 test('when the picture that is on screen is taken out of the deck, the one that came after it comes at once', () => {
-  const { playing } = player();
+  const { playing, onScreen } = player();
   playing.take(inOrder);
   playing.tick();
   playing.press('next');
   playing.take({ ...inOrder, pictures: ['a', 'c', 'd'] });
   assert.equal(playing.state().picture, 'c');
+  // It is said to be on screen then, not only when a screen asks next: the deck may have been changed with no screen open.
+  assert.deepEqual(onScreen, ['a', 'b', 'c']);
   // One that is not on screen goes without a change of what is.
   const before = playing.state().moves;
   playing.take({ ...inOrder, pictures: ['a', 'c'] });

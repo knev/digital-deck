@@ -879,6 +879,11 @@ test('under Order, below the switch for shuffling, is the deck as a map: a squar
   assert.equal((await get('/round.js'))[0], 200);
   // It is asked for with what else there is to say of the screens, again and again.
   assert.match(script, /showRound\(await api\('GET', 'api\/map'\)\);/);
+  // A picture that is excluded, taken in again or deleted on this page has its square go, or come, at once: not when the map is asked for next.
+  for (const done of ['exclude', 'include', 'remove']) {
+    const body = new RegExp(`const ${done} = \\(picture\\) => act\\(async \\(\\) => \\{[\\s\\S]*?\\n\\}\\);`).exec(script)[0];
+    assert.match(body, /await showScreens\(\);/, done);
+  }
   // A square is pressed to open its picture, as a small picture is; what it is, is said where the pointer rests on it.
   assert.match(script, /opens\(picture, \{ className: `square\$\{picture\.shown \? ' shown' : ''\}\$\{picture\.now \? ' now' : ''\}`, title: squareSaid\(picture\), textContent: timesWritten\(picture\.times\) \}\)/);
   const style = (await get('/style.css'))[2];
