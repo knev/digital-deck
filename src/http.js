@@ -1,7 +1,7 @@
 // The HTTP plumbing: an app is a set of files the browser may fetch and a set of routes.
 // Bad input a person can correct is answered with 400.
 import http from 'node:http';
-import { createReadStream } from 'node:fs';
+import { createReadStream, readFileSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
@@ -14,21 +14,33 @@ const TYPES = {
   svg: 'image/svg+xml', webmanifest: 'application/manifest+json',
 };
 
-// A file to send, as the type it is: what a static address stands for, and what a route
-// answers with when it is a file and not JSON: [200, new FileBody(path, type)].
+// A file to send, as the type it is, read from the disk when it is sent: what a route
+// answers with when it is a file and not JSON (a picture): [200, new FileBody(path, type)].
 export class FileBody {
   constructor(path, type) { this.path = path; this.type = type; }
+}
+
+// A file of the app itself (a page, its script, its style), as it was when the app
+// started: what it held then, and the type it is. See `asset`.
+export class HeldBody {
+  constructor(bytes, type) { this.bytes = bytes; this.type = type; }
 }
 
 export class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-// A file the browser may fetch: `relative` is its path seen from the module at `base` (an import.meta.url).
+// A file of the app that the browser may fetch: `relative` is its path seen from the
+// module at `base` (an import.meta.url). It is read here, once, which is when the app
+// starts, and served as it was then for as long as the app runs. So a page is of the
+// app that answers it: the code of the server is what it was when the app started, and
+// a page that was read from the disk when it is asked for could be newer than that code,
+// and ask it for what it does not know yet. What is changed of the app is there, pages
+// and all, once the app is started anew. (A file that is not there is missed at once.)
 export function asset(relative, base) {
   const ending = relative.split('.').pop();
   if (!Object.hasOwn(TYPES, ending)) throw new Error(`${relative} cannot be served: the type of a .${ending} file is not known`);
-  return new FileBody(fileURLToPath(new URL(relative, base)), TYPES[ending]);
+  return new HeldBody(readFileSync(fileURLToPath(new URL(relative, base))), TYPES[ending]);
 }
 
 // `maxBytes` is the largest body taken.
@@ -50,8 +62,8 @@ export async function readJson(req, maxBytes = MAX_BODY_BYTES) {
 
 // `statics` maps an address to the file it serves (see asset). `routes` maps "METHOD /path"
 // to a handler (req, url, parts) that returns [status, body], or [status, body, headers]
-// when it has headers to send along: the body is sent as JSON, or as the file it names
-// (see FileBody). A part of a path that is written with a colon (/:deck/api/deck) stands
+// when it has headers to send along: the body is sent as JSON, or as the file it is
+// (see HeldBody, a file of the app, and FileBody, a file that is read when it is sent). A part of a path that is written with a colon (/:deck/api/deck) stands
 // for whatever is there, and the handler is given it under that name, in `parts`. A route
 // that is written out comes before one with such a part.
 //
@@ -96,6 +108,10 @@ export function createHttpServer({ statics, routes, notFound = null }) {
   }
 
   async function answer(res, [status, body, headers = {}]) {
+    if (body instanceof HeldBody) {
+      res.writeHead(status, { 'content-type': body.type, 'content-length': body.bytes.length, 'cache-control': 'no-cache', ...headers }).end(body.bytes);
+      return;
+    }
     if (!(body instanceof FileBody)) {
       res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...headers }).end(JSON.stringify(body));
       return;

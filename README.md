@@ -10,6 +10,8 @@ It runs on Node.js (22.13 or newer) with no dependencies. Pictures of a kind tha
 
 The pictures themselves are only read. Two things that a person asks for on the Settings page write in a picture folder, and neither changes a picture: *Exclude* keeps the list of the excluded pictures at the top of the folder, in a hidden file, and *Delete* moves a picture's file out of the way, into a hidden folder there (see [Pictures that are excluded or deleted](#pictures-that-are-excluded-or-deleted)). Nothing is ever erased or changed.
 
+`npm run dev` runs Digital Deck for working on it: as `npm start` does, and started anew whenever a file of it changes (`src`, `public`, `package.json`). Digital Deck reads its pages once, when it starts, and serves them as they were then for as long as it runs: a page is so of the app that answers it, and not newer than the code it asks (a page that was read from the disk when it was asked for could ask the app that runs for what that one does not know yet). What is changed of the app, a page or a style as much as the server, is there once the app is started anew; and a page of a deck that is open loads itself anew when the app was. So with `npm run dev` a file is changed, and the pages that are open are the new ones by themselves; with `npm start`, Digital Deck is started anew by hand.
+
 `npm test` runs the tests. The tests do not run the pages' scripts; `npm run check:pages` does: it opens the pages of Digital Deck, which has to be running, in a headless Chrome and reports a script that threw, an error on the console or a request that failed. It only looks, and clicks what changes nothing.
 
 ## Decks
@@ -375,7 +377,7 @@ src/pictures.js        which files of a folder are pictures, and the file of one
 src/disk.js            the disk as the pictures are seen on it: in a container, the folders of the server under one folder, by the paths they have on the server
 src/folders.js         the folders in a folder, for a picture folder to be chosen by going to it
 src/converters.js      the tools that convert HEIC and RAW pictures: which there are, and the JPEG copies they make
-src/http.js            the HTTP plumbing; with paths.js, settings-file.js and validation.js
+src/http.js            the HTTP plumbing, and the pages of the app, held as they were when it started; with paths.js, settings-file.js and validation.js
 public/decks.html      the page of the decks, at / (decks.js)
 public/missing.html    the page for an address at which there is nothing (missing.js)
 public/index.html      the page of a deck (deck.js, which follows the deck as the server plays it; how a picture moves is motion.js, the space the pictures are put in, and the places of one picture or two in it, is stage.js, and how a picture is put in it, whole or stretched or cropped, is fit.js)
@@ -384,4 +386,5 @@ public/view.html       one picture by itself, with the file it is (view.js): wha
 public/settings.html   the Settings of a deck (settings.js; a time written in seconds, minutes or hours is duration.js, choosing a folder by going to it is browse.js, the deck as a map is round.js)
 docker/                Digital Deck on a server
 tools/check-pages.mjs  looks at the pages in a headless Chrome
+tools/dev.mjs          runs Digital Deck for working on it: started anew when a file of it changes (npm run dev)
 ```

@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { get as httpGet } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createHttpServer, FileBody, HttpError, readJson, asset } from '../src/http.js';
 import { invalid } from '../src/validation.js';
 
@@ -181,4 +182,28 @@ test('where there is no page for it, what is not there is told in JSON to everyo
     const answer = await fetch(`${base}/nowhere`, { headers: { accept: 'text/html' } });
     assert.deepEqual([answer.status, await answer.json()], [404, { error: 'Not found' }]);
   });
+});
+
+test('a file of the app is served as it was when the app started: what is changed of it on the disk since is served when the app is started anew, with the code that goes with it', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'deck-http-'));
+  const file = join(folder, 'page.js');
+  writeFileSync(file, 'the page as it was when the app started');
+  const server = createHttpServer({ statics: { '/page.js': asset('./page.js', pathToFileURL(file)) }, routes: {} });
+  await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  const at = `http://127.0.0.1:${server.address().port}/page.js`;
+  try {
+    const first = await fetch(at);
+    assert.deepEqual([first.status, first.headers.get('content-type'), first.headers.get('cache-control'), await first.text()], [200, 'text/javascript; charset=utf-8', 'no-cache', 'the page as it was when the app started']);
+    // The file is another on the disk, and then gone: the app that runs serves what it started with.
+    writeFileSync(file, 'the page as it was changed since, which is longer');
+    assert.equal(await (await fetch(at)).text(), 'the page as it was when the app started');
+    rmSync(file);
+    const still = await fetch(at);
+    assert.deepEqual([still.status, still.headers.get('content-length'), await still.text()], [200, '39', 'the page as it was when the app started']);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+  // A file of the app that is not there is missed when the app starts, not when somebody asks for it.
+  assert.throws(() => asset('./page.js', pathToFileURL(file)), (error) => error.code === 'ENOENT');
 });
