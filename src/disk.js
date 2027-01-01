@@ -10,8 +10,18 @@
 //
 // Without such a folder a path is where it says: Digital Deck that runs on a computer
 // itself sees the disk as it is.
-import { lstatSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { lstatSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { mkdir, open, readdir, realpath, rename, stat } from 'node:fs/promises';
+
+// Writes a file whole: what is to be in it is written beside it, and put in its place in
+// one go. So the file is what it was or what it is to be, and never half of it, whenever
+// Digital Deck is ended while it writes: a file that is written where it is is empty
+// first, and stays so when the writing is cut short.
+function writeWhole(path, content) {
+  const beside = `${path}.writing`;
+  writeFileSync(beside, content);
+  renameSync(beside, path);
+}
 
 // The start of a file: its first `length` bytes, or all of it where it is shorter.
 async function startOf(path, length) {
@@ -75,6 +85,7 @@ export function openDisk(prefix = '') {
     lstatSync: now(lstatSync),
     readFileSync: now(readFileSync),
     writeFileSync: now(writeFileSync),
+    writeWholeSync: now(writeWhole),
     rmSync: now(rmSync),
   };
 }

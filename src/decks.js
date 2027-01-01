@@ -12,10 +12,10 @@
 // Deck is started: what is unlocked is remembered for as long as Digital Deck runs, and
 // no longer. And the pictures of a deck with a PIN are shown by that deck alone, as a PIN
 // would be worth nothing if another deck could be given the same folder.
-import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, rmSync, statSync } from 'node:fs';
 import { sep } from 'node:path';
 import { SETTING_NAMES, openDeckSettings } from './deck-settings.js';
-import { openDisk } from './disk.js';
+import { PLAIN_DISK, openDisk } from './disk.js';
 import { openListing } from './listing.js';
 import { isPin, openRefusals, samePin } from './pins.js';
 import { openSettingsFile } from './settings-file.js';
@@ -95,7 +95,9 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
     waiting.delete(name);
     if (!open.has(name)) return;
     try {
-      writeFileSync(keptAt(name), `${JSON.stringify(open.get(name).playing.keep())}\n`);
+      // (Written whole: see disk.js. It is written when Digital Deck is told to stop, which
+      // is when it is most likely to be ended in the middle of it.)
+      PLAIN_DISK.writeWholeSync(keptAt(name), `${JSON.stringify(open.get(name).playing.keep())}\n`);
     } catch (error) {
       // (A disk that is full, a folder that is gone: the deck goes on showing its pictures.)
       console.error(`What the deck ${name} has shown could not be kept: ${error.message}`);

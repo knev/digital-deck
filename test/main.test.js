@@ -129,6 +129,27 @@ test('when Digital Deck is told to stop, it writes down what its decks have show
   assert.match((await (await fetch(`${await second.up}/personal/api/playing`)).json()).picture, /path=b\.jpg$/);
 });
 
+test('told to stop twice in a row, as Ctrl+C does where Digital Deck was started with npm, it stops as it does when told once: what its decks have shown is written down, whole', async () => {
+  const pictures = dir();
+  for (const name of ['a.jpg', 'b.jpg', 'c.jpg']) writeFileSync(join(pictures, name), name);
+  const settingsPath = settingsWith({ personal: { pictureDirs: [pictures], shuffle: false, secondsPerPicture: 3600 } });
+  const kept = settingsPath.replace(/\.json$/, '.playing.personal.json');
+  const first = start(settingsPath);
+  const address = await first.up;
+  assert.match((await (await fetch(`${address}/personal/api/playing`)).json()).picture, /path=a\.jpg$/);
+  // (The terminal tells it, and npm, which was told as well, tells it again, a moment later: while it is stopping. It is
+  // told again and again here, for as long as that takes, so that one telling comes in the middle of it.)
+  first.child.kill('SIGINT');
+  for (let times = 0; times < 20000 && first.child.exitCode === null && first.child.signalCode === null; times += 1) first.child.kill('SIGINT');
+  assert.equal(await first.exited, 0);
+  // It stopped by itself: it was not ended by the second telling, in the middle of what it was doing.
+  assert.equal(first.child.signalCode, null);
+  assert.deepEqual(JSON.parse(readFileSync(kept, 'utf8')), { times: { [join(pictures, 'a.jpg')]: 1 }, round: [join(pictures, 'a.jpg')] });
+  // Started anew, it goes on.
+  const second = start(settingsPath);
+  assert.match((await (await fetch(`${await second.up}/personal/api/playing`)).json()).picture, /path=a\.jpg$/);
+});
+
 test('Digital Deck does not start on a file of what a deck has shown that cannot be one, and says which', async () => {
   const settingsPath = settingsWith({ personal: {} });
   const kept = settingsPath.replace(/\.json$/, '.playing.personal.json');

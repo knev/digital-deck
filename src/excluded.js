@@ -51,7 +51,9 @@ export function listIn(directory, disk = PLAIN_DISK) {
 function write(directory, names, disk) {
   const file = join(directory, EXCLUDED_LIST);
   if (names.length === 0) disk.rmSync(file, { force: true });
-  else disk.writeFileSync(file, `${JSON.stringify(names, null, 2)}\n`);
+  // (Written whole: see disk.js. What it is written beside it as starts with a dot, as the
+  // list does: it is no picture of the folder.)
+  else disk.writeWholeSync(file, `${JSON.stringify(names, null, 2)}\n`);
 }
 
 // Puts the picture at `path` in `directory` on the list of that folder, where it is not on it.

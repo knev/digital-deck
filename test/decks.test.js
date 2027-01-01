@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { WrongPin, openDecks } from '../src/decks.js';
@@ -119,6 +119,24 @@ test('what a deck has shown is kept in a file beside the settings file, by the n
   // The picture that was on screen is on screen again, and the pictures go on from there.
   assert.equal(await ask(again.get('personal')), b);
   assert.equal(again.get('personal').playing.press('next').picture, a);
+});
+
+test('what a deck has shown is written whole: where it cannot be written, the file is as it was, and is what the deck goes on with', async (t) => {
+  const { decks, root, path } = await twoDecks();
+  await decks.get('personal').settings.set({ shuffle: false });
+  await ask(decks.get('personal'));
+  decks.close();
+  const a = join(root, 'holiday', 'a.jpg');
+  assert.deepEqual(written(keptAt(path, 'personal')), { times: { [a]: 1 }, round: [a] });
+  // Nothing is left beside it: it was written beside the file, and put in its place in one go.
+  assert.deepEqual(readdirSync(root).filter((name) => name.includes('playing')), ['settings.playing.personal.json']);
+  // (The place beside the file is taken by a folder: what the deck has shown since cannot be written. That is said, and passed over.)
+  mkdirSync(`${keptAt(path, 'personal')}.writing`);
+  const said = t.mock.method(console, 'error', () => {});
+  decks.get('personal').playing.press('next');
+  decks.close();
+  assert.match(said.mock.calls[0].arguments[0], /What the deck personal has shown could not be kept/);
+  assert.deepEqual(written(keptAt(path, 'personal')), { times: { [a]: 1 }, round: [a] });
 });
 
 test('while Digital Deck runs, what a deck has shown is written down a while after it changed, not at every picture', async () => {

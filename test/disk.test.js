@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PLAIN_DISK, openDisk } from '../src/disk.js';
@@ -78,4 +78,25 @@ test('what the disk says went wrong names the place as it is seen, not as where 
     t.after(() => chmodSync(join(prefix, 'TorrentSync', 'Fotos'), 0o755));
     assert.throws(() => disk.writeFileSync('/TorrentSync/Fotos/.list', 'x'), (error) => /EACCES|EPERM/.test(error.code) && error.message.includes("'/TorrentSync/Fotos/.list'") && !error.message.includes(prefix));
   }
+});
+
+// ---- A file that is written whole ----
+
+test('a file is written whole: what is to be in it is written beside it, and put in its place in one go, so the file is what it was or what it is to be, and never half of it', () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'deck-whole-')));
+  const file = join(root, 'kept.json');
+  const disk = openDisk();
+  disk.writeWholeSync(file, 'the first\n');
+  assert.equal(readFileSync(file, 'utf8'), 'the first\n');
+  disk.writeWholeSync(file, 'the second, which is longer\n');
+  assert.equal(readFileSync(file, 'utf8'), 'the second, which is longer\n');
+  // Nothing is left beside it.
+  assert.deepEqual(readdirSync(root), ['kept.json']);
+  // What could not be written leaves the file as it was. (Here the place beside it, where it is written first, is taken by a folder.)
+  mkdirSync(`${file}.writing`);
+  assert.throws(() => disk.writeWholeSync(file, 'the third'), (error) => error.code === 'EISDIR');
+  assert.equal(readFileSync(file, 'utf8'), 'the second, which is longer\n');
+  // Under the folder the pictures are mapped under, it is written where it really is.
+  openDisk(root).writeWholeSync('/list.json', '[]');
+  assert.equal(readFileSync(join(root, 'list.json'), 'utf8'), '[]');
 });

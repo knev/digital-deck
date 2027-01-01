@@ -63,11 +63,18 @@ server.listen(config.port, config.host, () => {
   console.log(`Digital Deck: http://${config.host}:${server.address().port}`);
 });
 
+let stopping = false;
 function stop() {
+  // (Told again while it is stopping, it goes on stopping.)
+  if (stopping) return;
+  stopping = true;
   // What the decks have shown is written down, to go on with when Digital Deck is started anew.
   decks.close();
   server.closeAllConnections();
   server.close(() => process.exit(0));
 }
-// Ctrl+C, being told to stop, and the closing of the terminal it was started in.
-for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, stop);
+// Ctrl+C, being told to stop, and the closing of the terminal it was started in. It
+// listens for as long as it runs, also once it was told: a telling that nobody listens
+// for ends a program at once, in the middle of what it is doing, and it is told twice
+// where it was started with npm (by the terminal, and by npm, which passes it on).
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, stop);
