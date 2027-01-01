@@ -319,6 +319,9 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
     sizes,
     // Whether a deck has a PIN; and whether it is locked, which it is for everyone.
     hasPin: (name) => pinOf(name) !== null,
+    // How many digits the PIN of a deck has; null where it has none. (A page that asks
+    // for the PIN is told: it unlocks at the last digit.)
+    pinLength: (name) => pinOf(name)?.length ?? null,
     locked,
     lockState,
     unlock,

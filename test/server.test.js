@@ -479,7 +479,8 @@ test('what was at the top before there were decks is no longer there', async () 
 // ---- A PIN in front of a deck ----
 
 // What a deck with a PIN answers while it is locked.
-const LOCKED = [401, { error: 'The deck private asks for its PIN', locked: true }];
+// (With it, how many digits the PIN has: the page that asks for the PIN unlocks at the last of them.)
+const LOCKED = [401, { error: 'The deck private asks for its PIN', locked: true, pinLength: 4 }];
 const UNLOCKED = { hasPin: true, locked: false, left: null };
 
 test('a deck without a PIN is open, and says that it has none: there is nothing to lock or to unlock', async () => {
@@ -560,6 +561,22 @@ test('a deck that is unlocked locks by itself when the time that is set for that
   await post('/private/api/unlock', { pin: '4711' });
   assert.equal((await put('/private/api/settings', { lockAfterSeconds: null }))[1].lockAfterSeconds, null);
   assert.deepEqual(await getJson('/private/api/lock'), [200, UNLOCKED]);
+});
+
+test('a deck that is locked says how many digits its PIN has, and the page that asks for the PIN unlocks at the last of them: Enter need not be pressed', async () => {
+  await post('/api/decks', { name: 'digits' });
+  await put('/digits/api/pin', { pin: '123456' });
+  await post('/digits/api/lock', {});
+  assert.deepEqual(await getJson('/digits/api/deck'), [401, { error: 'The deck digits asks for its PIN', locked: true, pinLength: 6 }]);
+  // (How the deck stands, which is told to everyone also while it is unlocked, does not say it.)
+  assert.deepEqual(await getJson('/digits/api/lock'), [200, { hasPin: true, locked: true, left: null }]);
+  await send('DELETE', '/api/decks', { name: 'digits', pin: '123456' });
+  const script = (await get('/ui.js'))[2];
+  // The page is told the length with what it asked being refused, and asks for a PIN of that many digits.
+  assert.match(script, /await unlocked\(data\.pinLength\);/);
+  assert.match(script, /function askPin\(digits\) \{/);
+  // At the last digit it is given, as Enter gives it: once, not again while it is being given.
+  assert.match(script, /pin\.oninput = \(\) => \{\s*if \(pin\.value\.length === digits && !unlock\.disabled\) form\.requestSubmit\(\);\s*\};/);
 });
 
 test('the pictures of a deck with a PIN are not given to another deck', async () => {

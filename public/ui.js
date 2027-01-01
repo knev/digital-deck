@@ -30,7 +30,7 @@ export async function api(method, path, body) {
   // The deck is locked: its PIN is asked for, and once the deck is unlocked (here, or on
   // another device), what was asked is asked again.
   if (res.status === 401 && data.locked) {
-    await unlocked();
+    await unlocked(data.pinLength);
     return api(method, path, body);
   }
   // The status tells callers what went wrong; an error without one is the server not answering.
@@ -43,11 +43,12 @@ export async function api(method, path, body) {
 // while the deck is locked, and whatever is asked of the server meanwhile waits for the
 // one asking. The page says of itself that it is locked, and shows nothing of the deck
 // until it is not (style.css): not the picture that was on screen, not what was listed.
+// `digits` is how many digits the PIN has, as the server said it with the refusal.
 let asking = null;
-function unlocked() {
+function unlocked(digits) {
   if (asking === null) {
     document.body.classList.add('locked');
-    asking = askPin().finally(() => {
+    asking = askPin(digits).finally(() => {
       asking = null;
       document.body.classList.remove('locked');
     });
@@ -59,7 +60,7 @@ function unlocked() {
 // another device meanwhile, as a screen that has no keyboard has to be.
 const WATCH_SECONDS = 2;
 
-function askPin() {
+function askPin(digits) {
   return new Promise((resolve) => {
     // Not a password field: a browser warns about those on a page without HTTPS, and
     // offers to save them. The digits are hidden by the style sheet instead.
@@ -94,6 +95,11 @@ function askPin() {
         if (!(error instanceof TypeError) && !(error instanceof SyntaxError)) throw error;
       }
     }, WATCH_SECONDS * 1000);
+    // The PIN is given at its last digit, as Enter gives it: the page knows how many
+    // there are. (Not again while it is being given: a wrong one is answered after a while.)
+    pin.oninput = () => {
+      if (pin.value.length === digits && !unlock.disabled) form.requestSubmit();
+    };
     form.onsubmit = async (event) => {
       event.preventDefault();
       unlock.disabled = true;

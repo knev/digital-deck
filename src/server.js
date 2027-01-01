@@ -83,7 +83,9 @@ export function createServer({ decks, version, started = Date.now() }) {
   const ofDeck = (handler, { open = false } = {}) => (req, url, { deck: name }) => {
     const deck = decks.get(name);
     if (deck === null) throw new HttpError(404, `There is no deck called ${name}`);
-    if (!open && decks.locked(name)) return [401, { error: `The deck ${name} asks for its PIN`, locked: true }];
+    // (With how many digits the PIN has: the page that asks for it unlocks at the last
+    // of them, without Enter. It is told to whoever asks a deck that is locked.)
+    if (!open && decks.locked(name)) return [401, { error: `The deck ${name} asks for its PIN`, locked: true, pinLength: decks.pinLength(name) }];
     // Where the pictures of this deck are to be had, and the address of one of them.
     const pictureAt = `/${name}/api/picture`;
     const addressOf = ({ folder, path }) => `${pictureAt}?${new URLSearchParams({ folder, path })}`;

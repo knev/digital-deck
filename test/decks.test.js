@@ -408,6 +408,16 @@ test('when Digital Deck is started anew, every deck with a PIN is locked', async
   assert.equal(again.decks.locked('work'), false);
 });
 
+test('how many digits the PIN of a deck has is told: for a page that asks for it to know the last of them', async () => {
+  const { decks } = await twoDecks();
+  assert.equal(decks.pinLength('personal'), null);
+  await decks.setPin('personal', '4711');
+  assert.equal(decks.pinLength('personal'), 4);
+  await decks.setPin('personal', '123456789012', '4711');
+  assert.equal(decks.pinLength('personal'), 12);
+  assert.equal(decks.pinLength('work'), null);
+});
+
 test('another PIN is set only with the PIN the deck has; the deck stays as open as it was', async () => {
   const { decks, path } = await twoDecks();
   await decks.setPin('personal', '4711');
