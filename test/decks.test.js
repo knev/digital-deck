@@ -535,6 +535,18 @@ test('a deck that is renamed remembers what its screens showed', async () => {
   assert.deepEqual(decks.get('home').shown.recent(), ['/pictures/a.jpg']);
 });
 
+test('what comes on screen in a deck that was renamed is remembered as shown last, before what its screens showed until then', async () => {
+  const { decks, root } = await twoDecks();
+  await decks.get('personal').settings.set({ shuffle: false });
+  decks.get('personal').shown.show('/pictures/before.jpg');
+  await decks.rename('personal', 'home');
+  const [a, b] = [join(root, 'holiday', 'a.jpg'), join(root, 'holiday', 'day 2', 'b.jpg')];
+  assert.equal(await ask(decks.get('home')), a);
+  assert.deepEqual(decks.get('home').shown.recent(), [a, '/pictures/before.jpg']);
+  decks.get('home').playing.press('next');
+  assert.deepEqual(decks.get('home').shown.recent(), [b, a, '/pictures/before.jpg']);
+});
+
 test('the new name has to be one that a deck can have, and that none has', async () => {
   const { decks } = await twoDecks();
   for (const to of ['', 'My Deck', 'a/b', null, undefined]) await assert.rejects(decks.rename('personal', to), correctable(/name of a deck is part of its address/), String(to));

@@ -202,29 +202,32 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
   // What there is of a deck while Digital Deck runs, by its name.
   const open = new Map();
 
-  // The deck called `name`: its settings, how often it was changed, what there is to
-  // play of it, its playing, and what was on screen last. Null when there is none of
-  // that name.
+  // What there is of the deck called `name`, made anew: its settings, how often it was
+  // changed, what there is to play of it, its playing, and what was on screen last.
+  // `shown` is what was on screen in it until now, where that is remembered (the deck had
+  // another name): what comes on screen from now on is remembered with it.
+  function opened(name, shown = openShown()) {
+    const foldersAllowed = (folders) => alone(name, folders, pinOf(name) !== null);
+    // What is changed of the deck is counted, for the pages that show it. A picture
+    // that is excluded, included again or deleted is so in its folder, for every deck
+    // that shows it: each of them counts that.
+    const changes = openChanges();
+    const picturesChanged = () => { for (const each of open.values()) each.changes.mark(); };
+    const settings = openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters, foldersAllowed, changed: changes.mark, picturesChanged, browseFrom, disk });
+    // The deck is played here, for all its screens (see playing.js), with what was kept
+    // of it; what comes on screen is remembered for its Settings page, and what there
+    // is to play is looked up no more often than it has to be (see listing.js).
+    const playing = openPlaying({ kept: keptOf(name), onScreen: shown.show, toKeep: () => keepSoon(name), sizeOf: sizes.of });
+    return { name, settings, shown, changes, playing, listing: openListing({ settings, changes, onLook: wanted }) };
+  }
+
+  // The deck called `name`. Null when there is none of that name.
   function get(name) {
     if (!Object.hasOwn(written(), name)) {
       open.delete(name);
       return null;
     }
-    if (!open.has(name)) {
-      const foldersAllowed = (folders) => alone(name, folders, pinOf(name) !== null);
-      // What is changed of the deck is counted, for the pages that show it. A picture
-      // that is excluded, included again or deleted is so in its folder, for every deck
-      // that shows it: each of them counts that.
-      const changes = openChanges();
-      const picturesChanged = () => { for (const each of open.values()) each.changes.mark(); };
-      const settings = openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters, foldersAllowed, changed: changes.mark, picturesChanged, browseFrom, disk });
-      // The deck is played here, for all its screens (see playing.js), with what was kept
-      // of it; what comes on screen is remembered for its Settings page, and what there
-      // is to play is looked up no more often than it has to be (see listing.js).
-      const shown = openShown();
-      const playing = openPlaying({ kept: keptOf(name), onScreen: shown.show, toKeep: () => keepSoon(name), sizeOf: sizes.of });
-      open.set(name, { name, settings, shown, changes, playing, listing: openListing({ settings, changes, onLook: wanted }) });
-    }
+    if (!open.has(name)) open.set(name, opened(name));
     return open.get(name);
   }
 
@@ -297,9 +300,10 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
     if (waiting.has(name)) keepNow(name);
     file.change({ decks: Object.fromEntries(Object.entries(written()).map(([each, settings]) => [each === name ? newName : each, settings])) });
     if (statSync(keptAt(name), { throwIfNoEntry: false })) renameSync(keptAt(name), keptAt(newName));
-    const shown = open.get(name)?.shown;
+    // What its screens showed is remembered at its new name, and what they show from now on with it.
+    const was = open.get(name);
     open.delete(name);
-    if (shown) get(newName).shown = shown;
+    if (was) open.set(newName, opened(newName, was.shown));
     if (unlockedAt.has(name)) unlockedAt.set(newName, unlockedAt.get(name));
     unlockedAt.delete(name);
   }
