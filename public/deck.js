@@ -31,8 +31,10 @@ const shownOf = (said) => JSON.stringify([said.picture, said.pair === null ? nul
 // which is that, or is being loaded, or could not be loaded; null until it has said.
 let showing = null;
 let wanted = null;
-// The version of the app that this page was loaded from; null until the server has said.
+// The version of the app that this page was loaded from, and when that app was started;
+// null until the server has said.
 let version = null;
+let started = null;
 // The count that came with what the server said last (see src/playing.js): what it says
 // later has a higher one. Null until it has said.
 let moves = null;
@@ -182,12 +184,16 @@ function hold(held) {
 // to api/playing): shows what is on screen, one picture or two side by side, where the
 // page does not show it yet, holds it or lets it go, and moves it as is set.
 function follow(said) {
-  // Another version of the app runs now: the page loads itself anew, from the address it has.
-  if (version !== null && said.version !== version) {
+  // Another version of the app runs now, or the app was started anew: the page loads
+  // itself anew, from the address it has. (A page is of the app it was loaded from. One
+  // that was started anew may be another, though its version is the same: the page would
+  // go on as it was, and show what that app says as the one before did.)
+  if ((version !== null && said.version !== version) || (started !== null && said.started !== started)) {
     location.reload();
     return;
   }
   version = said.version;
+  started = said.started;
   // (What was said before something the page knows already came late: it is passed over.)
   if (moves !== null && said.moves < moves) return;
   moves = said.moves;

@@ -38,7 +38,7 @@ One Digital Deck shows several decks, so that there is no need to run it more th
 - a picture that is excluded or deleted while it is on screen gives way within a second, to the one that came after it (shuffled, to another), on the screens of every deck that shows it;
 - pictures that were put into a folder, or taken out of it, are in the deck or out of it within a minute: the folders are looked through once a minute, and at once when something of the deck was changed;
 - a control that is pressed, on any screen of the deck or under Settings (the picture before, pause, the next picture), is done on every screen within a second;
-- when another version of the app runs, the page loads itself anew, from the same address;
+- when Digital Deck was started anew, or another version of it runs, the page loads itself anew, from the same address. A page that is open is of the app it was loaded from: after an update it would go on as it was, and show what the new app says as the old one did (one picture, say, where two are side by side). So a screen that is left open needs nobody to load its page anew;
 - while the app does not answer (it is being restarted), the page stays as it is and asks again. Digital Deck that is started anew goes on where it was: with the picture that was on screen, and the round that was on.
 
 A picture comes when a screen asks: while no screen shows a deck, the deck stays where it is.

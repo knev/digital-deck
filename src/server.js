@@ -57,8 +57,12 @@ const namedBy = (url) => {
 };
 
 // `decks` are the decks, each with its settings, its playing, and what was on screen
-// last (see decks.js); `version` is the version that runs.
-export function createServer({ decks, version }) {
+// last (see decks.js); `version` is the version that runs, and `started` when it was
+// started, in milliseconds: a page of a deck that is open is told both, and loads itself
+// anew when one of them is another than it was. A page is of the app it was loaded
+// from, and an app that was started anew may be another than that one, though its
+// version is the same.
+export function createServer({ decks, version, started = Date.now() }) {
   // The decks, as the page at / lists them: each by its name, with whether it has a PIN,
   // and whether it is locked.
   const listed = () => ({ decks: decks.names().map((name) => ({ name, hasPin: decks.hasPin(name), locked: decks.locked(name) })) });
@@ -103,9 +107,11 @@ export function createServer({ decks, version }) {
   // How a deck is played, as a page that shows it is told: `act` is what is done with
   // its playing, and gives how it is played then. The picture that is on screen is told
   // as the address it is to be had at (and so is the one beside it, where two are on
-  // screen), with how the pictures are put on the screen and moved there, and the version
-  // that runs: a page that was loaded from another loads itself anew. A deck that has
-  // nothing to show for a reason a person can put right says the reason, with "400".
+  // screen), with how the pictures are put on the screen and moved there. And the version
+  // that runs is told, with when it was started: a page that was loaded from another
+  // version, or from the app as it ran before it was started anew, loads itself anew. A
+  // deck that has nothing to show for a reason a person can put right says the reason,
+  // with "400".
   async function played({ listing, playing, addressOf }, act) {
     const found = await listing.current();
     if (found.problem !== null) invalid(found.problem);
@@ -114,6 +120,7 @@ export function createServer({ decks, version }) {
     const { targetResolution, showBorder, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond } = found.how;
     return {
       version,
+      started,
       picture: picture === null ? null : addressOf(found.byFile.get(picture)),
       pair: pair === null ? null : { ...pair, picture: addressOf(found.byFile.get(pair.picture)) },
       ...how,

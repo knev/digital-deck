@@ -26,7 +26,8 @@ const decks = openDecks({ path: join(root, 'settings.json'), baseDir: root, home
 decks.add('personal');
 
 before(async () => {
-  server = createServer({ decks, version: '1.2.3' });
+  // (The app of these tests was started at a time that is given, to be told by.)
+  server = createServer({ decks, version: '1.2.3', started: 1767225600000 });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -952,7 +953,7 @@ test('GET /:deck/api/playing is what a screen of the deck asks, again and again:
   const [status, said] = await getJson('/screens/api/playing');
   const { moves, left, ...others } = said;
   assert.deepEqual([status, others], [200, {
-    version: '1.2.3', picture: screensPicture('x1.jpg'), pair: null, paused: false, targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null,
+    version: '1.2.3', started: 1767225600000, picture: screensPicture('x1.jpg'), pair: null, paused: false, targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null,
     kenBurns: true, kenBurnsZoomPercent: 4, kenBurnsHorizontalPixelsPerSecond: 6, kenBurnsVerticalPixelsPerSecond: 0,
   }]);
   // It has its ten seconds, of which hardly any has gone; asked again, it is the same picture, nothing having changed.
@@ -1210,8 +1211,11 @@ test('the page of a deck follows the deck as the server plays it: it asks every 
   assert.match(deck, /Math\.min\(wait, Math\.max\(50, said\.left\)\)/);
   // What was said before something that it already knows is not gone back to.
   assert.match(deck, /if \(moves !== null && said\.moves < moves\) return;/);
-  // Another version of the app: the page loads itself anew.
-  assert.match(deck, /if \(version !== null && said\.version !== version\) \{\s*location\.reload\(\);/);
+  // Another version of the app, or the app started anew: the page loads itself anew. A page that is open is of the app it was
+  // loaded from, and an app that was started anew may be another than that one, though its version is the same: the page
+  // would go on as it was, and show what the new app says as the old one did.
+  assert.match(deck, /if \(\(version !== null && said\.version !== version\) \|\| \(started !== null && said\.started !== started\)\) \{\s*location\.reload\(\);/);
+  assert.match(deck, /version = said\.version;\s*started = said\.started;/);
   // Its controls are pressed at the server, for every screen of the deck: the answer is followed at once.
   assert.match(deck, /const press = \(control\) => api\('POST', 'api\/controls', \{ control \}\)\.then\(follow\)/);
   for (const control of ['previous', 'next']) assert.match(deck, new RegExp(`controls\\.${control}\\.onclick = \\(\\) => press\\('${control}'\\);`), control);
