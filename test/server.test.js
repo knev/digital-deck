@@ -874,6 +874,9 @@ test('behind Show Border is the switch Side-by-side: stored as it is flipped, an
   assert.match(script, /storedAsFlipped\(\$\('show-border'\), \$\('show-border-said'\), 'showBorder', \$\('target-error'\)\);/);
   const [refused, { error }] = await put('/personal/api/settings', { sideBySide: true });
   assert.deepEqual([refused, error], [400, 'Side-by-side takes a Target Resolution: set that first']);
+  // What was said so is said no longer once Display is saved, which is how a target resolution is set: the section is shown as it is then.
+  const shown = /function showDisplay\(\{[^}]*\}\) \{[\s\S]*?\n\}/.exec(script)[0];
+  assert.match(shown, /\$\('target-error'\)\.hidden = true;/);
   // Three pairs of photos on a screen of 2160 x 3840, each with how long the two are together, and what comes of it.
   const rows = [...display.matchAll(/<tr><td>([^<]*)<\/td><td>([^<]*)<\/td><td>([^<]*)<\/td><\/tr>/g)].map(([, ...cells]) => cells);
   assert.deepEqual(rows, [

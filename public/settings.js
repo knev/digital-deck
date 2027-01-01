@@ -262,6 +262,9 @@ function showDisplay({ targetResolution, showBorder, sideBySide, fillScreen, fil
   // server switches it off with a target resolution that is taken away, and does not
   // switch it on without one, which the switch says when it is pressed then.)
   $('side-by-side').checked = sideBySide;
+  // (What a switch of the section said it could not do is said no longer: the section is
+  // shown as it is now, as after Display was saved, which is how a target resolution is set.)
+  $('target-error').hidden = true;
   $('fill-screen').checked = fillScreen;
   $('fill-screen-max').value = fillScreenMaxPercent ?? '';
   $('crop').checked = crop;
