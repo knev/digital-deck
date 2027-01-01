@@ -76,6 +76,10 @@ textarea.field { resize: vertical; line-height: 1.6; }
 .label { font-size: 15px; font-weight: 500; }
 /* Several fields on one line, each with what it is beside it. */
 .row.one-line { flex-wrap: nowrap; align-items: center; gap: 22px; }
+/* Two numbers that are one thing, close together with what is between them (a width x a height), and after them the buttons that edit them. */
+.row.one-line.close { gap: 8px; }
+.row.one-line.close > .row-tools { margin-left: 14px; }
+.field.pixels { width: 6em; }
 label.beside { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; white-space: nowrap; }
 .field.short { width: 4.6em; }
 /* What a field is, on two lines beside it: its name over what it is a number of. */
@@ -229,10 +233,15 @@ body.view main { height: 100vh; }
 body.deck { display: block; background: #000; color: #fff; overflow: hidden; }
 /* Left alone, the page hides the pointer and the controls. */
 body.deck.idle { cursor: none; }
-/* The two pictures lie one over the other, each as large as fits the window whole; the one that shows fades in as the other fades out.
-   In a deck that fills the screen (Display, under Settings), each is as large as the window: stretched to its shape or, in a deck that crops,
+/* The stage: the space the pictures are put in, and what goes beyond it is not shown. It is the window, until the deck has a
+   target resolution (Display, under Settings): then it has that many pixels, and deck.js shows it in the middle of the window,
+   as large as fits there (stage.js). */
+.stage { position: fixed; inset: 0; overflow: hidden; }
+.stage.target { inset: auto; top: 50%; left: 50%; }
+/* The two pictures lie one over the other, each as large as fits the stage whole; the one that shows fades in as the other fades out.
+   In a deck that fills the screen (Display, under Settings), each is as large as the stage: stretched to its shape or, in a deck that crops,
    in its own shape, what does not fit being cut away, the same on both sides. */
-.picture { position: fixed; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 1s; -webkit-user-select: none; user-select: none; }
+.picture { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 1s; -webkit-user-select: none; user-select: none; }
 body.deck.fill .picture { object-fit: fill; }
 body.deck.fill.crop .picture { object-fit: cover; }
 .picture.showing { opacity: 1; }

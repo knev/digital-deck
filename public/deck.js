@@ -9,6 +9,7 @@
 import { $, api, deckName } from '/ui.js';
 import { pictureControls } from '/controls.js';
 import { motion } from '/motion.js';
+import { stageOf } from '/stage.js';
 
 // How often the page asks what the deck shows now. That costs the server next to
 // nothing to answer: the folders are looked through once a minute, and when something of
@@ -32,10 +33,27 @@ let version = null;
 let moves = null;
 // Whether the picture that shows is held.
 let paused = false;
-// How the pictures are put on the screen (whole, or so that they fill it) and moved while
-// they show (the Ken Burns effect: see motion.js), as the server said it last; null until
-// it has said.
+// How the pictures are put on the screen (in a space of which size; whole, or so that
+// they fill it) and moved while they show (the Ken Burns effect: see motion.js), as the
+// server said it last; null until it has said.
 let moving = null;
+// The stage: the space the pictures are put in (stage.js). It is the window, until the
+// deck has a target resolution: then it has that many pixels, and is shown in the middle
+// of the window, as large as fits there whole.
+const stage = $('stage');
+const stageNow = () => stageOf(moving === null ? null : moving.targetResolution, { width: innerWidth, height: innerHeight });
+// Makes the stage what it is to be now: when the server has said the resolution, and
+// when the window is another size. (Without a target resolution it is the window by its
+// style alone.)
+function setStage() {
+  const target = moving !== null && moving.targetResolution !== null;
+  const { width, height, scale } = stageNow();
+  stage.classList.toggle('target', target);
+  stage.style.width = target ? `${width}px` : '';
+  stage.style.height = target ? `${height}px` : '';
+  stage.style.transform = target ? `translate(-50%, -50%) scale(${scale})` : '';
+}
+addEventListener('resize', setStage);
 // The controls of the pictures, on the page: the one before, pause, the next.
 const controls = pictureControls({ keys: true });
 $('controls').prepend(...controls.all);
@@ -49,13 +67,13 @@ const movements = new Map();
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 // What is set of that, as one text: the same text is the same movement.
-const movingOf = ({ fillScreen, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond }) => JSON.stringify([fillScreen, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond]);
+const movingOf = ({ targetResolution, fillScreen, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond }) => JSON.stringify([targetResolution, fillScreen, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond]);
 
 // Sets the picture in `layer` moving, as is set for the deck: larger than it is put on
-// the screen standing still, and across the window and back, for as long as it shows.
+// the screen standing still, and across the stage and back, for as long as it shows.
 function move(layer) {
   // (What moved in this layer before, a picture that has gone, moves no more, and the
-  // layer is as large as the window again.)
+  // layer is as large as the stage again.)
   for (const movement of movements.get(layer) || []) movement.cancel();
   movements.delete(layer);
   layer.style.transform = '';
@@ -65,7 +83,8 @@ function move(layer) {
     zoomPercent: moving.kenBurnsZoomPercent,
     horizontalPixelsPerSecond: moving.kenBurnsHorizontalPixelsPerSecond,
     verticalPixelsPerSecond: moving.kenBurnsVerticalPixelsPerSecond,
-    window: { width: innerWidth, height: innerHeight },
+    // (The space it is moved in is the stage, and the pixels it goes by are the stage's.)
+    window: stageNow(),
     picture: { width: layer.naturalWidth, height: layer.naturalHeight },
   });
   if (how === null) return;
@@ -75,7 +94,7 @@ function move(layer) {
   const backAndForth = ({ seconds }) => ({ duration: seconds * 1000, iterations: Infinity, direction: 'alternate', easing: 'linear' });
   // Across and up and down are two movements, each with its own time, so each is of a
   // property of its own: "translate" for across, "transform" for up and down. A browser
-  // does the first after the second: both are in pixels of the window.
+  // does the first after the second: both are in pixels of the stage.
   const both = [];
   if (how.across) both.push(layer.animate([{ translate: `${how.across.from}px 0px` }, { translate: `${how.across.to}px 0px` }], backAndForth(how.across)));
   if (how.down) both.push(layer.animate([{ transform: `translateY(${how.down.from}px) ${larger}` }, { transform: `translateY(${how.down.to}px) ${larger}` }], backAndForth(how.down)));
@@ -138,6 +157,7 @@ function follow(said) {
   moves = said.moves;
   const moved = moving === null ? null : movingOf(moving);
   moving = said;
+  setStage();
   // A deck that fills the screen shows a picture as large as the window: cropped to it
   // (what does not fit is cut away) or stretched to it. The page says both of itself, for
   // its style to go by (style.css).
@@ -159,7 +179,8 @@ function follow(said) {
   }
   // The picture that shows is set moving anew, or still, when the effect was switched on
   // or off, or was given another zoom or speed, or when the deck fills the screen now, or
-  // does not any more: that is seen at once, not only with the next picture.
+  // does not any more, or has another target resolution: that is seen at once, not only
+  // with the next picture.
   if (moved !== null && moved !== movingOf(moving) && showing !== null) move(layers[front]);
 }
 

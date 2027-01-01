@@ -13,9 +13,11 @@
 </head>
 <body class="deck">
 <main>
-  <!-- Two pictures, one over the other: the next picture is loaded into the one that does not show, which then shows in the other's place. -->
-  <img class="picture" alt="">
-  <img class="picture" alt="">
+  <!-- The stage: the space the pictures are put in (stage.js). In it, two pictures, one over the other: the next picture is loaded into the one that does not show, which then shows in the other's place. -->
+  <div id="stage" class="stage">
+    <img class="picture" alt="">
+    <img class="picture" alt="">
+  </div>
   <!-- What the page says when there is nothing to show, and where to change that. -->
   <p id="message" class="deck-message" role="status" hidden><span id="message-text"></span> <a href="settings">Open Settings</a></p>
   <!-- Shown while the pointer moves or the screen is touched; left alone, the page is the picture only. Before these two, the script puts the controls of the pictures: the one before, pause, the next (controls.js). -->

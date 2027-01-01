@@ -232,11 +232,22 @@ function showFileTypes({ converters, pictureEndings }) {
   $('copies').textContent = `The copies are kept in ${converters.directory} while Digital Deck runs: at most ${Math.round(converters.maxBytes / (1024 * 1024))} MB of them, those longest unused going first. A tool that is installed while Digital Deck runs is found within a minute: load this page again then.`;
 }
 
-// Display: whether a picture fills the screen, or is shown whole; and whether it is
-// cropped to fill it, or stretched.
-function showDisplay({ fillScreen, crop }) {
+// Display: the resolution of the screen that the deck is made for, where it has one;
+// whether a picture fills the screen, or is shown whole; and whether it is cropped to
+// fill it, or stretched.
+function showDisplay({ targetResolution, fillScreen, crop }) {
+  $('target-width').value = targetResolution === null ? '' : targetResolution.width;
+  $('target-height').value = targetResolution === null ? '' : targetResolution.height;
   $('fill-screen').checked = fillScreen;
   $('crop').checked = crop;
+}
+// What the two fields of the Target Resolution say now, as the setting it is: a width
+// and a height; none where neither is written. (One without the other is not a
+// resolution, which the server says.)
+function targetWritten() {
+  const [width, height] = [$('target-width'), $('target-height')].map((field) => field.value.trim());
+  if (width === '' && height === '') return null;
+  return { width: Number(width), height: Number(height) };
 }
 
 // Timing: how long a picture is shown, in the unit that suits it (600 seconds are shown as
@@ -281,6 +292,8 @@ $('browse').onclick = async () => {
   $('picture-dirs').rows = Math.max(4, foldersWritten().length + 1);
 };
 $('time-unit').append(...UNITS.map(({ name }) => el('option', { value: name, textContent: name })));
+// The Target Resolution is its two numbers: they are edited and saved as one.
+$('target-buttons').replaceWith(editThenSave([$('target-width'), $('target-height')], async () => showDisplay(await change({ targetResolution: targetWritten() }))));
 // All of Timing is changed in one go, and all of it is taken or none.
 $('timing-buttons').replaceWith(editThenSave(['time-amount', 'time-unit', 'ken-burns-zoom', 'ken-burns-horizontal', 'ken-burns-vertical'].map($), async () => showTiming(await change(timingWritten()))));
 // A switch is stored as it is flipped, and says so: `flip` is the switch, `said` where it

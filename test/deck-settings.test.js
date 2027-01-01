@@ -139,6 +139,7 @@ test('the deck is the pictures of all the folders, each with the folder it is in
     pictures: [{ folder: 0, path: 'c.jpg' }, { folder: 1, path: 'a.jpg' }, { folder: 1, path: 'day 2/b.png' }],
     secondsPerPicture: 5,
     shuffle: false,
+    targetResolution: null,
     fillScreen: false,
     crop: true,
     kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0,
@@ -174,6 +175,25 @@ test('a picture stands still while it is shown, until it is given a speed to mov
   assert.deepEqual(written(path), { kenBurnsZoomPercent: 22.5, kenBurnsHorizontalPixelsPerSecond: 12.5, kenBurnsVerticalPixelsPerSecond: 3 });
   const deck = await settings.deck();
   assert.deepEqual([deck.kenBurnsZoomPercent, deck.kenBurnsHorizontalPixelsPerSecond, deck.kenBurnsVerticalPixelsPerSecond], [22.5, 12.5, 3]);
+});
+
+test('a deck has no target resolution until one is set: so many pixels wide and high, whole numbers, both or neither', async () => {
+  const { settings, path } = computer(['home/holiday/a.jpg']);
+  assert.equal((await settings.describe()).targetResolution, null);
+  assert.equal((await settings.deck()).targetResolution, null);
+  const upright = { width: 2160, height: 3840 };
+  assert.deepEqual((await settings.set({ targetResolution: upright })).targetResolution, upright);
+  assert.deepEqual(written(path), { targetResolution: upright });
+  assert.deepEqual((await settings.deck()).targetResolution, upright);
+  assert.deepEqual((await settings.playable()).targetResolution, upright);
+  for (const wrong of [{ width: 2160 }, { height: 3840 }, { width: 0, height: 3840 }, { width: 2160, height: -1 }, { width: 2160.5, height: 3840 }, { width: '2160', height: '3840' }, { width: 2160, height: 16385 }, { width: 2160, height: 3840, deep: 8 }, '2160x3840', [2160, 3840], 2160, true]) {
+    await assert.rejects(settings.set({ targetResolution: wrong }), correctable(/The Target Resolution has to be a width and a height, each a whole number of pixels from 1 to 16384, or neither/), JSON.stringify(wrong));
+  }
+  // What could not be set left it as it was; and it is taken away again.
+  assert.deepEqual((await settings.describe()).targetResolution, upright);
+  assert.equal((await settings.set({ targetResolution: null })).targetResolution, null);
+  assert.deepEqual(written(path), { targetResolution: null });
+  assert.deepEqual((await settings.set({ targetResolution: { width: 1, height: 16384 } })).targetResolution, { width: 1, height: 16384 });
 });
 
 test('a picture is shown whole until the deck is set to fill the screen: that is switched on, and off again', async () => {
@@ -214,7 +234,7 @@ test('the Ken Burns effect is on until it is switched off; switched off, and on 
   assert.equal((await settings.set({ kenBurns: false })).kenBurns, false);
   assert.deepEqual(written(path), { ...numbers, kenBurns: false });
   const { pictures, ...how } = await settings.deck();
-  assert.deepEqual(how, { secondsPerPicture: 10, shuffle: true, fillScreen: false, crop: true, kenBurns: false, ...numbers });
+  assert.deepEqual(how, { secondsPerPicture: 10, shuffle: true, targetResolution: null, fillScreen: false, crop: true, kenBurns: false, ...numbers });
   assert.equal((await settings.set({ kenBurns: true })).kenBurns, true);
   assert.deepEqual(written(path), { ...numbers, kenBurns: true });
   for (const value of ['on', 1, null]) await assert.rejects(settings.set({ kenBurns: value }), correctable(/kenBurns has to be true or false/), String(value));

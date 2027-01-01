@@ -23,6 +23,14 @@ const SETTINGS = {
     fits: (value) => Array.isArray(value) && value.every((each) => typeof each === 'string' && each.trim() !== ''),
     form: 'The picture folders have to be a list of folders, each written out',
   },
+  // The resolution of the screen that the deck is made for: so many pixels wide and high.
+  // The pictures are put in a space of that size, which a screen shows as large as fits
+  // its window (see public/stage.js). None until it is set: the space is then the window.
+  targetResolution: {
+    unset: null,
+    fits: (value) => value === null || (typeof value === 'object' && !Array.isArray(value) && Object.keys(value).sort().join() === 'height,width' && [value.width, value.height].every((pixels) => Number.isInteger(pixels) && pixels >= 1 && pixels <= 16384)),
+    form: 'The Target Resolution has to be a width and a height, each a whole number of pixels from 1 to 16384, or neither',
+  },
   // How a picture is put on the screen (see public/style.css and public/motion.js).
   // Whole, with the screen dark where the picture does not reach, until this is switched
   // on: then as large as the screen, with no dark beside it.
