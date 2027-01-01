@@ -193,7 +193,8 @@ test('a deck has no target resolution until one is set: so many pixels wide and 
   // What could not be set left it as it was; and it is taken away again.
   assert.deepEqual((await settings.describe()).targetResolution, upright);
   assert.equal((await settings.set({ targetResolution: null })).targetResolution, null);
-  assert.deepEqual(written(path), { targetResolution: null });
+  // (Side-by-side, which takes a target resolution, is switched off with it.)
+  assert.deepEqual(written(path), { targetResolution: null, sideBySide: false });
   assert.deepEqual((await settings.set({ targetResolution: { width: 1, height: 16384 } })).targetResolution, { width: 1, height: 16384 });
 });
 
@@ -224,11 +225,44 @@ test('a deck shows its pictures one by one until it is set to put two side by si
   const { settings, path } = computer(['home/holiday/a.jpg']);
   assert.equal((await settings.describe()).sideBySide, false);
   assert.equal((await settings.deck()).sideBySide, false);
+  const upright = { width: 2160, height: 3840 };
+  await settings.set({ targetResolution: upright });
   assert.equal((await settings.set({ sideBySide: true })).sideBySide, true);
-  assert.deepEqual(written(path), { sideBySide: true });
+  assert.deepEqual(written(path), { targetResolution: upright, sideBySide: true });
   assert.equal((await settings.playable()).sideBySide, true);
   assert.equal((await settings.set({ sideBySide: false })).sideBySide, false);
   for (const value of ['on', 1, null]) await assert.rejects(settings.set({ sideBySide: value }), correctable(/sideBySide has to be true or false/), String(value));
+});
+
+test('Side-by-side takes a target resolution: it is switched on only where the deck has one, and a deck whose target resolution is taken away has it switched off with that', async () => {
+  const { settings, path } = computer(['home/holiday/a.jpg']);
+  const upright = { width: 2160, height: 3840 };
+  await assert.rejects(settings.set({ sideBySide: true }), correctable(/Side-by-side takes a Target Resolution: set that first/));
+  assert.equal((await settings.describe()).sideBySide, false);
+  // With one, also one that is set with it.
+  assert.equal((await settings.set({ targetResolution: upright, sideBySide: true })).sideBySide, true);
+  // Another resolution leaves it as it is.
+  assert.equal((await settings.set({ targetResolution: { width: 3840, height: 2160 } })).sideBySide, true);
+  // The target resolution is taken away: Side-by-side is off with it, and stays off when a deck is given one again.
+  const erased = await settings.set({ targetResolution: null });
+  assert.deepEqual([erased.targetResolution, erased.sideBySide], [null, false]);
+  assert.deepEqual(written(path), { targetResolution: null, sideBySide: false });
+  assert.equal((await settings.set({ targetResolution: upright })).sideBySide, false);
+  // Switched on, and the target resolution taken away, in one: that cannot be, and nothing of it is taken.
+  await settings.set({ sideBySide: true });
+  await assert.rejects(settings.set({ targetResolution: null, sideBySide: true }), correctable(/Side-by-side takes a Target Resolution/));
+  assert.deepEqual([(await settings.describe()).targetResolution, (await settings.describe()).sideBySide], [upright, true]);
+  // Taken away again where it is not set: off all the same.
+  await settings.set({ targetResolution: null });
+  assert.equal((await settings.set({ targetResolution: null })).sideBySide, false);
+});
+
+test('a deck that has Side-by-side on and no target resolution, as a settings file from before that could not be may hold it, shows its pictures one by one; it is switched off as any other', async () => {
+  const { settings, path } = computer(['home/holiday/a.jpg']);
+  writeFileSync(path, JSON.stringify({ sideBySide: true }));
+  assert.deepEqual([(await settings.describe()).sideBySide, (await settings.describe()).targetResolution], [true, null]);
+  assert.equal((await settings.set({ sideBySide: false })).sideBySide, false);
+  assert.deepEqual(written(path), { sideBySide: false });
 });
 
 test('a picture is shown whole until the deck may fill the screen, which is switched on and off again; it may have a maximum, of a hundred, and has none until one is set', async () => {

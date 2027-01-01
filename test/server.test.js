@@ -865,8 +865,9 @@ test('behind Show Border is the switch Side-by-side: stored as it is flipped, an
   const script = (await get('/settings.js'))[2];
   assert.match(script, /storedAsFlipped\(\$\('side-by-side'\), \$\('side-by-side-said'\), 'sideBySide'\);/);
   assert.match(script, /\$\('side-by-side'\)\.checked = sideBySide;/);
-  // Two pictures are put on the screen of the target resolution: without one there is nothing to switch on.
-  assert.match(script, /\$\('side-by-side'\)\.disabled = targetResolution === null;/);
+  // Two pictures are put on the screen of the target resolution: without one there is nothing to switch on. (One that is on
+  // all the same, as a settings file from before that could not be may have it, is switched off as any other.)
+  assert.match(script, /\$\('side-by-side'\)\.disabled = targetResolution === null && !sideBySide;/);
   // Three pairs of photos on a screen of 2160 x 3840, each with how long the two are together, and what comes of it.
   const rows = [...display.matchAll(/<tr><td>([^<]*)<\/td><td>([^<]*)<\/td><td>([^<]*)<\/td><\/tr>/g)].map(([, ...cells]) => cells);
   assert.deepEqual(rows, [
@@ -876,9 +877,10 @@ test('behind Show Border is the switch Side-by-side: stored as it is flipped, an
   ]);
   // It is a setting of the deck, off until it is switched on.
   assert.equal((await getJson('/personal/api/settings'))[1].sideBySide, false);
-  assert.equal((await put('/personal/api/settings', { sideBySide: true }))[1].sideBySide, true);
+  assert.equal((await put('/personal/api/settings', { targetResolution: { width: 2160, height: 3840 }, sideBySide: true }))[1].sideBySide, true);
   assert.equal((await put('/personal/api/settings', { sideBySide: 'yes' }))[0], 400);
-  assert.equal((await put('/personal/api/settings', { sideBySide: false }))[1].sideBySide, false);
+  // The target resolution taken away, as Save does with its two numbers erased: the switch is off, as the page is told with what was saved.
+  assert.deepEqual((({ targetResolution, sideBySide }) => [targetResolution, sideBySide])((await put('/personal/api/settings', { targetResolution: null }))[1]), [null, false]);
   // Under Order, both of two that are on screen are outlined, and fill as their time runs out.
   assert.match(script, /for \(const square of \$\('round-map'\)\.querySelectorAll\('\.square\.now'\)\)/);
 });
@@ -1182,8 +1184,13 @@ test('a deck that is set to put two pictures side by side, and has a target reso
   // Switched off, the first of the two is on screen by itself; and so it is without a target resolution.
   await put('/sides/api/settings', { sideBySide: false });
   assert.deepEqual([(await getJson('/sides/api/playing'))[1].picture, (await getJson('/sides/api/playing'))[1].pair], [at('p2'), null]);
-  await put('/sides/api/settings', { sideBySide: true, targetResolution: null });
+  // The target resolution taken away: Side-by-side is off with it, and is not switched on without one.
+  await put('/sides/api/settings', { sideBySide: true });
+  const [, erased] = await put('/sides/api/settings', { targetResolution: null });
+  assert.deepEqual([erased.targetResolution, erased.sideBySide], [null, false]);
   assert.equal((await getJson('/sides/api/playing'))[1].pair, null);
+  const [refused, { error }] = await put('/sides/api/settings', { sideBySide: true });
+  assert.deepEqual([refused, /Side-by-side takes a Target Resolution: set that first/.test(error)], [400, true]);
   await send('DELETE', '/api/decks', { name: 'sides' });
   // The page of a deck shows what the server says is on screen: the picture, and the one beside it where there is one. The two are
   // loaded together, and come on screen together; what shows is known by both.

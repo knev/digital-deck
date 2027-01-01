@@ -49,7 +49,9 @@ const SETTINGS = {
   },
   // Whether two pictures are put on the screen side by side: a picture that leaves the
   // screen dark is given a second one there, where one fits (see pairing.js). It takes
-  // a target resolution: the screen that the two are put on is the space of that.
+  // a target resolution: the screen that the two are put on is the space of that. So it
+  // is switched on only where the deck has one, and off with a target resolution that
+  // is taken away (see `set`).
   sideBySide: {
     unset: false,
     fits: (value) => typeof value === 'boolean',
@@ -314,7 +316,15 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
       if (!Object.hasOwn(SETTINGS, name)) invalid(`${name} is not a setting`);
       if (!SETTINGS[name].fits(value)) invalid(SETTINGS[name].form);
     }
-    settings.change(Object.hasOwn(input, 'pictureDirs') ? { ...input, pictureDirs: await checkedFolders(input.pictureDirs) } : input);
+    // Side-by-side takes a target resolution: it is not switched on without one, and a
+    // deck whose target resolution is taken away has it switched off with that.
+    const change = { ...input };
+    const target = Object.hasOwn(input, 'targetResolution') ? input.targetResolution : stored().targetResolution;
+    if (target === null) {
+      if (input.sideBySide === true) invalid('Side-by-side takes a Target Resolution: set that first');
+      if (Object.hasOwn(input, 'targetResolution')) change.sideBySide = false;
+    }
+    settings.change(Object.hasOwn(change, 'pictureDirs') ? { ...change, pictureDirs: await checkedFolders(change.pictureDirs) } : change);
     return describe();
   }
 

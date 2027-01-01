@@ -259,9 +259,11 @@ function showDisplay({ targetResolution, showBorder, sideBySide, fillScreen, fil
   $('target-height').value = targetResolution === null ? '' : targetResolution.height;
   $('show-border').checked = showBorder;
   // (Two pictures are put side by side on the screen of the target resolution: without
-  // one there is nothing to switch on.)
+  // one there is nothing to switch on, and the server switches it off with a target
+  // resolution that is taken away. One that is on all the same, as a settings file from
+  // before that may have it, can be switched off as any other.)
   $('side-by-side').checked = sideBySide;
-  $('side-by-side').disabled = targetResolution === null;
+  $('side-by-side').disabled = targetResolution === null && !sideBySide;
   $('fill-screen').checked = fillScreen;
   $('fill-screen-max').value = fillScreenMaxPercent ?? '';
   $('crop').checked = crop;
