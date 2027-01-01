@@ -215,10 +215,27 @@ export const deckAddress = (name) => el('a', { className: 'path', href: `/${name
 
 // The way to what is not of one deck.
 const APP = ['Digital Deck', [['Decks', '/']]];
+// What the browser keeps of the menu, under this name: 'hidden' once the person has put
+// it away, 'shown' once they have brought it back; nothing until they did either. It is
+// of the browser, not of a deck: so on every page of Digital Deck, and the next time.
+const MENU_KEPT = 'digital-deck.menu';
+// Where the browser keeps things for the pages; null in a browser that is set to keep
+// nothing for a page, which says so with an error when it is asked. The menu is then as
+// it is made, and the button still puts it away, on the page it is pressed on.
+const keeping = () => {
+  try {
+    return localStorage;
+  } catch (error) {
+    if (error.name !== 'SecurityError') throw error;
+    return null;
+  }
+};
 
-// Puts the navigation left of <main>: on a page of a deck, that deck's pages by its name,
-// and under them the way to the decks. `deck` is the deck that the page is of, where that
-// is not what its address says: none, on the page for an address with nothing at it.
+// Puts the menu left of <main>: on a page of a deck, that deck's pages by its name, and
+// under them the way to the decks. `deck` is the deck that the page is of, where that is
+// not what its address says: none, on the page for an address with nothing at it. And
+// puts a button first in the head of the page, which puts the menu away and brings it
+// back: put away, what is beside it has the whole width.
 export function mountShell({ deck = deckName() } = {}) {
   const nav = deck === null ? [APP] : [[deck, [['Pictures', `/${deck}/`], ['Settings', `/${deck}/settings`]]], APP];
   const menu = el('nav', { className: 'sidebar' }, nav.flatMap(([group, links]) => [
@@ -231,5 +248,24 @@ export function mountShell({ deck = deckName() } = {}) {
     }),
   ]));
   menu.setAttribute('aria-label', 'Main');
+  menu.id = 'menu';
+  const kept = keeping()?.getItem(MENU_KEPT) ?? null;
+  if (![null, 'shown', 'hidden'].includes(kept)) throw new Error(`What this browser keeps of the menu (${MENU_KEPT}) is neither "shown" nor "hidden": ${kept}`);
+  const toggle = el('button', { type: 'button', className: 'menu-toggle', title: 'Menu' });
+  toggle.setAttribute('aria-label', 'Menu');
+  toggle.setAttribute('aria-controls', menu.id);
+  // The page says of itself whether the menu is put away, for its style to go by
+  // (style.css), and the button says it to who cannot see it.
+  const put = (hidden) => {
+    document.body.classList.toggle('menu-hidden', hidden);
+    toggle.setAttribute('aria-expanded', String(!hidden));
+  };
+  toggle.onclick = () => {
+    const hidden = !document.body.classList.contains('menu-hidden');
+    keeping()?.setItem(MENU_KEPT, hidden ? 'hidden' : 'shown');
+    put(hidden);
+  };
+  put(kept === 'hidden');
   document.querySelector('main').before(menu);
+  document.querySelector('.page-head').prepend(toggle);
 }

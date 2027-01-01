@@ -11,9 +11,14 @@ button { cursor: pointer; }
 .muted { color: var(--muted); font-size: 14px; }
 .small { font-size: 12px; }
 
-/* ---- Settings: the navigation at the left, the settings beside it ---- */
-.sidebar { flex: 1 1 214px; max-width: 100%; background: #fff; border-right: 1px solid var(--line); padding: 16px 16px 24px 11px; display: flex; flex-direction: column; gap: 6px; }
-.nav-group { font-size: 13px; font-weight: 500; color: var(--accent); padding: 14px 4px 6px; }
+/* ---- Settings: the menu at the left, the settings beside it ---- */
+/* The menu is no wider than the few short names in it need. Where a window has no room
+   for it beside the settings, it is over them, as wide as the window. It can be put away
+   (the button in the head of the page, see ui.js): the page then says so of itself. */
+.sidebar { flex: 1 1 150px; max-width: 100%; background: #fff; border-right: 1px solid var(--line); padding: 16px 16px 24px 11px; display: flex; flex-direction: column; gap: 6px; }
+body.menu-hidden .sidebar { display: none; }
+/* (A long name of a deck goes over more lines: it does not reach out of the menu.) */
+.nav-group { font-size: 13px; font-weight: 500; color: var(--accent); padding: 14px 4px 6px; overflow-wrap: anywhere; }
 .nav-group:first-child { padding-top: 4px; }
 /* The name of the deck that the pages are of, in small capitals (a little larger, as they are small). */
 .nav-group.deck-name { font-variant-caps: small-caps; font-size: 16px; letter-spacing: .03em; }
@@ -29,7 +34,13 @@ h2 { margin: 0 0 4px; font-size: 20px; font-weight: 500; }
    of the decks, on a Settings page, and on the page for an address at which there is
    nothing. (The page of a deck is its pictures alone.) */
 .page-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 16px 16px 24px; }
-.page-head h1 { min-width: 0; }
+.page-head h1 { flex: 1 1 auto; min-width: 0; }
+/* The button that puts the menu away and brings it back, before the title: three lines,
+   as such a button is drawn. (Large enough for a finger.) */
+.menu-toggle { flex: none; align-self: center; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: -4px -4px -4px -8px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
+.menu-toggle::before { content: ''; width: 18px; height: 2px; border-radius: 1px; background: currentColor; box-shadow: 0 -6px 0 currentColor, 0 6px 0 currentColor; }
+.menu-toggle:hover { color: var(--accent); background: #e9e7e4; }
+.menu-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .page-head .version { flex: none; margin: 0; }
 /* A heading that stays on one line: what does not fit is cut off, with … */
 h1.one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

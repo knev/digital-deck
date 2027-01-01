@@ -612,8 +612,11 @@ test('DELETE /:deck/api/pin takes the PIN away, with the PIN: the deck is open t
 test('the pages ask for the PIN where their deck is locked, and go on by themselves once it is unlocked: there, or on another device', async () => {
   const script = (await get('/ui.js'))[2];
   assert.match(script, /fetch\('api\/unlock', \{ method: 'POST'/);
-  // A page shows nothing with what it asks, and keeps nothing: the deck is unlocked for everyone, or it is not.
-  assert.doesNotMatch(script, /x-deck-key|sessionStorage|localStorage|holdKey|dropKey/);
+  // A page shows nothing with what it asks, and keeps nothing of the PIN: the deck is unlocked for everyone, or it is not.
+  // (The one thing a browser keeps for the pages is whether the menu is put away, which is of the browser.)
+  assert.doesNotMatch(script, /x-deck-key|sessionStorage|holdKey|dropKey/);
+  assert.equal(script.split('localStorage').length, 2);
+  assert.deepEqual([...script.matchAll(/keeping\(\)\?\.\w+\((\w+)/g)].map(([, name]) => name), ['MENU_KEPT', 'MENU_KEPT']);
   for (const page of ['/settings.js', '/deck.js', '/view.js', '/decks.js']) assert.doesNotMatch((await get(page))[2], /holdKey|dropKey|sessionStorage|rel: 'opener'/, page);
   assert.doesNotMatch(script, /rel: 'opener'/);
   // While it asks for the PIN, the page asks how the deck stands, again and again: unlocked elsewhere, the question goes and the page goes on.
@@ -755,6 +758,34 @@ test('the page for an address with nothing at it says what is not there in its h
   const page = await (await fetch(`${base}/settings`, { headers: { accept: 'text/html' } })).text();
   assert.match(page, /<h1 id="what" class="one-line">/);
   assert.match((await get('/style.css'))[2], /h1\.one-line \{[^}]*white-space: nowrap/);
+});
+
+test('the menu is no wider than what is in it needs, and can be put away: a button at the start of the head of a page hides it and brings it back, and the browser keeps which', async () => {
+  const [script, style] = [(await get('/ui.js'))[2], (await get('/style.css'))[2]];
+  // Narrow: the names of the pages are short. (A long name of a deck goes over more lines.)
+  assert.match(style, /\.sidebar \{ flex: 1 1 150px;/);
+  assert.match(style, /\.nav-group \{[^}]*overflow-wrap: anywhere;/);
+  // The button is made with the menu, for the three pages that have one, and put first in the head of the page.
+  assert.match(script, /const toggle = el\('button', \{ type: 'button', className: 'menu-toggle', title: 'Menu' \}\);/);
+  assert.match(script, /document\.querySelector\('\.page-head'\)\.prepend\(toggle\);/);
+  // It says what it is of, and whether that shows, to who cannot see it.
+  assert.match(script, /toggle\.setAttribute\('aria-controls', menu\.id\);/);
+  assert.match(script, /toggle\.setAttribute\('aria-expanded', String\(!hidden\)\);/);
+  // The page says of itself that the menu is put away, and its style takes it away: what is beside it then has the whole width.
+  assert.match(script, /document\.body\.classList\.toggle\('menu-hidden', hidden\);/);
+  assert.match(style, /body\.menu-hidden \.sidebar \{ display: none; \}/);
+  // What the person chose is kept by the browser, for every page of Digital Deck and for the next time. What is kept
+  // and cannot be that is an error: it is not made do with.
+  assert.match(script, /const MENU_KEPT = 'digital-deck\.menu';/);
+  assert.match(script, /keeping\(\)\?\.setItem\(MENU_KEPT, hidden \? 'hidden' : 'shown'\);/);
+  assert.match(script, /const kept = keeping\(\)\?\.getItem\(MENU_KEPT\) \?\? null;/);
+  // A browser that is set to keep nothing for a page says so with an error, when it is asked for what it keeps: the
+  // menu is then as it is made, and the button still puts it away, on the page it is pressed on. Any other error is one.
+  assert.match(script, /const keeping = \(\) => \{\s*try \{\s*return localStorage;\s*\} catch \(error\) \{\s*if \(error\.name !== 'SecurityError'\) throw error;\s*return null;\s*\}\s*\};/);
+  assert.match(script, /if \(!\[null, 'shown', 'hidden'\]\.includes\(kept\)\) throw new Error\(/);
+  // The title stays beside the button, and the version in the corner.
+  assert.match(style, /\.page-head h1 \{ flex: 1 1 auto; min-width: 0; \}/);
+  assert.match(style, /\.menu-toggle \{[^}]*align-self: center;/);
 });
 
 test('in the menu of a deck\'s pages the name of the deck is in small capitals', async () => {
