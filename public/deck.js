@@ -128,8 +128,11 @@ function put({ places, pictures }) {
     const at = laid[index];
     place.hidden = at === undefined;
     if (at === undefined) return;
-    for (const [side, part] of Object.entries(at)) place.style[side] = `${part * 100}%`;
+    for (const side of ['left', 'top', 'width', 'height']) place.style[side] = `${at[side] * 100}%`;
     const picture = pictures[index];
+    // (Where the picture is in its place: in the middle of it, or, of two whole ones,
+    // nearer to the other.)
+    picture.style.objectPosition = pair !== null && pair.along === 'down' ? `50% ${at.position * 100}%` : `${at.position * 100}% 50%`;
     picture.dataset.fit = pair === null ? fitOf(moving, stage, { width: picture.naturalWidth, height: picture.naturalHeight }) : pair.fit;
     const room = { width: stage.width * at.width, height: stage.height * at.height };
     move(picture, room);

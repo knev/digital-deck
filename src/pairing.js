@@ -27,8 +27,8 @@ export const fillsAlone = (how, stage, picture) => fitOf(how, stage, picture) !=
 //   the screen and what is left is within that maximum; or crop them to it ('cropped':
 //   both are made larger, and lose as much of their sides), where it may crop and what
 //   is left is within that maximum. Otherwise they are 'whole': their shares are less
-//   than the whole of the stage, and each has half of what is left around it (see
-//   public/stage.js).
+//   than the whole of the stage, and what is left is dark in three parts of one size,
+//   before the first, between the two and after the second (see public/stage.js).
 // - Together they are longer than the stage (`overflow`): they are a pair only where the
 //   deck may crop and what is too much is within its maximum. Both lose as much of their
 //   length then. A picture is never made smaller to make room for a second.

@@ -1177,6 +1177,9 @@ test('a deck that is set to put two pictures side by side, and has a target reso
   assert.match(script, /if \(shownOf\(said\) !== wanted\) \{\s*wanted = shownOf\(said\);/);
   // Where each is put is the server's to say; the page makes the places of it (stage.js).
   assert.match(script, /const laid = placesOf\(pair\);/);
+  // A picture is where its place says it is: in the middle of it, or, of two whole ones, nearer to the other, so that what is dark is in three parts of one size.
+  assert.match(script, /picture\.style\.objectPosition = pair !== null && pair\.along === 'down' \? `50% \$\{at\.position \* 100\}%` : `\$\{at\.position \* 100\}% 50%`;/);
+  assert.match(script, /for \(const side of \['left', 'top', 'width', 'height'\]\) place\.style\[side\] = `\$\{at\[side\] \* 100\}%`;/);
 });
 
 test('what is no control answers 400, with the controls there are', async () => {

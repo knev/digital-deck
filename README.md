@@ -170,7 +170,7 @@ A picture whose shape is not the screen's leaves some of the screen dark. A deck
 
 | The two together | What happens |
 |---|---|
-| no longer than the screen: they fit, and some of the screen is left dark | The deck may fill the screen, and what is left is within that maximum: both are stretched, by as much. Otherwise the deck may crop, and what is left is within that maximum: both are made larger, and lose as much of their sides. Otherwise both are whole, and each has half of what is left: a picture is in the middle of its part of the screen, with as much dark on its one side as on its other. |
+| no longer than the screen: they fit, and some of the screen is left dark | The deck may fill the screen, and what is left is within that maximum: both are stretched, by as much. Otherwise the deck may crop, and what is left is within that maximum: both are made larger, and lose as much of their sides. Otherwise both are whole, and what is left of the screen is dark in three parts of one size: before the first, between the two, and after the second. |
 | longer than the screen | The deck may crop, and what is too much is within that maximum: both lose as much of their length. Otherwise they are no pair. |
 
 A picture is never made smaller to make room for a second one. On a screen of 2160 x 3840, with photos of 4 by 3:
