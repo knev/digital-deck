@@ -9,11 +9,11 @@ import { ValidationError } from '../src/validation.js';
 import { folderOfTools } from './fake-tools.js';
 
 // A computer with some pictures and a settings file that is not there yet (or holds `settings`).
-function computer({ files = [], settings = null, root = null, path = null, keepEveryMs = undefined } = {}) {
+function computer({ files = [], settings = null, root = null, path = null, keepEveryMs = undefined, now = undefined } = {}) {
   // (A computer that is given is one that was made before: Digital Deck, started anew.)
   if (root !== null) {
     const again = openConverters({ searchPath: folderOfTools(), directory: join(root, 'copies') });
-    return { root, path, decks: openDecks({ path, baseDir: root, homeDir: root, env: {}, converters: again, refusalMs: 50, keepEveryMs }) };
+    return { root, path, decks: openDecks({ path, baseDir: root, homeDir: root, env: {}, converters: again, refusalMs: 50, keepEveryMs, now }) };
   }
   root = realpathSync(mkdtempSync(join(tmpdir(), 'deck-decks-')));
   mkdirSync(join(root, 'copies'));
@@ -25,7 +25,7 @@ function computer({ files = [], settings = null, root = null, path = null, keepE
   if (settings !== null) writeFileSync(path, JSON.stringify(settings));
   const converters = openConverters({ searchPath: folderOfTools(), directory: join(root, 'copies') });
   // (A wrong PIN is answered after a twentieth of a second here, not a whole one.)
-  return { root, path, decks: openDecks({ path, baseDir: root, homeDir: root, env: {}, converters, refusalMs: 50, keepEveryMs }) };
+  return { root, path, decks: openDecks({ path, baseDir: root, homeDir: root, env: {}, converters, refusalMs: 50, keepEveryMs, now }) };
 }
 const written = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const correctable = (what) => (error) => error instanceof ValidationError && what.test(error.message);
@@ -45,7 +45,7 @@ test('a deck that is added is there by its name, with settings as they are until
   assert.deepEqual(written(path), { decks: { personal: {} } });
   const { name, settings } = decks.get('personal');
   assert.equal(name, 'personal');
-  assert.deepEqual(await settings.deck(), { pictures: [], secondsPerPicture: 10, shuffle: true, targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
+  assert.deepEqual(await settings.deck(), { pictures: [], secondsPerPicture: 10, shuffle: true, lockAfterSeconds: null, targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
 });
 
 test('each deck has settings of its own, kept under its name', async () => {
@@ -58,8 +58,8 @@ test('each deck has settings of its own, kept under its name', async () => {
     personal: { pictureDirs: ['holiday'], secondsPerPicture: 30 },
     work: { pictureDirs: ['office'], shuffle: false },
   } });
-  assert.deepEqual(await decks.get('personal').settings.deck(), { pictures: [{ folder: 0, path: 'a.jpg' }], secondsPerPicture: 30, shuffle: true, targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
-  assert.deepEqual(await decks.get('work').settings.deck(), { pictures: [{ folder: 0, path: 'b.jpg' }], secondsPerPicture: 10, shuffle: false, targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
+  assert.deepEqual(await decks.get('personal').settings.deck(), { pictures: [{ folder: 0, path: 'a.jpg' }], secondsPerPicture: 30, shuffle: true, lockAfterSeconds: null, targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
+  assert.deepEqual(await decks.get('work').settings.deck(), { pictures: [{ folder: 0, path: 'b.jpg' }], secondsPerPicture: 10, shuffle: false, lockAfterSeconds: null, targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
 });
 
 test('what is excluded is kept in the picture folder, not with a deck: it is excluded in every deck that shows the folder, and included again in all of them', async () => {
@@ -302,10 +302,11 @@ test('the settings of every deck are looked over at once: what cannot be a setti
 
 // A computer with two decks: personal shows holiday with the folders in it, work shows office.
 async function twoDecks(settings = null) {
-  // (What is given may be how often what the decks have shown is kept, in the place of settings.)
+  // (What is given may be how often what the decks have shown is kept, or what tells the time, in the place of settings.)
   const keepEveryMs = settings?.keepEveryMs;
-  if (keepEveryMs !== undefined) settings = null;
-  const made = computer({ files: ['holiday/a.jpg', 'holiday/day 2/b.jpg', 'office/c.jpg', 'elsewhere/d.jpg'], settings, keepEveryMs });
+  const now = settings?.now;
+  if (keepEveryMs !== undefined || now !== undefined) settings = null;
+  const made = computer({ files: ['holiday/a.jpg', 'holiday/day 2/b.jpg', 'office/c.jpg', 'elsewhere/d.jpg'], settings, keepEveryMs, now });
   if (settings === null) {
     made.decks.add('personal');
     made.decks.add('work');
@@ -315,74 +316,120 @@ async function twoDecks(settings = null) {
   return made;
 }
 
-test('a deck has no PIN until one is set: it opens to everyone', async () => {
+test('a deck has no PIN until one is set: it is open to everyone, and there is nothing to lock or to unlock', async () => {
   const { decks } = await twoDecks();
-  assert.deepEqual([decks.locked('personal'), decks.opens('personal', undefined), decks.opens('personal', 'anything')], [false, true, true]);
+  assert.deepEqual(decks.lockState('personal'), { hasPin: false, locked: false, left: null });
+  assert.deepEqual([decks.hasPin('personal'), decks.locked('personal')], [false, false]);
+  assert.throws(() => decks.lock('personal'), correctable(/personal has no PIN/));
+  await assert.rejects(decks.unlock('personal', '4711'), correctable(/personal has no PIN/));
 });
 
-test('a PIN that is set is kept with its deck, and the deck then opens with its key alone', async () => {
+test('a PIN that is set is kept with its deck; the deck is open then, to everyone, until it is locked: locked, it is so for everyone', async () => {
   const { decks, path } = await twoDecks();
-  const key = decks.setPin('personal', '4711');
+  await decks.setPin('personal', '4711');
   assert.equal(written(path).decks.personal.pin, '4711');
-  assert.match(written(path).secret, /^[\w-]{43}$/);
-  assert.deepEqual([decks.locked('personal'), decks.locked('work')], [true, false]);
-  assert.equal(decks.opens('personal', key), true);
-  for (const given of [undefined, null, '', '4711', `${key}x`]) assert.equal(decks.opens('personal', given), false, String(given));
+  assert.deepEqual(decks.lockState('personal'), { hasPin: true, locked: false, left: null });
+  decks.lock('personal');
+  assert.deepEqual(decks.lockState('personal'), { hasPin: true, locked: true, left: null });
+  assert.equal(decks.locked('personal'), true);
   // The other deck is as open as it was.
-  assert.equal(decks.opens('work', undefined), true);
+  assert.deepEqual([decks.hasPin('work'), decks.locked('work')], [false, false]);
+  // Nothing but the PIN is written for it: no window is given anything to show.
+  assert.deepEqual(Object.keys(written(path)), ['decks']);
 });
 
-test('the right PIN gives the key of the deck; a wrong one is refused, after a while', async () => {
+test('the right PIN unlocks the deck, for everyone; a wrong one is refused, after a while, and leaves it locked', async () => {
   const { decks } = await twoDecks();
-  const key = decks.setPin('personal', '4711');
-  assert.equal(await decks.unlock('personal', '4711'), key);
+  await decks.setPin('personal', '4711');
+  decks.lock('personal');
   const started = Date.now();
   for (const pin of ['4712', '471', '', undefined, 4711]) await assert.rejects(decks.unlock('personal', pin), (error) => error instanceof WrongPin && /not the PIN/.test(error.message), String(pin));
   assert.ok(Date.now() - started >= 5 * 45, 'each wrong one waited its turn');
-  await assert.rejects(decks.unlock('work', '4711'), correctable(/work has no PIN/));
+  assert.equal(decks.locked('personal'), true);
+  await decks.unlock('personal', '4711');
+  assert.equal(decks.locked('personal'), false);
+  // One that is unlocked already is unlocked; one that is locked already is locked.
+  await decks.unlock('personal', '4711');
+  assert.equal(decks.locked('personal'), false);
+  decks.lock('personal');
+  decks.lock('personal');
+  assert.equal(decks.locked('personal'), true);
 });
 
-test('another PIN is another key: what was given out before opens nothing', async () => {
-  const { decks } = await twoDecks();
-  const before = decks.setPin('personal', '4711');
-  const after = decks.setPin('personal', '2026');
-  assert.notEqual(after, before);
-  assert.deepEqual([decks.opens('personal', before), decks.opens('personal', after)], [false, true]);
+test('a deck that is unlocked locks by itself when the time that is set for that is up, counted from when it was unlocked; with none set it stays unlocked', async () => {
+  let clock = 1_000_000;
+  const { decks } = await twoDecks({ now: () => clock });
+  await decks.setPin('personal', '4711');
+  const settings = decks.get('personal').settings;
+  assert.equal((await settings.describe()).lockAfterSeconds, null);
+  clock += 400 * 24 * 3600 * 1000;
+  assert.equal(decks.locked('personal'), false);
+  // Eight hours are set: the deck was unlocked long before that.
+  await settings.set({ lockAfterSeconds: 8 * 3600 });
+  assert.equal(decks.locked('personal'), true);
+  await decks.unlock('personal', '4711');
+  assert.deepEqual(decks.lockState('personal'), { hasPin: true, locked: false, left: 8 * 3600 * 1000 });
+  clock += 8 * 3600 * 1000 - 1;
+  assert.deepEqual(decks.lockState('personal'), { hasPin: true, locked: false, left: 1 });
+  clock += 1;
+  assert.deepEqual(decks.lockState('personal'), { hasPin: true, locked: true, left: null });
+  // Unlocked again, it has its time again; and with the time taken away it stays unlocked.
+  await decks.unlock('personal', '4711');
+  assert.equal(decks.lockState('personal').left, 8 * 3600 * 1000);
+  await settings.set({ lockAfterSeconds: null });
+  clock += 10 ** 10;
+  assert.deepEqual(decks.lockState('personal'), { hasPin: true, locked: false, left: null });
 });
 
-test('the keys of all decks are made with one secret, which is made once and kept', async () => {
+test('when Digital Deck is started anew, every deck with a PIN is locked', async () => {
+  const first = await twoDecks();
+  await first.decks.setPin('personal', '4711');
+  assert.equal(first.decks.locked('personal'), false);
+  const again = computer({ root: first.root, path: first.path });
+  assert.deepEqual(again.decks.lockState('personal'), { hasPin: true, locked: true, left: null });
+  assert.equal(again.decks.locked('work'), false);
+});
+
+test('another PIN is set only with the PIN the deck has; the deck stays as open as it was', async () => {
   const { decks, path } = await twoDecks();
-  const personal = decks.setPin('personal', '4711');
-  const { secret } = written(path);
-  const work = decks.setPin('work', '4711');
-  assert.equal(written(path).secret, secret);
-  assert.notEqual(work, personal);
+  await decks.setPin('personal', '4711');
+  for (const current of [undefined, '0000', '2026']) await assert.rejects(decks.setPin('personal', '2026', current), (error) => error instanceof WrongPin, String(current));
+  assert.equal(written(path).decks.personal.pin, '4711');
+  await decks.setPin('personal', '2026', '4711');
+  assert.equal(written(path).decks.personal.pin, '2026');
+  assert.equal(decks.locked('personal'), false);
+  decks.lock('personal');
+  await assert.rejects(decks.unlock('personal', '4711'), (error) => error instanceof WrongPin);
+  await decks.unlock('personal', '2026');
+  assert.equal(decks.locked('personal'), false);
 });
 
 test('a PIN is 4 to 12 digits', async () => {
   const { decks, path } = await twoDecks();
-  for (const pin of ['471', 'abcd', '', 4711, null, undefined]) assert.throws(() => decks.setPin('personal', pin), correctable(/4 to 12 digits/), String(pin));
+  for (const pin of ['471', 'abcd', '', 4711, null, undefined]) await assert.rejects(decks.setPin('personal', pin), correctable(/4 to 12 digits/), String(pin));
   assert.equal(written(path).decks.personal.pin, undefined);
 });
 
-test('a PIN that is taken away leaves the deck open to everyone', async () => {
+test('a PIN is taken away only with the PIN; the deck is open to everyone then', async () => {
   const { decks, path } = await twoDecks();
-  decks.setPin('personal', '4711');
-  decks.removePin('personal');
-  assert.deepEqual([decks.locked('personal'), decks.opens('personal', undefined), Object.hasOwn(written(path).decks.personal, 'pin')], [false, true, false]);
-  assert.throws(() => decks.removePin('personal'), correctable(/personal has no PIN/));
+  await decks.setPin('personal', '4711');
+  for (const current of [undefined, '0000']) await assert.rejects(decks.removePin('personal', current), (error) => error instanceof WrongPin, String(current));
+  assert.equal(written(path).decks.personal.pin, '4711');
+  await decks.removePin('personal', '4711');
+  assert.deepEqual([decks.lockState('personal'), Object.hasOwn(written(path).decks.personal, 'pin')], [{ hasPin: false, locked: false, left: null }, false]);
+  await assert.rejects(decks.removePin('personal', '4711'), correctable(/personal has no PIN/));
 });
 
 test('the settings of a deck do not tell its PIN', async () => {
   const { decks } = await twoDecks();
-  decks.setPin('personal', '4711');
+  await decks.setPin('personal', '4711');
   assert.equal(JSON.stringify(await decks.get('personal').settings.describe()).includes('4711'), false);
   assert.equal(JSON.stringify(await decks.get('personal').settings.deck()).includes('4711'), false);
 });
 
 test('the pictures of a deck with a PIN are shown by that deck alone: no other deck is given a folder that has some of them', async () => {
   const { decks, root } = await twoDecks();
-  decks.setPin('personal', '4711');
+  await decks.setPin('personal', '4711');
   const work = decks.get('work').settings;
   // The folder itself, and one in it.
   for (const folder of ['holiday', 'holiday/**', 'holiday/day 2']) {
@@ -397,7 +444,7 @@ test('the pictures of a deck with a PIN are shown by that deck alone: no other d
 
 test('a deck with a PIN is not given a folder with pictures that another deck shows', async () => {
   const { decks } = await twoDecks();
-  decks.setPin('personal', '4711');
+  await decks.setPin('personal', '4711');
   await assert.rejects(decks.get('personal').settings.set({ pictureDirs: ['holiday/**', 'office'] }), correctable(/pictures that the deck work shows too.*take them out of work first/));
   await decks.get('personal').settings.set({ pictureDirs: ['holiday/**', 'elsewhere'] });
 });
@@ -405,7 +452,7 @@ test('a deck with a PIN is not given a folder with pictures that another deck sh
 test('a deck is not given a PIN while another deck shows some of its pictures', async () => {
   const { decks, path } = await twoDecks();
   await decks.get('work').settings.set({ pictureDirs: ['office', 'holiday/day 2'] });
-  assert.throws(() => decks.setPin('personal', '4711'), correctable(/holiday has pictures that the deck work shows too.*take them out of work first/));
+  await assert.rejects(decks.setPin('personal', '4711'), correctable(/holiday has pictures that the deck work shows too.*take them out of work first/));
   assert.equal(written(path).decks.personal.pin, undefined);
   // Without the PIN two decks may show the same pictures, as before.
   await decks.get('work').settings.set({ pictureDirs: ['office', 'holiday/**'] });
@@ -413,7 +460,7 @@ test('a deck is not given a PIN while another deck shows some of its pictures', 
 
 test('a deck with a PIN is taken away only with its PIN', async () => {
   const { decks } = await twoDecks();
-  decks.setPin('personal', '4711');
+  await decks.setPin('personal', '4711');
   for (const pin of [undefined, '0000']) await assert.rejects(decks.remove('personal', pin), (error) => error instanceof WrongPin);
   assert.deepEqual(decks.names(), ['personal', 'work']);
   await decks.remove('personal', '4711');
@@ -421,14 +468,18 @@ test('a deck with a PIN is taken away only with its PIN', async () => {
   assert.deepEqual(decks.names(), []);
 });
 
-test('a PIN in the file that cannot be one, or one without the secret that keys are made with, is an error', async () => {
-  for (const settings of [{ decks: { personal: { pin: 4711 } }, secret: 's' }, { decks: { personal: { pin: '47' } }, secret: 's' }, { decks: { personal: { pin: '4711' } } }, { decks: { personal: { pin: '4711' } }, secret: 7 }]) {
+test('a PIN in the file that cannot be one is an error; one that can is the PIN of its deck, which is locked when Digital Deck starts', async () => {
+  for (const settings of [{ decks: { personal: { pin: 4711 } } }, { decks: { personal: { pin: '47' } } }]) {
     const { decks } = computer({ settings });
     assert.throws(() => decks.check(), ofTheFile(/personal/), JSON.stringify(settings));
   }
-  const { decks } = computer({ settings: { decks: { personal: { pin: '4711' } }, secret: 'made by hand' } });
+  const { decks } = computer({ settings: { decks: { personal: { pin: '4711' } } } });
   decks.check();
-  assert.equal(decks.locked('personal'), true);
+  assert.deepEqual([decks.hasPin('personal'), decks.locked('personal')], [true, true]);
+  // (What the keys of the windows were made with, while a deck was unlocked window by window, may still be in the file: it is left there, and is not missed.)
+  const before = computer({ settings: { decks: { personal: { pin: '4711' } }, secret: 'as it was made then' } });
+  before.decks.check();
+  assert.equal(before.decks.locked('personal'), true);
 });
 
 // ---- Another name for a deck ----
@@ -442,7 +493,7 @@ test('a deck that is renamed is at its new name with all that was set of it, in 
   assert.deepEqual(decks.names(), ['home', 'work', 'guests']);
   assert.equal(decks.get('personal'), null);
   assert.deepEqual(written(path).decks.home, { pictureDirs: ['holiday/**'], secondsPerPicture: 30 });
-  assert.deepEqual(await decks.get('home').settings.deck(), { pictures: [{ folder: 0, path: 'day 2/b.jpg' }], secondsPerPicture: 30, shuffle: true, targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
+  assert.deepEqual(await decks.get('home').settings.deck(), { pictures: [{ folder: 0, path: 'day 2/b.jpg' }], secondsPerPicture: 30, shuffle: true, lockAfterSeconds: null, targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
   // The other decks are as they were, and what is set from now on is set of the deck at its new name.
   assert.deepEqual(written(path).decks.work, { pictureDirs: ['office'] });
   await decks.get('home').settings.set({ shuffle: false });
@@ -466,16 +517,17 @@ test('the new name has to be one that a deck can have, and that none has', async
   assert.deepEqual(decks.names(), ['personal', 'work']);
 });
 
-test('a deck with a PIN is renamed only with its PIN; it keeps the PIN, and its key is another', async () => {
+test('a deck with a PIN is renamed only with its PIN; it keeps the PIN, and is as open as it was', async () => {
   const { decks, path } = await twoDecks();
-  const key = decks.setPin('personal', '4711');
+  await decks.setPin('personal', '4711');
   for (const pin of [undefined, '0000']) await assert.rejects(decks.rename('personal', 'home', pin), (error) => error instanceof WrongPin);
   assert.deepEqual(decks.names(), ['personal', 'work']);
   await decks.rename('personal', 'home', '4711');
-  assert.deepEqual([decks.names(), written(path).decks.home.pin, decks.locked('home')], [['home', 'work'], '4711', true]);
-  // The name is part of the key: a window that was open on the old name is asked again at the new one.
-  assert.equal(decks.opens('home', key), false);
-  assert.equal(decks.opens('home', await decks.unlock('home', '4711')), true);
+  assert.deepEqual([decks.names(), written(path).decks.home.pin, decks.hasPin('home'), decks.locked('home')], [['home', 'work'], '4711', true, false]);
+  // Locked, it is locked at its new name too: the PIN that renames it does not unlock it.
+  decks.lock('home');
+  await decks.rename('home', 'house', '4711');
+  assert.equal(decks.locked('house'), true);
   // Its pictures are still its own.
-  await assert.rejects(decks.get('work').settings.set({ pictureDirs: ['office', 'holiday'] }), correctable(/the deck home shows, which has a PIN/));
+  await assert.rejects(decks.get('work').settings.set({ pictureDirs: ['office', 'holiday'] }), correctable(/the deck house shows, which has a PIN/));
 });

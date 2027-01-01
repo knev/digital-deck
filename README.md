@@ -119,15 +119,15 @@ A file that holds something that cannot be is an error: Digital Deck does not st
 
 A deck can be given a PIN, on its Settings page, under *PIN*: 4 to 12 digits. The same place changes it and takes it away.
 
-**What a PIN is in front of:** the deck's pictures, its Settings, the list of what its screens showed, and the deck itself: *Rename* and *Remove* on the page of the decks ask for the PIN of a deck that has one. (After a rename the windows that were open on the deck are asked for the PIN again, at the new address: the name is part of the key.) The pages of the deck are open, as they hold nothing of it: they ask for the PIN.
+**What a PIN is in front of:** the deck's pictures, its Settings, the list of what its screens showed, and the deck itself: *Rename* and *Remove* on the page of the decks ask for the PIN of a deck that has one. The pages of the deck are open, as they hold nothing of it: they ask for the PIN.
 
-**When it is asked for:** once in every window that is opened on the deck (a tab is a window here).
+**A deck with a PIN is locked or unlocked, and is so for everyone:** for every page of it, on every device. It is not a window that is unlocked, nor a browser: it is the deck.
 
-- It is not asked for again when the page is loaded anew in that window, when another version of Digital Deck runs, or when Digital Deck is started anew.
-- A window that is closed has forgotten it.
-- A tab that a page opens itself is given what the window holds, the key with it, and is not asked: *Open*, on the Settings page, which shows a picture in a new tab; and the address of a deck on the page of the decks, when the deck was unlocked in that window before. A window that a person opens, by the deck's address, is asked.
-- Another PIN locks every window that was open.
-- A screen that starts by itself needs somebody to give the PIN each time its window is opened.
+- **Locked,** the deck answers nothing that is asked of it, its pictures included. Every page of it asks for the PIN, and shows nothing of the deck meanwhile: a screen that showed a picture shows none, within a second.
+- **The right PIN unlocks it, wherever it is given.** So a screen that has no keyboard and no mouse is unlocked from another device: open the Settings of the deck on a phone, give the PIN there, and the screen goes on by itself within two seconds. (A page that asks for the PIN asks every two seconds whether the deck is still locked.) And a deck that is unlocked on its screen is unlocked on the phone.
+- **It is locked again** by *Lock now* under *PIN* on its Settings page, or by *Lock* on the page of the decks: that takes no PIN, as who can reach the deck may close it. By itself when the time is up that is set under *PIN* (*Locks by itself after*: `lockAfterSeconds`, a whole number of seconds up to 30 days, written in seconds, minutes or hours; none until it is set), counted from when the deck was unlocked. And whenever Digital Deck is started: what is unlocked is remembered for as long as Digital Deck runs, and no longer, so after an update or a power cut a deck with a PIN is locked until somebody gives the PIN.
+- **A deck that is given its first PIN is unlocked,** until it is locked.
+- **The PIN is changed and taken away only with the PIN the deck has** (*Current PIN*, under *PIN*): the deck is open to everyone while it is unlocked, and the lock is not theirs to change. A deck that is renamed is as open at its new name as it was.
 
 **The pictures of a deck with a PIN are shown by that deck alone.** A PIN would be worth nothing if anyone could add a deck without one and give it the same folder. So:
 
@@ -143,8 +143,7 @@ Decks without a PIN may share folders as before.
 
 - it is kept as it is in the settings file (`pin`, under the deck), and crosses the network as it is typed, unless Digital Deck is reached over HTTPS;
 - a wrong PIN is answered after a second, and one after the other, so trying all the PINs of four digits takes hours and not a moment; nothing stops who has those hours;
-- for the right PIN a window is given a *key*, which it shows from then on in place of the PIN. The key is in the address of every picture, as a browser asks for a picture by its address alone: whoever has such an address has the key, until the PIN is another;
-- the keys are made with a `secret` that Digital Deck writes into the settings file when the first PIN is set. It is why an open window stays open across a restart.
+- while a deck is unlocked, it is open to everyone who can reach Digital Deck: that is what has a screen without a keyboard unlocked from a phone. Lock it, or set a time after which it locks by itself, where that is too open.
 
 **A PIN that is forgotten** is taken out of the settings file by hand (the line `"pin"` of the deck): who can write that file has the deck anyway.
 
@@ -153,10 +152,11 @@ Decks without a PIN may share folders as before.
   "decks": {
     "personal": { "pictureDirs": ["~/Pictures/**"], "pin": "4711" },
     "work": { "pictureDirs": ["~/Work/Screens"] }
-  },
-  "secret": "…"
+  }
 }
 ```
+
+(A settings file from before a deck was unlocked for everyone may hold a `"secret"` beside `"decks"`: the keys of the windows were made with it. It is not used any more, and can be taken out.)
 
 ## What a deck has shown
 
@@ -325,8 +325,8 @@ Then Digital Deck is at `http://<the server>:3300/` from the network at home: th
 src/main.js            starts Digital Deck: checks the settings file, then listens
 src/config.js          what the environment says: the settings file, the address, the port
 src/server.js          the page of the decks (/, /api/decks) and, at its name, the pages of each deck and what they ask for (/personal/api/playing, …/controls, …/map, …/deck, …/folders, …/picture, …/settings, …/showing, …/excluded, …/deleted)
-src/decks.js           the decks there are, each kept under its name in the settings file; the PIN of a deck, and whose pictures are whose
-src/pins.js            what a PIN is, the key that the right PIN gives, and the wait before a wrong one is answered
+src/decks.js           the decks there are, each kept under its name in the settings file; the PIN of a deck, whether the deck is locked, and whose pictures are whose
+src/pins.js            what a PIN is, and the wait before a wrong one is answered
 src/playing.js         a deck being played, for all its screens: the picture that is on screen, what was on screen before, how often each came up, and what the controls say
 src/sequence.js        the order the pictures come in: round after round, each picture once in a round
 src/listing.js         what a deck has to play, looked up once a minute and when the deck was changed

@@ -78,7 +78,7 @@ test('a deck that is added on the page of the decks is kept in that file', async
   const settingsPath = join(dir(), 'settings.json');
   const address = await start(settingsPath).up;
   const added = await fetch(`${address}/api/decks`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'work' }) });
-  assert.deepEqual([added.status, await added.json()], [200, { decks: [{ name: 'work', locked: false }] }]);
+  assert.deepEqual([added.status, await added.json()], [200, { decks: [{ name: 'work', hasPin: false, locked: false }] }]);
   assert.deepEqual(JSON.parse(readFileSync(settingsPath, 'utf8')), { decks: { work: {} } });
   assert.equal((await fetch(`${address}/work/`)).status, 200);
 });

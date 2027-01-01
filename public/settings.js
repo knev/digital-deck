@@ -1,8 +1,8 @@
 // The Settings of a deck: its picture folders, the time per picture and how fast the
 // pictures move, and the order of the pictures. The page is at the deck's address (/personal/settings), and what it asks the
 // server for is written from there: api/settings is /personal/api/settings.
-import { $, el, api, ask, deckName, dropKey, holdKey, showNotice, showVersion, editThenSave, mountShell } from '/ui.js';
-import { UNITS, asAmount, asSeconds } from '/duration.js';
+import { $, el, api, ask, deckName, showNotice, showVersion, editThenSave, mountShell } from '/ui.js';
+import { UNITS, asAmount, asSeconds, leftSaid } from '/duration.js';
 import { chooseFolder } from '/browse.js';
 import { pictureControls } from '/controls.js';
 import { fillOf, roundSaid, squareSaid, timesWritten } from '/round.js';
@@ -68,11 +68,8 @@ document.addEventListener('copy', (event) => {
 });
 
 // A link that shows a picture by itself, with the file it is in full, in a new tab or
-// window of the browser: what is pressed on is as `looks` and `inside` say. The tab is
-// opened as this page's own ("opener"): a browser then gives it what this window holds,
-// and with it the key of a deck that has a PIN. So a tab that the page opens is not asked
-// for the PIN again; a window that a person opens is.
-const opens = (picture, looks, inside = []) => el('a', { ...looks, href: `view?${new URLSearchParams({ file: picture.file })}`, target: '_blank', rel: 'opener' }, inside);
+// window of the browser: what is pressed on is as `looks` and `inside` say.
+const opens = (picture, looks, inside = []) => el('a', { ...looks, href: `view?${new URLSearchParams({ file: picture.file })}`, target: '_blank' }, inside);
 // The word to press that does so (in a list of rows close together, where a button would
 // be too high), and what the picture looks like, small, as a thing to press on that does
 // the same. (One that is not a picture of the folders any more cannot be opened.)
@@ -191,13 +188,15 @@ function showTimeRunning(time) {
 }
 // What there is to say of the screens: whether their pictures are held (which may have
 // been said on a screen itself), how far the round has come, and what they showed last.
-// Asked for again and again. The map is asked for before the list: asking for the map
+// And how the deck stands, where it has a PIN: until when it is unlocked. Asked for again
+// and again. The map is asked for before the list: asking for the map
 // has the deck take up what was changed, so when the picture that was on screen has
 // left the deck, the list has the one that came on screen in its place.
 async function showScreens() {
   showPlaying(await api('GET', 'api/controls'));
   showRound(await api('GET', 'api/map'));
   await showShown();
+  showPin(await api('GET', 'api/lock'));
 }
 
 // (What is on screen, and the map of the deck, are another once a picture has left the
@@ -348,33 +347,56 @@ storedAsFlipped($('show-border'), $('show-border-said'), 'showBorder');
 // The Ken Burns effect is turned on and off without Edit, and without a number being changed.
 storedAsFlipped($('ken-burns'), $('ken-burns-said'), 'kenBurns');
 
-// Whether the deck has a PIN; never the PIN itself.
-function showPin({ hasPin }) {
-  $('pin-state').textContent = hasPin ? 'This deck has a PIN.' : 'This deck has no PIN: it is open to everyone who can reach Digital Deck.';
+// The PIN of the deck, never the PIN itself: whether it has one, and how it stands (as the
+// server tells it: see decks.js). A deck with a PIN is unlocked while this page shows,
+// for every device: it is said until when, and it can be locked. The PIN it has is asked
+// for where it has one: it is changed and taken away only with it.
+function showPin({ hasPin, left }) {
+  $('pin-state').textContent = !hasPin ? 'This deck has no PIN: it is open to everyone who can reach Digital Deck.'
+    : left === null ? 'This deck has a PIN, and is unlocked, for every device, until it is locked.'
+      : `This deck has a PIN, and is unlocked, for every device: it locks by itself in ${leftSaid(left)}.`;
+  $('lock-row').hidden = !hasPin;
+  $('pin-current-label').hidden = !hasPin;
   $('pin-set').textContent = hasPin ? 'Change the PIN' : 'Set PIN';
   $('pin-remove').hidden = !hasPin;
 }
-// A PIN that is set gives a new key, which this window holds from then on: it stays
-// open, and every other window is asked for the new PIN.
+// A deck that is given its first PIN is unlocked, until it is locked. (A wrong PIN, where
+// the deck has one, is said on the page as anything else that could not be done.)
 $('pin-form').onsubmit = (event) => {
   event.preventDefault();
   $('pin-said').textContent = '';
   act(async () => {
-    holdKey((await api('PUT', 'api/pin', { pin: $('pin').value })).key);
+    showPin(await api('PUT', 'api/pin', { pin: $('pin').value, current: $('pin-current').value }));
     $('pin').value = '';
-    showPin({ hasPin: true });
+    $('pin-current').value = '';
     $('pin-said').textContent = 'Saved.';
   });
 };
 $('pin-remove').onclick = () => {
   $('pin-said').textContent = '';
   act(async () => {
-    await api('DELETE', 'api/pin');
-    dropKey();
-    showPin({ hasPin: false });
+    showPin(await api('DELETE', 'api/pin', { current: $('pin-current').value }));
+    $('pin-current').value = '';
     $('pin-said').textContent = 'Saved.';
   });
 };
+// The deck is locked for every device, and for this page with them: what the page asks
+// next is answered with the question for the PIN.
+$('lock-now').onclick = () => act(async () => {
+  await api('POST', 'api/lock');
+  await showScreens();
+});
+
+// The time after which the deck locks by itself, in the unit that suits it; nothing where
+// there is none, which is as it is written: nothing written is no time.
+function showLockAfter({ lockAfterSeconds }) {
+  const { amount, unit } = lockAfterSeconds === null ? { amount: '', unit: 'hours' } : asAmount(lockAfterSeconds);
+  $('lock-after-amount').value = amount;
+  $('lock-after-unit').value = unit;
+}
+const lockAfterWritten = () => ($('lock-after-amount').value.trim() === '' ? null : asSeconds(Number($('lock-after-amount').value), $('lock-after-unit').value));
+$('lock-after-unit').append(...UNITS.map(({ name }) => el('option', { value: name, textContent: name })));
+$('lock-after-buttons').replaceWith(editThenSave([$('lock-after-amount'), $('lock-after-unit')], async () => showLockAfter(await change({ lockAfterSeconds: lockAfterWritten() }))));
 
 async function start() {
   try {
@@ -387,7 +409,7 @@ async function start() {
     showDisplay(settings);
     showTiming(settings);
     showShuffle(settings);
-    showPin(settings);
+    showLockAfter(settings);
     await showScreens();
     // What the screens show changes all the time.
     setInterval(() => showScreens().catch((error) => showNotice(error.message)), 3000);

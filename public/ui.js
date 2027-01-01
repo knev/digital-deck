@@ -17,15 +17,6 @@ export function deckName() {
   return first === '' ? null : decodeURIComponent(first);
 }
 
-// The key of a deck with a PIN: what the server gives for the right PIN, and the page
-// shows with all it asks from then on. It is kept for as long as the window is open, and
-// no longer: a window that is opened is asked for the PIN. (Loading the page anew in
-// the same window does not ask again.)
-const keyPlace = () => `key of the deck ${deckName()}`;
-const keyHeld = () => (deckName() === null ? null : sessionStorage.getItem(keyPlace()));
-export const holdKey = (key) => sessionStorage.setItem(keyPlace(), key);
-export const dropKey = () => sessionStorage.removeItem(keyPlace());
-
 const JSON_BODY = { 'content-type': 'application/json' };
 
 // Says which version of the app is running, where a page says it: in its top right corner.
@@ -34,15 +25,10 @@ export async function showVersion() {
 }
 
 export async function api(method, path, body) {
-  const key = keyHeld();
-  const res = await fetch(path, {
-    method,
-    headers: { ...(body ? JSON_BODY : {}), ...(key ? { 'x-deck-key': key } : {}) },
-    body: body && JSON.stringify(body),
-  });
+  const res = await fetch(path, { method, headers: body ? JSON_BODY : {}, body: body && JSON.stringify(body) });
   const data = await res.json();
-  // The deck has a PIN, and this window has not given it (or the PIN is another one
-  // now): it is asked for, and then what was asked is asked again.
+  // The deck is locked: its PIN is asked for, and once the deck is unlocked (here, or on
+  // another device), what was asked is asked again.
   if (res.status === 401 && data.locked) {
     await unlocked();
     return api(method, path, body);
@@ -52,14 +38,26 @@ export async function api(method, path, body) {
   return data;
 }
 
-// Asks for the PIN of the deck, in a dialog that is not got past without it, and holds
-// the key that the right PIN gives. Whatever waits for the key meanwhile waits for the
-// one asking.
+// A deck with a PIN is locked or unlocked for everyone: for every page of it, on every
+// device. Where it is locked, the page asks for the PIN, in a dialog that is not got past
+// while the deck is locked, and whatever is asked of the server meanwhile waits for the
+// one asking. The page says of itself that it is locked, and shows nothing of the deck
+// until it is not (style.css): not the picture that was on screen, not what was listed.
 let asking = null;
 function unlocked() {
-  if (asking === null) asking = askPin().finally(() => { asking = null; });
+  if (asking === null) {
+    document.body.classList.add('locked');
+    asking = askPin().finally(() => {
+      asking = null;
+      document.body.classList.remove('locked');
+    });
+  }
   return asking;
 }
+
+// How often a page that asks for the PIN asks how the deck stands: it may be unlocked on
+// another device meanwhile, as a screen that has no keyboard has to be.
+const WATCH_SECONDS = 2;
 
 function askPin() {
   return new Promise((resolve) => {
@@ -70,12 +68,32 @@ function askPin() {
     wrong.setAttribute('role', 'alert');
     const unlock = el('button', { type: 'submit', className: 'primary', textContent: 'Unlock' });
     const form = el('form', { className: 'ask', noValidate: true }, [
-      el('div', { className: 'ask-body' }, [el('label', {}, [`PIN of ${deckName()}`, pin]), wrong]),
+      el('div', { className: 'ask-body' }, [
+        el('label', {}, [`PIN of ${deckName()}`, pin]),
+        wrong,
+        el('p', { className: 'muted small', textContent: 'This deck is locked. Its PIN unlocks it for every device: given on another one, on the Settings page of the deck, it opens this page too.' }),
+      ]),
       el('div', { className: 'form-foot between' }, [el('a', { className: 'link', href: '/', textContent: 'The decks' }), unlock]),
     ]);
     const dialog = el('dialog', {}, [form]);
     // (Escape does not let one past it.)
     dialog.addEventListener('cancel', (event) => event.preventDefault());
+    // The deck is unlocked: the question goes, and the page goes on.
+    const done = () => {
+      clearInterval(watching);
+      dialog.close();
+      dialog.remove();
+      resolve();
+    };
+    // Unlocked elsewhere, it is so here. (A server that does not answer is asked again.)
+    const watching = setInterval(async () => {
+      try {
+        const { locked } = await (await fetch('api/lock')).json();
+        if (locked === false) done();
+      } catch (error) {
+        if (!(error instanceof TypeError) && !(error instanceof SyntaxError)) throw error;
+      }
+    }, WATCH_SECONDS * 1000);
     form.onsubmit = async (event) => {
       event.preventDefault();
       unlock.disabled = true;
@@ -83,10 +101,7 @@ function askPin() {
         const res = await fetch('api/unlock', { method: 'POST', headers: JSON_BODY, body: JSON.stringify({ pin: pin.value }) });
         const data = await res.json();
         if (res.ok) {
-          holdKey(data.key);
-          dialog.close();
-          dialog.remove();
-          resolve();
+          done();
           return;
         }
         wrong.textContent = data.error;
@@ -182,10 +197,8 @@ export function editThenSave(fields, save) {
 }
 
 // The address of a deck, as it is shown where decks are listed: the way to its pictures.
-// It opens the deck in a tab of its own, as a deck is to be put on a screen; the tab is
-// opened as the page's own, so that it is given what the window holds: the key of a deck
-// that was unlocked there.
-export const deckAddress = (name) => el('a', { className: 'path', href: `/${name}/`, target: '_blank', rel: 'opener', textContent: `${location.origin}/${name}/` });
+// It opens the deck in a tab of its own, as a deck is to be put on a screen.
+export const deckAddress = (name) => el('a', { className: 'path', href: `/${name}/`, target: '_blank', textContent: `${location.origin}/${name}/` });
 
 // The way to what is not of one deck.
 const APP = ['Digital Deck', [['Decks', '/']]];

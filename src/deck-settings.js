@@ -23,6 +23,14 @@ const SETTINGS = {
     fits: (value) => Array.isArray(value) && value.every((each) => typeof each === 'string' && each.trim() !== ''),
     form: 'The picture folders have to be a list of folders, each written out',
   },
+  // A deck with a PIN that was unlocked (see decks.js) locks by itself when this time is
+  // up, counted from when it was unlocked. None until it is set: it then stays unlocked
+  // until it is locked, or Digital Deck is started anew.
+  lockAfterSeconds: {
+    unset: null,
+    fits: (value) => value === null || (Number.isInteger(value) && value >= 1 && value <= 2592000),
+    form: 'The time after which the deck locks by itself has to be a whole number of seconds from 1 to 2592000 (30 days), or nothing for never',
+  },
   // The resolution of the screen that the deck is made for: so many pixels wide and high.
   // The pictures are put in a space of that size, which a screen shows as large as fits
   // its window (see public/stage.js). None until it is set: the space is then the window.

@@ -2,17 +2,22 @@
 // /work), with its own settings, and played by itself (see playing.js). They are kept in
 // the one settings file, each under its name:
 //
-//   { "decks": { "personal": { "pictureDirs": ["~/Pictures/**"], "pin": "4711" }, "work": {} }, "secret": "…" }
+//   { "decks": { "personal": { "pictureDirs": ["~/Pictures/**"], "pin": "4711" }, "work": {} } }
 //
-// A deck can have a PIN (see pins.js). It then opens only with its key, which the right
-// PIN gives; and its pictures are shown by that deck alone, as a PIN would be worth
-// nothing if another deck could be given the same folder.
+// A deck can have a PIN (see pins.js). It is then locked or unlocked, and is so for
+// everyone: for every page of it, on every device. Locked, it answers nothing that is
+// asked of it. The right PIN unlocks it, wherever it is given: a screen that has no
+// keyboard is unlocked from the Settings page on another device. It is locked again by
+// who says so, by itself when the time that is set for that is up, and whenever Digital
+// Deck is started: what is unlocked is remembered for as long as Digital Deck runs, and
+// no longer. And the pictures of a deck with a PIN are shown by that deck alone, as a PIN
+// would be worth nothing if another deck could be given the same folder.
 import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { sep } from 'node:path';
 import { SETTING_NAMES, openDeckSettings } from './deck-settings.js';
 import { openDisk } from './disk.js';
 import { openListing } from './listing.js';
-import { isPin, keyFor, newSecret, openRefusals, sameKey } from './pins.js';
+import { isPin, openRefusals, samePin } from './pins.js';
 import { openSettingsFile } from './settings-file.js';
 import { openChanges } from './changes.js';
 import { openPlaying } from './playing.js';
@@ -42,8 +47,9 @@ const share = (a, b) => a.directory === b.directory
 // the folder that looking for a picture folder starts in: the home folder, until it is named.
 // What a deck has shown is written down `keepEveryMs` after it changed, and when `close` is called.
 // `mappedPrefix` is the folder the pictures are mapped under, where they are (see disk.js):
-// the picture folders of every deck are then written, said and kept without it.
-export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs = 1000, browseFrom = homeDir, keepEveryMs = 60_000, mappedPrefix = '' }) {
+// the picture folders of every deck are then written, said and kept without it. `now`
+// tells the time, in milliseconds: for when a deck that was unlocked locks by itself.
+export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs = 1000, browseFrom = homeDir, keepEveryMs = 60_000, mappedPrefix = '', now = Date.now }) {
   const file = openSettingsFile(path);
   const disk = openDisk(mappedPrefix);
   const refusals = openRefusals({ delayMs: refusalMs });
@@ -110,8 +116,6 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
       if (!isPlain(settings)) throw new Error(`${file.where} does not hold settings for the deck ${name}`);
       if (settings.pin !== undefined) {
         if (!isPin(settings.pin)) throw new Error(`${file.where} has a pin for the deck ${name} that cannot be one: a PIN is 4 to 12 digits, written in quotes`);
-        // (The keys are made with it. It is written when a PIN is set on a deck's Settings page.)
-        if (typeof others.secret !== 'string' || others.secret === '') throw new Error(`${file.where} has a pin for the deck ${name}, and no "secret" to make keys with: write one beside "decks", any long text of your own`);
       }
     }
     return decks;
@@ -119,8 +123,34 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
 
   // The PIN of a deck; null when it has none.
   const pinOf = (name) => written()[name]?.pin ?? null;
-  // The key that opens a deck with a PIN.
-  const keyOf = (name) => keyFor(file.value('secret'), name, pinOf(name));
+  // The decks with a PIN that are unlocked, each with when it was unlocked. (It is not
+  // written down: when Digital Deck is started, every deck with a PIN is locked.)
+  const unlockedAt = new Map();
+  // The time after which a deck locks by itself, in milliseconds; null when none is set.
+  function lockAfterMs(name) {
+    const seconds = get(name).settings.values().lockAfterSeconds;
+    return seconds === null ? null : seconds * 1000;
+  }
+  // How long a deck still is unlocked, in milliseconds: null when it is locked, or has
+  // no PIN; Infinity while no time is set for it to lock by itself.
+  function unlockedFor(name) {
+    if (pinOf(name) === null || !unlockedAt.has(name)) return null;
+    const after = lockAfterMs(name);
+    if (after === null) return Infinity;
+    const left = unlockedAt.get(name) + after - now();
+    if (left > 0) return left;
+    // (Its time is up.)
+    unlockedAt.delete(name);
+    return null;
+  }
+  // Whether a deck is locked: it has a PIN, and is not unlocked.
+  const locked = (name) => pinOf(name) !== null && unlockedFor(name) === null;
+  // How a deck stands, as the pages are told: whether it has a PIN, whether it is locked,
+  // and how long it is until it locks by itself (not said where it does not).
+  function lockState(name) {
+    const left = unlockedFor(name);
+    return { hasPin: pinOf(name) !== null, locked: locked(name), left: left === null || left === Infinity ? null : left };
+  }
 
   // The pictures of a deck with a PIN are shown by that deck alone. So a deck may not have
   // `folders` (each where it is, and whether the folders in it are meant too) when another
@@ -178,34 +208,49 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
     return open.get(name);
   }
 
-  // Whether what was given opens the deck: anything does while it has no PIN, with one
-  // only its key.
-  const opens = (name, given) => pinOf(name) === null || sameKey(given, keyOf(name));
-
-  // The key of a deck, for its PIN. A wrong PIN waits its turn, and is refused.
-  async function unlock(name, pin) {
-    const right = pinOf(name);
-    if (right === null) invalid(`The deck ${name} has no PIN`);
-    if (sameKey(pin, right)) return keyOf(name);
+  // Whether what was given is the PIN of a deck that has one. A wrong PIN waits its turn,
+  // and is refused.
+  async function checked(name, pin) {
+    if (samePin(pin, pinOf(name))) return;
     await refusals.wait();
     throw new WrongPin('That is not the PIN');
   }
 
-  // Puts a PIN in front of a deck, or another one in the place of the one it has, and
-  // gives the key that opens the deck from now on.
-  function setPin(name, pin) {
-    const decks = written();
-    if (!isPin(pin)) invalid('A PIN is 4 to 12 digits');
-    alone(name, get(name).settings.places(), true);
-    file.change({ decks: { ...decks, [name]: { ...decks[name], pin } }, secret: file.value('secret') ?? newSecret() });
-    return keyOf(name);
+  // Unlocks a deck with its PIN: for everyone, from now on.
+  async function unlock(name, pin) {
+    if (pinOf(name) === null) invalid(`The deck ${name} has no PIN`);
+    await checked(name, pin);
+    unlockedAt.set(name, now());
   }
 
-  function removePin(name) {
-    const decks = written();
+  // Locks a deck that has a PIN, for everyone. (That takes no PIN: who can reach the
+  // deck may close it.)
+  function lock(name) {
     if (pinOf(name) === null) invalid(`The deck ${name} has no PIN`);
+    unlockedAt.delete(name);
+  }
+
+  // Puts a PIN in front of a deck, or another one in the place of the one it has: that
+  // only with the PIN it has (`current`), as the deck is open to everyone while it is
+  // unlocked. A deck that is given its first PIN is unlocked, until it is locked.
+  async function setPin(name, pin, current) {
+    const decks = written();
+    if (!isPin(pin)) invalid('A PIN is 4 to 12 digits');
+    const first = pinOf(name) === null;
+    if (first) alone(name, get(name).settings.places(), true);
+    else await checked(name, current);
+    file.change({ decks: { ...decks, [name]: { ...decks[name], pin } } });
+    if (first) unlockedAt.set(name, now());
+  }
+
+  // Takes the PIN of a deck away, with the PIN: the deck is open to everyone then.
+  async function removePin(name, current) {
+    if (pinOf(name) === null) invalid(`The deck ${name} has no PIN`);
+    await checked(name, current);
+    const decks = written();
     const { pin, ...others } = decks[name];
     file.change({ decks: { ...decks, [name]: others } });
+    unlockedAt.delete(name);
   }
 
   // A name that a deck is to have has to be one a deck can have, and one that none has.
@@ -222,12 +267,12 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
 
   // Gives a deck another name, and with it another address. All that was set of it stays,
   // in the place it had among the decks, and what it has shown goes with it. A deck with
-  // a PIN is renamed only with its PIN; the name being part of its key, the windows that
-  // were open on it are asked for the PIN again, at the new address.
+  // a PIN is renamed only with its PIN; it is as open at its new name as it was: the PIN
+  // that renames it does not unlock it.
   async function rename(name, newName, pin) {
     if (!Object.hasOwn(written(), name)) invalid(`There is no deck called ${name}`);
     free(newName);
-    if (pinOf(name) !== null) await unlock(name, pin);
+    if (pinOf(name) !== null) await checked(name, pin);
     // What it has shown is written down, and goes with it: the file is called as the deck is.
     if (waiting.has(name)) keepNow(name);
     file.change({ decks: Object.fromEntries(Object.entries(written()).map(([each, settings]) => [each === name ? newName : each, settings])) });
@@ -235,16 +280,19 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
     const shown = open.get(name)?.shown;
     open.delete(name);
     if (shown) get(newName).shown = shown;
+    if (unlockedAt.has(name)) unlockedAt.set(newName, unlockedAt.get(name));
+    unlockedAt.delete(name);
   }
 
   // Takes a deck away: its settings, and what was remembered of it. Its pictures and
   // their folders are not touched. A deck with a PIN is taken away only with its PIN.
   async function remove(name, pin) {
     if (!Object.hasOwn(written(), name)) invalid(`There is no deck called ${name}`);
-    if (pinOf(name) !== null) await unlock(name, pin);
+    if (pinOf(name) !== null) await checked(name, pin);
     const { [name]: gone, ...others } = written();
     file.change({ decks: others });
     open.delete(name);
+    unlockedAt.delete(name);
     // Nothing is kept of what it has shown.
     clearTimeout(waiting.get(name));
     waiting.delete(name);
@@ -257,10 +305,12 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
     add,
     rename,
     remove,
-    // Whether a deck has a PIN.
-    locked: (name) => pinOf(name) !== null,
-    opens,
+    // Whether a deck has a PIN; and whether it is locked, which it is for everyone.
+    hasPin: (name) => pinOf(name) !== null,
+    locked,
+    lockState,
     unlock,
+    lock,
     setPin,
     removePin,
     // Looks over the file and the settings of every deck, and over what is kept of what

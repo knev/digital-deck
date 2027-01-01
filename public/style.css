@@ -225,6 +225,10 @@ dialog::backdrop { background: rgba(40, 36, 60, .55); }
 .field.pin-field { width: 12em; letter-spacing: .25em; -webkit-text-security: disc; }
 .primary:disabled { background: #eceae7; color: #8d8c93; cursor: not-allowed; }
 
+/* A page of a deck that is locked (ui.js says so while it asks for the PIN) shows nothing of the deck: what is asked
+   for the PIN in is outside what is hidden. */
+body.locked main { visibility: hidden; }
+
 /* ---- One picture by itself, with the file it is over it ---- */
 body.view { display: block; background: #000; color: #fff; }
 body.view main { height: 100vh; }

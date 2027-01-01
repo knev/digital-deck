@@ -25,3 +25,13 @@ export function asAmount(seconds) {
   const unit = [...UNITS].reverse().find((each) => seconds % each.seconds === 0);
   return { amount: seconds / unit.seconds, unit: unit.name };
 }
+
+// How long something still has, as it is said: so many hours and minutes, a minute that
+// has begun counting as a whole one, so that what is said is not over before it says so.
+// Under a minute it is that. `ms` is the time in milliseconds.
+export function leftSaid(ms) {
+  if (ms < 60_000) return 'less than a minute';
+  const minutes = Math.ceil(ms / 60_000);
+  const so = (number, what) => `${number} ${what}${number === 1 ? '' : 's'}`;
+  return [[Math.floor(minutes / 60), 'hour'], [minutes % 60, 'minute']].filter(([number]) => number > 0).map(([number, what]) => so(number, what)).join(' ');
+}

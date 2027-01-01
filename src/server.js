@@ -1,10 +1,10 @@
 // Digital Deck's HTTP server: the page of the decks at /, and for each deck, at the
 // address that is its name (/personal/), its pages and what they ask for.
 //
-// A deck with a PIN answers what is asked of it only to one who shows its key: in the
-// header x-deck-key, as its pages do, or as key= in the address, as the pictures are
-// asked for (a browser asks for a picture by its address alone). Its pages themselves
-// are open: they hold nothing of the deck, and ask for the PIN.
+// A deck with a PIN is locked or unlocked, for everyone (see decks.js). Locked, it
+// answers nothing that is asked of it, its pictures included. Its pages themselves are
+// open: they hold nothing of the deck, and ask for the PIN, which unlocks the deck for
+// every page of it, on every device.
 import { WrongPin } from './decks.js';
 import { HttpError, asset, createHttpServer, readJson } from './http.js';
 import { invalid } from './validation.js';
@@ -59,8 +59,9 @@ const namedBy = (url) => {
 // `decks` are the decks, each with its settings, its playing, and what was on screen
 // last (see decks.js); `version` is the version that runs.
 export function createServer({ decks, version }) {
-  // The decks, as the page at / lists them: each by its name, and whether it has a PIN.
-  const listed = () => ({ decks: decks.names().map((name) => ({ name, locked: decks.locked(name) })) });
+  // The decks, as the page at / lists them: each by its name, with whether it has a PIN,
+  // and whether it is locked.
+  const listed = () => ({ decks: decks.names().map((name) => ({ name, hasPin: decks.hasPin(name), locked: decks.locked(name) })) });
 
   // What is done with a PIN that was given: a wrong one is answered with "401".
   async function withPin(work) {
@@ -73,17 +74,15 @@ export function createServer({ decks, version }) {
   }
 
   // A route of a deck: its handler is given the deck that the address names, with what
-  // there is to say of the addresses of its pictures. A deck with a PIN answers only to
-  // its key, unless the route is `open` to everyone.
+  // there is to say of the addresses of its pictures. A deck that is locked answers
+  // nothing, unless the route is `open` to everyone.
   const ofDeck = (handler, { open = false } = {}) => (req, url, { deck: name }) => {
     const deck = decks.get(name);
     if (deck === null) throw new HttpError(404, `There is no deck called ${name}`);
-    const key = req.headers['x-deck-key'] ?? url.searchParams.get('key');
-    if (!open && !decks.opens(name, key)) return [401, { error: `The deck ${name} asks for its PIN`, locked: true }];
-    // Where the pictures of this deck are to be had, and the address of one of them: with
-    // the key in it, where the deck has a PIN.
+    if (!open && decks.locked(name)) return [401, { error: `The deck ${name} asks for its PIN`, locked: true }];
+    // Where the pictures of this deck are to be had, and the address of one of them.
     const pictureAt = `/${name}/api/picture`;
-    const addressOf = ({ folder, path }) => `${pictureAt}?${new URLSearchParams({ folder, path, ...(decks.locked(name) ? { key } : {}) })}`;
+    const addressOf = ({ folder, path }) => `${pictureAt}?${new URLSearchParams({ folder, path })}`;
     // A picture as the pages are given it: the file it is, and the address it is to be
     // had at (none, when it is not a picture of the folders any more).
     const withAddress = ({ file, folder, path }) => ({ file, picture: folder === null ? null : addressOf({ folder, path }) });
@@ -93,7 +92,7 @@ export function createServer({ decks, version }) {
   // lists that name it, each as the file it is.
   const excludedWith = (withAddress) => (picture) => ({ ...withAddress(picture), lists: picture.lists });
   // The settings as the Settings page is given them: with whether the deck has a PIN, never the PIN.
-  const described = ({ excluded, ...others }, { name, withAddress }) => ({ ...others, excluded: excluded.map(excludedWith(withAddress)), hasPin: decks.locked(name) });
+  const described = ({ excluded, ...others }, { name, withAddress }) => ({ ...others, excluded: excluded.map(excludedWith(withAddress)), hasPin: decks.hasPin(name) });
   // The pictures of a deck that are excluded now.
   const excludedOf = async ({ settings, withAddress }) => ({ excluded: (await settings.excluded()).map(excludedWith(withAddress)) });
 
@@ -153,17 +152,39 @@ export function createServer({ decks, version }) {
       return [200, PAGES[page]];
     }, { open: true }),
 
-    // The key of a deck, for its PIN: what a page asks for once in every window.
+    // How a deck stands: whether it has a PIN, whether it is locked, and how long it is
+    // until it locks by itself. It is told to everyone: a page that asks for the PIN asks
+    // this meanwhile, and goes on by itself once the deck is unlocked elsewhere.
+    'GET /:deck/api/lock': ofDeck(({ name }) => [200, decks.lockState(name)], { open: true }),
+    // Unlocks a deck with its PIN, and locks it, which takes no PIN: for everyone, for
+    // every page of the deck on every device. Each answers with how the deck stands then.
     'POST /:deck/api/unlock': ofDeck(async ({ name }, req) => {
       const pin = (await readJson(req))?.pin;
-      return withPin(async () => [200, { key: await decks.unlock(name, pin) }]);
+      return withPin(async () => {
+        await decks.unlock(name, pin);
+        return [200, decks.lockState(name)];
+      });
+    }, { open: true }),
+    'POST /:deck/api/lock': ofDeck(({ name }) => {
+      decks.lock(name);
+      return [200, decks.lockState(name)];
     }, { open: true }),
     // Puts a PIN in front of the deck, or another in the place of the one it has, and
-    // answers with the key that opens it from now on; and takes the PIN away.
-    'PUT /:deck/api/pin': ofDeck(async ({ name }, req) => [200, { key: decks.setPin(name, (await readJson(req))?.pin) }]),
-    'DELETE /:deck/api/pin': ofDeck(({ name }) => {
-      decks.removePin(name);
-      return [200, {}];
+    // takes the PIN away: each answers with how the deck stands then. A deck that has a
+    // PIN wants it for both (`current`): it is open to everyone while it is unlocked.
+    'PUT /:deck/api/pin': ofDeck(async ({ name }, req) => {
+      const { pin, current } = (await readJson(req)) ?? {};
+      return withPin(async () => {
+        await decks.setPin(name, pin, current);
+        return [200, decks.lockState(name)];
+      });
+    }),
+    'DELETE /:deck/api/pin': ofDeck(async ({ name }, req) => {
+      const current = (await readJson(req))?.current;
+      return withPin(async () => {
+        await decks.removePin(name, current);
+        return [200, decks.lockState(name)];
+      });
     }),
 
     'GET /:deck/api/settings': ofDeck(async (deck) => [200, described(await deck.settings.describe(), deck)]),

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { UNITS, asAmount, asSeconds } from '../public/duration.js';
+import { leftSaid, UNITS, asAmount, asSeconds } from '../public/duration.js';
 
 test('a time can be written in seconds, minutes or hours', () => {
   assert.deepEqual(UNITS.map((unit) => unit.name), ['seconds', 'minutes', 'hours']);
@@ -44,4 +44,17 @@ test('a time that is shown and saved again is the same time', () => {
     const { amount, unit } = asAmount(seconds);
     assert.equal(asSeconds(amount, unit), seconds);
   }
+});
+
+test('how long something still has is said in hours and minutes, a begun minute as a whole one; under a minute, as that', () => {
+  assert.equal(leftSaid(1), 'less than a minute');
+  assert.equal(leftSaid(59 * 1000), 'less than a minute');
+  assert.equal(leftSaid(60 * 1000), '1 minute');
+  assert.equal(leftSaid(61 * 1000), '2 minutes');
+  assert.equal(leftSaid(59 * 60 * 1000), '59 minutes');
+  assert.equal(leftSaid(3600 * 1000), '1 hour');
+  assert.equal(leftSaid(3600 * 1000 + 1), '1 hour 1 minute');
+  assert.equal(leftSaid(7 * 3600 * 1000 + 58 * 60 * 1000), '7 hours 58 minutes');
+  assert.equal(leftSaid(8 * 3600 * 1000 - 1), '8 hours');
+  assert.equal(leftSaid(30 * 24 * 3600 * 1000), '720 hours');
 });
