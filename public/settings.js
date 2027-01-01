@@ -94,13 +94,17 @@ const listPath = (list) => {
 };
 const button = (className, textContent, onclick) => el('button', { type: 'button', className, textContent, onclick });
 
-// Does what a button asks for, and says so on the page when it could not be done.
-async function act(work) {
+// Does what a button asks for, and says so on the page when it could not be done: at the
+// top of the page, or in `where`, for what is asked for in a section that has a place of
+// its own to say so (one that is far from the top of the page).
+async function act(work, where = $('notice')) {
   $('notice').hidden = true;
+  where.hidden = true;
   try {
     await work();
   } catch (error) {
-    showNotice(error.message);
+    where.textContent = error.message;
+    where.hidden = false;
   }
 }
 
@@ -355,13 +359,14 @@ function showPin({ hasPin, left }) {
   $('pin-state').textContent = !hasPin ? 'This deck has no PIN: it is open to everyone who can reach Digital Deck.'
     : left === null ? 'This deck has a PIN, and is unlocked, for every device, until it is locked.'
       : `This deck has a PIN, and is unlocked, for every device: it locks by itself in ${leftSaid(left)}.`;
-  $('lock-row').hidden = !hasPin;
+  $('lock-now').hidden = !hasPin;
   $('pin-current-label').hidden = !hasPin;
   $('pin-set').textContent = hasPin ? 'Change the PIN' : 'Set PIN';
   $('pin-remove').hidden = !hasPin;
 }
 // A deck that is given its first PIN is unlocked, until it is locked. (A wrong PIN, where
-// the deck has one, is said on the page as anything else that could not be done.)
+// the deck has one, is said under the buttons of the section, as all that could not be
+// done there is.)
 $('pin-form').onsubmit = (event) => {
   event.preventDefault();
   $('pin-said').textContent = '';
@@ -370,7 +375,7 @@ $('pin-form').onsubmit = (event) => {
     $('pin').value = '';
     $('pin-current').value = '';
     $('pin-said').textContent = 'Saved.';
-  });
+  }, $('pin-error'));
 };
 $('pin-remove').onclick = () => {
   $('pin-said').textContent = '';
@@ -378,14 +383,14 @@ $('pin-remove').onclick = () => {
     showPin(await api('DELETE', 'api/pin', { current: $('pin-current').value }));
     $('pin-current').value = '';
     $('pin-said').textContent = 'Saved.';
-  });
+  }, $('pin-error'));
 };
 // The deck is locked for every device, and for this page with them: what the page asks
 // next is answered with the question for the PIN.
 $('lock-now').onclick = () => act(async () => {
   await api('POST', 'api/lock');
   await showScreens();
-});
+}, $('pin-error'));
 
 // The time after which the deck locks by itself, in the unit that suits it; nothing where
 // there is none, which is as it is written: nothing written is no time.

@@ -610,12 +610,15 @@ test('the pages ask for the PIN where their deck is locked, and go on by themsel
 test('under PIN on the Settings page: a deck with a PIN is locked there, for every device; its PIN is changed or taken away only with the PIN it has; and a time can be set after which it locks by itself', async () => {
   const page = (await get('/personal/settings'))[2];
   const pin = page.slice(page.indexOf('<h2>PIN</h2>'));
-  // How the deck stands, and the button that locks it: both only where it has a PIN.
-  assert.match(pin, /<p id="pin-state" class="hint" role="status"><\/p>\s*<div id="lock-row" class="row-tools start" hidden>\s*<button type="button" id="lock-now" class="secondary">Lock now<\/button>/);
+  // How the deck stands.
+  assert.match(pin, /<p id="pin-state" class="hint" role="status"><\/p>/);
   // The PIN it has, which is asked for where it has one; then the new one.
   assert.match(pin, /<label id="pin-current-label" hidden>Current PIN <input id="pin-current" class="field pin-field" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="12"><\/label>\s*<label>New PIN <input id="pin" class="field pin-field"/);
   // The time after which it locks by itself: an amount and its unit, as the time per picture is written; Edit, then Cancel or Save.
-  assert.match(pin, /<label>Locks by itself after <input id="lock-after-amount" class="field amount" type="number" min="0" step="any" inputmode="decimal" disabled><\/label>\s*<select id="lock-after-unit" class="field unit" aria-label="Unit of the time" disabled><\/select>[\s\S]*<div id="lock-after-buttons"><\/div>/);
+  // Behind the unit, on the same line, the button that locks the deck now: it is there only where the deck has a PIN.
+  assert.match(pin, /<label>Locks by itself after <input id="lock-after-amount" class="field amount" type="number" min="0" step="any" inputmode="decimal" disabled><\/label>\s*<select id="lock-after-unit" class="field unit" aria-label="Unit of the time" disabled><\/select>\s*<button type="button" id="lock-now" class="secondary" hidden>Lock now<\/button>\s*<\/div>[\s\S]*<div id="lock-after-buttons"><\/div>/);
+  assert.doesNotMatch(pin, /id="lock-row"/);
+  assert.match((await get('/settings.js'))[2], /\$\('lock-now'\)\.hidden = !hasPin;/);
   const script = (await get('/settings.js'))[2];
   assert.match(script, /await api\('POST', 'api\/lock'\);/);
   assert.match(script, /showPin\(await api\('PUT', 'api\/pin', \{ pin: \$\('pin'\)\.value, current: \$\('pin-current'\)\.value \}\)\);/);
@@ -626,6 +629,24 @@ test('under PIN on the Settings page: a deck with a PIN is locked there, for eve
   // How the deck stands is asked for with what else changes by itself, and said with how long it is until it locks.
   assert.match(script, /showPin\(await api\('GET', 'api\/lock'\)\);/);
   assert.match(script, /leftSaid\(left\)/);
+});
+
+test('what could not be done is said where it was asked for: under the buttons of PIN for what is done there, and under Edit, Cancel and Save for a setting that could not be saved', async () => {
+  const page = (await get('/personal/settings'))[2];
+  const pin = page.slice(page.indexOf('<h2>PIN</h2>'));
+  // Right under Change the PIN and Remove the PIN: the section is at the foot of the page, far from its top.
+  assert.match(pin, /<button type="button" id="pin-remove" class="link" hidden>Remove the PIN<\/button>\s*<span id="pin-said" class="hint saved-mark" role="status"><\/span>\s*<\/div>\s*<p id="pin-error" class="error" role="alert" hidden><\/p>/);
+  const script = (await get('/settings.js'))[2];
+  assert.match(script, /async function act\(work, where = \$\('notice'\)\) \{/);
+  // The PIN is set or changed, taken away, and the deck locked: each says there what went wrong.
+  assert.equal(script.match(/\}, \$\('pin-error'\)\);/g).length, 3);
+  // A setting that could not be saved says so under its own buttons, in every section, and not at the top of the page.
+  const shell = (await get('/ui.js'))[2];
+  const buttons = shell.slice(shell.indexOf('export function editThenSave'), shell.indexOf('// The address of a deck'));
+  assert.match(buttons, /const wrong = el\('p', \{ className: 'error', hidden: true \}\);\s*wrong\.setAttribute\('role', 'alert'\);/);
+  assert.match(buttons, /\} catch \(error\) \{\s*wrong\.textContent = error\.message;\s*wrong\.hidden = false;\s*\}/);
+  assert.match(buttons, /return el\('div', \{ className: 'group' \}, \[el\('div', \{ className: 'row-tools start' \}, \[edit, cancel, store, said\]\), wrong\]\);/);
+  assert.doesNotMatch(buttons, /showNotice|\$\('notice'\)/);
 });
 
 test('on the page of the decks, a deck with a PIN says whether it is locked, and one that is unlocked can be locked there', async () => {

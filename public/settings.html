@@ -204,11 +204,9 @@
         <p class="muted">A PIN keeps out who happens to open the address. It is kept as it is in the settings file, and crosses the network as it is typed.</p>
       </div>
       <div class="fields">
-        <!-- How the deck stands; and, where it has a PIN, the button that locks it, for every device and this page with them. -->
+        <!-- How the deck stands. -->
         <p id="pin-state" class="hint" role="status"></p>
-        <div id="lock-row" class="row-tools start" hidden>
-          <button type="button" id="lock-now" class="secondary">Lock now</button>
-        </div>
+        <!-- Under the buttons of the PIN, what could not be done with the PIN, or with the lock, is said: the section is at the foot of the page, far from its top. -->
         <!-- Not password fields: a browser warns about those on a page without HTTPS, and offers to save them. The digits are hidden by the style sheet instead. The PIN the deck has is asked for where it has one: it is changed and taken away only with it. -->
         <label id="pin-current-label" hidden>Current PIN <input id="pin-current" class="field pin-field" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="12"></label>
         <label>New PIN <input id="pin" class="field pin-field" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="12"></label>
@@ -217,10 +215,12 @@
           <button type="button" id="pin-remove" class="link" hidden>Remove the PIN</button>
           <span id="pin-said" class="hint saved-mark" role="status"></span>
         </div>
-        <!-- The time after which the deck locks by itself, counted from when it was unlocked: an amount and its unit, as the time per picture is written. Nothing written is no time. Edit, then Cancel or Save. -->
+        <p id="pin-error" class="error" role="alert" hidden></p>
+        <!-- The time after which the deck locks by itself, counted from when it was unlocked: an amount and its unit, as the time per picture is written. Nothing written is no time. Edit, then Cancel or Save. Behind the unit, where the deck has a PIN, the button that locks it now, for every device and this page with them. -->
         <div class="row">
           <label>Locks by itself after <input id="lock-after-amount" class="field amount" type="number" min="0" step="any" inputmode="decimal" disabled></label>
           <select id="lock-after-unit" class="field unit" aria-label="Unit of the time" disabled></select>
+          <button type="button" id="lock-now" class="secondary" hidden>Lock now</button>
         </div>
         <div class="hints">
           <p class="hint small">Counted from when the deck was unlocked: 8 hours, say, and a deck that is unlocked in the morning is locked by the evening. With nothing written it stays unlocked until it is locked, or until Digital Deck is started anew. It does nothing for a deck without a PIN.</p>

@@ -159,11 +159,14 @@ const putBack = (field, what) => {
 
 // A setting is shown disabled and changed on purpose: Edit, then Cancel or Save, then
 // "Saved." The buttons for that, for the fields of one setting. `save` stores what the
-// fields hold (and may throw, which is shown).
+// fields hold; when it cannot (it throws), why is said right under the buttons, where the
+// person is, and not at the top of the page.
 export function editThenSave(fields, save) {
   const button = (className, textContent, onclick) => el('button', { type: 'button', className, textContent, onclick });
   const said = el('span', { className: 'hint saved-mark' });
   said.setAttribute('role', 'status');
+  const wrong = el('p', { className: 'error', hidden: true });
+  wrong.setAttribute('role', 'alert');
   let before = [];
   const set = (editing) => {
     for (const field of fields) field.disabled = !editing;
@@ -174,26 +177,28 @@ export function editThenSave(fields, save) {
   const edit = button('secondary', 'Edit', () => {
     before = fields.map(held);
     said.textContent = '';
+    wrong.hidden = true;
     set(true);
     fields[0].focus();
   });
   const cancel = button('link', 'Cancel', () => {
     fields.forEach((field, index) => putBack(field, before[index]));
-    $('notice').hidden = true;
+    wrong.hidden = true;
     set(false);
   });
   const store = button('primary', 'Save', async () => {
-    $('notice').hidden = true;
+    wrong.hidden = true;
     try {
       await save();
       set(false);
       said.textContent = 'Saved.';
     } catch (error) {
-      showNotice(error.message);
+      wrong.textContent = error.message;
+      wrong.hidden = false;
     }
   });
   set(false);
-  return el('div', { className: 'row-tools start' }, [edit, cancel, store, said]);
+  return el('div', { className: 'group' }, [el('div', { className: 'row-tools start' }, [edit, cancel, store, said]), wrong]);
 }
 
 // The address of a deck, as it is shown where decks are listed: the way to its pictures.
