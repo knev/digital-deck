@@ -2,8 +2,9 @@
 // stage.js): whole, with the stage dark where the picture does not reach; stretched to
 // the stage; or cropped to it. Which of the three depends on what the deck may do
 // (Display, under Settings: Fill Screen and Crop, each with a maximum), and on how far
-// apart the shapes of the picture and of the stage are. It runs in the page, and is
-// tested by itself.
+// apart the shapes of the picture and of the stage are. It runs in the page, for one
+// picture, and on the server, which puts two side by side by the same measure (see
+// src/pairing.js); and is tested by itself.
 
 // How far apart the shapes of `picture` and of `stage` are (each a width and a height),
 // of a hundred. It is how much of the stage the picture leaves dark when it is shown
@@ -11,6 +12,9 @@
 // high, and leaves 960 of the 3840 dark, which is 25. And it is as much of the picture
 // as is cut away when the picture is made as large as the stage in its own shape: 2880
 // wide then, of which 2160 are shown, which is 25 again.
+// (So little apart that it is the same shape: what the sums leave of two that are.)
+export const SAME_SHAPE = 1e-9;
+
 export function apartPercent(stage, picture) {
   const shapes = (stage.width / stage.height) / (picture.width / picture.height);
   return 100 * (1 - Math.min(shapes, 1 / shapes));

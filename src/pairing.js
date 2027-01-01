@@ -6,12 +6,12 @@
 //
 // What a deck may do with one picture it may do with two, within the same maximums
 // (see public/fit.js, which says the same of one picture, for the page).
-import { apartPercent, fitOf, within } from '../public/fit.js';
+import { SAME_SHAPE, apartPercent, fitOf, within } from '../public/fit.js';
 
 // Whether `picture` is shown by itself because it fills `stage` by itself: it has the
 // shape of the stage, or the deck may stretch or crop it to the stage (`how`). A second
 // picture is for one that leaves the stage dark.
-export const fillsAlone = (how, stage, picture) => fitOf(how, stage, picture) !== 'whole' || apartPercent(stage, picture) < 1e-9;
+export const fillsAlone = (how, stage, picture) => fitOf(how, stage, picture) !== 'whole' || apartPercent(stage, picture) < SAME_SHAPE;
 
 // How `first` and `second` (each a width and a height) are put on `stage` together, as
 // is set for the deck (`how`); null where they are no pair.
@@ -33,10 +33,9 @@ export const fillsAlone = (how, stage, picture) => fitOf(how, stage, picture) !=
 //   deck may crop and what is too much is within its maximum. Both lose as much of their
 //   length then. A picture is never made smaller to make room for a second.
 export function pairOf(how, stage, first, second) {
-  const shapes = (stage.width / stage.height) / (first.width / first.height);
   // (The first has the shape of the stage: it leaves nothing dark.)
-  if (Math.abs(shapes - 1) < 1e-9) return null;
-  const along = shapes < 1 ? 'down' : 'across';
+  if (apartPercent(stage, first) < SAME_SHAPE) return null;
+  const along = first.width / first.height > stage.width / stage.height ? 'down' : 'across';
   // How long the stage is the way the two are put, and how long each picture is that way
   // when it is as wide (or as high) as the stage the other way.
   const room = along === 'down' ? stage.height : stage.width;

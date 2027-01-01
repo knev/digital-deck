@@ -1009,7 +1009,7 @@ test('a deck that may fill the screen or crop tells its screens, with the maximu
   assert.match(script, /import \{ fitOf \} from '\/fit\.js';/);
   assert.equal((await get('/fit.js'))[0], 200);
   // (Of two that are side by side it is the server that says how they are put: it is the one that found the second.)
-  assert.match(script, /picture\.dataset\.fit = pair === null \? fitOf\(moving, stage, \{ width: picture\.naturalWidth, height: picture\.naturalHeight \}\) : pair\.fit;/);
+  assert.match(script, /picture\.dataset\.fit = pair === null \? fitOf\(moving, space, \{ width: picture\.naturalWidth, height: picture\.naturalHeight \}\) : pair\.fit;/);
   assert.match(script, /fill: picture\.dataset\.fit !== 'whole',/);
   assert.doesNotMatch(script, /classList\.toggle\('(fill|crop)'/);
   // Where the stage is the window, and the window is another size, the picture that shows is put on it anew.
@@ -1044,7 +1044,7 @@ test('a deck with a target resolution tells its screens, which put the pictures 
   assert.match(script, /const stageNow = \(\) => stageOf\(moving === null \? null : moving\.targetResolution, \{ width: innerWidth, height: innerHeight \}\);/);
   assert.match(script, /stage\.style\.transform = target \? `translate\(-50%, -50%\) scale\(\$\{scale\}\)` : '';/);
   // A picture is moved in its place: the whole of the stage, or its share of it.
-  assert.match(script, /const room = \{ width: stage\.width \* at\.width, height: stage\.height \* at\.height \};/);
+  assert.match(script, /const room = \{ width: space\.width \* at\.width, height: space\.height \* at\.height \};/);
   assert.match(script, /window: room,/);
   assert.match(script, /addEventListener\('resize', setStage\);/);
   // A deck that shows the border tells its screens: what is outside the stage is then grey, in stripes, where it is dark otherwise;

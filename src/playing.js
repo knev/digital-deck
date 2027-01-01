@@ -6,14 +6,14 @@
 //
 // The order the pictures come in is a sequence (see sequence.js): round after round, each
 // picture once in a round. What was on screen is remembered, to go back to. And how often
-// each picture came up is counted.
+// each picture came up is counted. What of this is worth keeping when Digital Deck stops
+// (the counts, and what was shown in the round that is on) is told to who opened the
+// playing, to be kept, and is given back when the deck is played again.
 //
 // A deck that is set to it has two pictures on screen side by side, where the one that
 // comes leaves the screen dark and another fits beside it (see pairing.js). The two are
 // one step: they come and go together, for the time of one picture. The second is one of
-// those still to come in the round, and has had its turn in the round with that. What of this is worth keeping when Digital Deck stops
-// (the counts, and what was shown in the round that is on) is told to who opened the
-// playing, to be kept, and is given back when the deck is played again.
+// those still to come in the round, and has had its turn in the round with that.
 import { openSequence } from './sequence.js';
 import { fillsAlone, pairOf, partnerOf } from './pairing.js';
 import { invalid } from './validation.js';
@@ -78,7 +78,6 @@ export function openPlaying({ kept = null, now = Date.now, random = Math.random,
     }
     return { files: step.slice(0, 1), pair: null };
   }
-  const shownAs = () => JSON.stringify(showing().files);
 
   // The second picture for one that the order brought: one of those still to come in the
   // round that fits beside it; none where the deck is not set to it, where the picture
@@ -94,11 +93,19 @@ export function openPlaying({ kept = null, now = Date.now, random = Math.random,
   }
 
   // The order brings its next picture, which is counted and comes on screen; and with it
-  // the second picture, where there is one, which is counted as well.
+  // the second picture, where there is one, which is counted as well. Where a second
+  // cannot be looked for (the sizes cannot be told), that is said once the picture that
+  // came is on screen: it has had its turn, and no picture is passed over for it.
   function comeUp() {
     head = sequence.next();
     const step = [head];
-    const second = secondFor(head);
+    let second = null;
+    let wrong = null;
+    try {
+      second = secondFor(head);
+    } catch (error) {
+      wrong = error;
+    }
     if (second !== null) {
       sequence.take(second);
       step.push(second);
@@ -110,15 +117,19 @@ export function openPlaying({ kept = null, now = Date.now, random = Math.random,
     if (history.length > remember) history.shift();
     at = history.length - 1;
     toKeep();
+    if (wrong !== null) throw wrong;
   }
 
   // The picture after the one that is on screen: what was on screen after it, where it
   // was gone back to; otherwise what the order brings. Says whether there is one.
   function forward() {
     if (pictures.length === 0) return false;
-    if (at < history.length - 1) at += 1;
-    else comeUp();
-    since = now();
+    try {
+      if (at < history.length - 1) at += 1;
+      else comeUp();
+    } finally {
+      since = now();
+    }
     return true;
   }
 
@@ -172,7 +183,7 @@ export function openPlaying({ kept = null, now = Date.now, random = Math.random,
     // order brings. Of two that are on screen, the one that is still of the deck stays.
     take({ pictures: files, shuffle: mixed, secondsPerPicture: seconds, sideBySide = false, targetResolution = null, fillScreen = false, fillScreenMaxPercent = null, crop = false, cropMaxPercent = null }) {
       secondsPerPicture = seconds;
-      const [wasFirst, wasShown] = [on()?.[0] ?? null, shownAs()];
+      const before = showing().files;
       pairing = sideBySide && targetResolution !== null ? { stage: targetResolution, how: { fillScreen, fillScreenMaxPercent, crop, cropMaxPercent } } : null;
       const asItWas = sequence !== null && mixed === shuffle && files.length === pictures.length && files.every((file, place) => file === pictures[place]);
       if (!asItWas) {
@@ -185,6 +196,9 @@ export function openPlaying({ kept = null, now = Date.now, random = Math.random,
         history = still.map(({ step }) => step);
         at = was === null ? -1 : here === -1 ? history.length : here;
         sequence = openSequence({ pictures: files, shuffle: mixed, after: head, were: pictures, shown: sequence === null ? roundKept : sequence.shown(), random });
+        // (The order goes on from where it is now: the picture it went on from may be one
+        // that has left the deck, which the next deck that is given would not know.)
+        head = sequence.shown().at(-1) ?? null;
         pictures = [...files];
         shuffle = mixed;
         for (const file of [...times.keys()]) if (!are.has(file)) times.delete(file);
@@ -194,10 +208,12 @@ export function openPlaying({ kept = null, now = Date.now, random = Math.random,
           else at = -1;
         }
       }
-      // Another picture is on screen: it has its time. (Where it is only that two are not
-      // together any more, the one that stays has the time it had.)
-      if ((on()?.[0] ?? null) !== wasFirst) since = now();
-      if (shownAs() !== wasShown) {
+      // A picture that was not on screen is on screen now: it has its time. (One that
+      // stays, as the other of two has left the deck, or as the two are not together any
+      // more, has the time it had.)
+      const after = showing().files;
+      if (after.length === 0 || !before.includes(after[0])) since = now();
+      if (JSON.stringify(after) !== JSON.stringify(before)) {
         moves += 1;
         tell();
       }

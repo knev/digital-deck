@@ -57,9 +57,10 @@ test('what goes wrong that is not of the disk is not passed over: whoever asks f
   const { sizeOf, asked } = reader({ a: new TypeError('something of the program'), b: wide });
   const sizes = openSizes({ sizeOf });
   sizes.want(['a', 'b']);
-  await assert.rejects(sizes.settled(), TypeError);
-  assert.throws(() => sizes.of('b'), /something of the program/);
-  assert.throws(() => sizes.want(['b']), /something of the program/);
+  await assert.rejects(sizes.settled(), (error) => error.cause instanceof TypeError);
+  // (It is said of which file it was: that is where to look.)
+  assert.throws(() => sizes.of('b'), /The size of the picture in a could not be read: something of the program/);
+  assert.throws(() => sizes.want(['b']), /The size of the picture in a could not be read: something of the program/);
   // (Nothing more is read.)
   assert.deepEqual(asked, ['a']);
 });

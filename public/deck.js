@@ -122,7 +122,7 @@ function move(picture, room) {
 // found the second.
 function put({ places, pictures }) {
   const { pair } = moving;
-  const stage = stageNow();
+  const space = stageNow();
   const laid = placesOf(pair);
   places.forEach((place, index) => {
     const at = laid[index];
@@ -133,8 +133,8 @@ function put({ places, pictures }) {
     // (Where the picture is in its place: in the middle of it, or, of two whole ones,
     // nearer to the other.)
     picture.style.objectPosition = pair !== null && pair.along === 'down' ? `50% ${at.position * 100}%` : `${at.position * 100}% 50%`;
-    picture.dataset.fit = pair === null ? fitOf(moving, stage, { width: picture.naturalWidth, height: picture.naturalHeight }) : pair.fit;
-    const room = { width: stage.width * at.width, height: stage.height * at.height };
+    picture.dataset.fit = pair === null ? fitOf(moving, space, { width: picture.naturalWidth, height: picture.naturalHeight }) : pair.fit;
+    const room = { width: space.width * at.width, height: space.height * at.height };
     move(picture, room);
   });
 }

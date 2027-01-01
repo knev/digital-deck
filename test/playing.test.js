@@ -485,3 +485,46 @@ test('a picture whose size is not known, or not yet, is shown by itself, and is 
   wait(10);
   assert.deepEqual(both(playing), ['raw']);
 });
+
+test('in their own order, when the two that are on screen are taken out of the deck one after the other, the pictures go on with the one that comes after them', () => {
+  const pictures = ['l1', 'l2', 'l3', 'l4', 'l5', 'l6'];
+  for (const [first, second] of [['l4', 'l3'], ['l3', 'l4']]) {
+    const { playing, wait } = player({ sizes: sizesOf(pictures) });
+    playing.take(sideBySide(pictures));
+    playing.tick();
+    wait(10);
+    assert.deepEqual(both(playing), ['l3', 'l4']);
+    playing.take(sideBySide(pictures.filter((file) => file !== first)));
+    assert.deepEqual(both(playing), [second], `${first} first`);
+    playing.take(sideBySide(pictures.filter((file) => file !== first && file !== second)));
+    assert.deepEqual(both(playing), ['l5', 'l6'], `${first} first`);
+  }
+});
+
+test('when the first of the two that are on screen is taken out of the deck, the second stays for the time it still has, as the first does when the second is', () => {
+  const pictures = ['l1', 'l2', 'l3', 'l4'];
+  const { playing, wait } = player({ sizes: sizesOf(pictures) });
+  playing.take(sideBySide(pictures));
+  playing.tick();
+  wait(4);
+  playing.take(sideBySide(['l2', 'l3', 'l4']));
+  assert.deepEqual([both(playing), playing.state().left], [['l2'], 6000]);
+  // Its time is up when it would have been: the next come then.
+  wait(6);
+  assert.deepEqual(both(playing), ['l3', 'l4']);
+});
+
+test('when the sizes cannot be told while a second picture is looked for, that is said, and the picture that came is on screen all the same: no picture is passed over for it', () => {
+  const pictures = ['l1', 'l2', 'l3'];
+  const clock = { at: 1000 };
+  let failing = true;
+  const sizeOf = (file) => { if (failing) throw new Error('the sizes cannot be told'); return LYING; };
+  const playing = openPlaying({ now: () => clock.at, random: () => 0, sizeOf });
+  playing.take(sideBySide(pictures));
+  assert.throws(() => playing.tick(), /the sizes cannot be told/);
+  // l1 came, and is on screen, counted once; asked again, nothing goes wrong and nothing has moved on.
+  failing = false;
+  playing.tick();
+  assert.equal(playing.state().picture, 'l1');
+  assert.deepEqual(playing.map().map(({ file, times, now }) => [file, times, now]), [['l1', 1, true], ['l2', 0, false], ['l3', 0, false]]);
+});

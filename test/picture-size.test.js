@@ -105,6 +105,49 @@ test('what is no picture of these kinds says no size; and the start of a file th
   assert.equal(sizeIn(boxes.subarray(0, 60)), undefined);
 });
 
+test('a HEIC or an AVIF whose boxes are not as boxes have to be says no size: it is a file that is not read, and nothing goes wrong for it', () => {
+  // What is in the box of the properties is followed by four bytes of nothing, which are no box.
+  const padded = Buffer.concat([
+    box('ftyp', Buffer.from('heic'), u32(0), Buffer.from('mif1')),
+    full('meta', 0, full('hdlr', 0, u32(0), Buffer.from('pict'), Buffer.alloc(13)), full('pitm', 0, u16(1)), box('iprp', box('ipco', ispe(4032, 3024)), full('ipma', 0, u32(1), u16(1), Buffer.from([1, 1]))), Buffer.alloc(4)),
+    box('mdat', Buffer.alloc(16)),
+  ]);
+  assert.equal(sizeIn(padded), null);
+  // The same in the list of the properties, and in the box around it.
+  const inTheList = heif('heic', [ispe(4032, 3024), Buffer.alloc(4)], [[1]]);
+  assert.equal(sizeIn(inTheList), null);
+  const around = Buffer.concat([
+    box('ftyp', Buffer.from('heic'), u32(0), Buffer.from('mif1')),
+    full('meta', 0, full('pitm', 0, u16(1)), box('iprp', box('ipco', ispe(4032, 3024)), Buffer.alloc(5))),
+  ]);
+  assert.equal(sizeIn(around), null);
+  // A box in the list that says it is longer than the list is.
+  const long = heif('heic', [ispe(4032, 3024)], [[1]]);
+  const listAt = long.indexOf('ipco') - 4;
+  long.writeUInt32BE(long.readUInt32BE(listAt + 8) + 64, listAt + 8);
+  assert.equal(sizeIn(long), null);
+  // One that names a property that is not in the list, or none that is a size.
+  assert.equal(sizeIn(heif('heic', [ispe(4032, 3024)], [[7]])), null);
+  assert.equal(sizeIn(heif('heic', [irot(1)], [[1]])), null);
+});
+
+test('a JPEG whose camera wrote something of the picture that cannot be read says its size all the same: as it is stored, as nothing says that it is turned', () => {
+  // What the camera wrote says that its list starts far beyond where it ends.
+  const broken = part(0xe1, Buffer.concat([Buffer.from('Exif\0\0'), Buffer.from('MM'), u16(42), u32(90000), u16(1)]));
+  assert.deepEqual(sizeIn(jpeg(broken, frame(4032, 3024))), { width: 4032, height: 3024 });
+  // Or that the list has more in it than there is of it.
+  const short = part(0xe1, Buffer.concat([Buffer.from('Exif\0\0'), Buffer.from('II'), le16(42), le32(8), le16(200), le16(0x010f), le16(2)]));
+  assert.deepEqual(sizeIn(jpeg(short, frame(1600, 1200))), { width: 1600, height: 1200 });
+});
+
+test('a picture that is said to be nothing wide or nothing high has no size', () => {
+  assert.equal(sizeIn(png(0, 1000)), null);
+  assert.equal(sizeIn(png(1500, 0)), null);
+  assert.equal(sizeIn(gif(0, 0)), null);
+  assert.equal(sizeIn(jpeg(frame(4032, 0))), null);
+  assert.equal(sizeIn(heif('avif', [ispe(0, 3000)], [[1]])), null);
+});
+
 // ---- Read from the disk.
 
 test('the size of a picture is read from the start of its file, and from more of it where the start does not say', async () => {

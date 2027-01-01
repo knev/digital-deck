@@ -11,9 +11,17 @@ const text = (bytes, from, to) => bytes.toString('latin1', from, to);
 const turnedOnItsSide = ({ width, height }) => ({ width: height, height: width });
 
 // Which way the camera says the picture is turned (1 to 8), in what it wrote of the
-// picture (`exif`, from "Exif" on); null where it does not say.
+// picture (`exif`, from "Exif" on); null where it does not say, or where what it wrote
+// cannot be read (it points beyond its own end): the picture is then as it is stored.
 function orientationIn(exif) {
-  const tiff = exif.subarray(6);
+  try {
+    return orientationOf(exif.subarray(6));
+  } catch (error) {
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
+}
+function orientationOf(tiff) {
   const low = text(tiff, 0, 2) === 'II';
   if (!low && text(tiff, 0, 2) !== 'MM') return null;
   const two = (at) => (low ? tiff.readUInt16LE(at) : tiff.readUInt16BE(at));
@@ -128,15 +136,24 @@ function inHeif(bytes) {
   if (!meta) return undefined;
   if (meta.end > bytes.length) return undefined;
   const of = (boxes, type) => boxes.find((box) => box.type === type);
+  // The boxes in a box that is all there: they are as boxes have to be, each within the
+  // box it is in, or the file is not one that is read here.
+  const inBox = (start, end) => {
+    const boxes = boxesIn(bytes, start, end);
+    return boxes && boxes.every((box) => box.end <= end) ? boxes : null;
+  };
   // (A box that says its version before what is in it: four bytes.)
-  const inMeta = boxesIn(bytes, meta.start + 4, meta.end);
+  const inMeta = inBox(meta.start + 4, meta.end);
+  if (inMeta === null) return null;
   const [which, all] = [of(inMeta, 'pitm'), of(inMeta, 'iprp')];
   if (!which || !all) return null;
-  const inAll = boxesIn(bytes, all.start, all.end);
+  const inAll = inBox(all.start, all.end);
+  if (inAll === null) return null;
   const [properties, whose] = [of(inAll, 'ipco'), of(inAll, 'ipma')];
   if (!properties || !whose) return null;
   const picture = bytes[which.start] === 0 ? bytes.readUInt16BE(which.start + 4) : bytes.readUInt32BE(which.start + 4);
-  const listed = boxesIn(bytes, properties.start, properties.end);
+  const listed = inBox(properties.start, properties.end);
+  if (listed === null) return null;
   // The properties of each thing, by their numbers in the list, from 1.
   const wideNumbers = (bytes[whose.start + 3] & 1) === 1;
   let at = whose.start + 8;
@@ -162,18 +179,25 @@ function inHeif(bytes) {
   return null;
 }
 
+// What a file says, by the kind it is.
+function asItSays(bytes) {
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) return inJpeg(bytes);
+  if (text(bytes, 0, 8) === '\x89PNG\r\n\x1a\n') return inPng(bytes);
+  if (text(bytes, 0, 6) === 'GIF87a' || text(bytes, 0, 6) === 'GIF89a') return inGif(bytes);
+  if (text(bytes, 0, 4) === 'RIFF' && text(bytes, 8, 12) === 'WEBP') return inWebp(bytes);
+  if (text(bytes, 4, 8) === 'ftyp') return inHeif(bytes);
+  return null;
+}
+
 // What the start of a file (`bytes`) says of the size of its picture: its width and its
 // height, as the picture is shown. Null where the file is not of a kind that is read
 // here, or is not as such a file has to be. Undefined where the bytes end before the
 // size is said: more of the file is to be read.
 export function sizeIn(bytes) {
   try {
-    if (bytes[0] === 0xff && bytes[1] === 0xd8) return inJpeg(bytes);
-    if (text(bytes, 0, 8) === '\x89PNG\r\n\x1a\n') return inPng(bytes);
-    if (text(bytes, 0, 6) === 'GIF87a' || text(bytes, 0, 6) === 'GIF89a') return inGif(bytes);
-    if (text(bytes, 0, 4) === 'RIFF' && text(bytes, 8, 12) === 'WEBP') return inWebp(bytes);
-    if (text(bytes, 4, 8) === 'ftyp') return inHeif(bytes);
-    return null;
+    const size = asItSays(bytes);
+    // (A picture that is said to be nothing wide, or nothing high, has no size.)
+    return size && !(size.width > 0 && size.height > 0) ? null : size;
   } catch (error) {
     // (What was to be read lies beyond the bytes that are there.)
     if (error instanceof RangeError) return undefined;

@@ -31,7 +31,7 @@ export function openSizes({ disk = PLAIN_DISK, sizeOf = readFromDisk } = {}) {
         // A file that cannot be read (it is gone, it may not be read) says no size. What
         // else goes wrong is not of the disk.
         if (typeof error.code !== 'string') {
-          failure = error;
+          failure = new Error(`The size of the picture in ${file} could not be read: ${error.message}`, { cause: error });
           waiting.clear();
           return;
         }
