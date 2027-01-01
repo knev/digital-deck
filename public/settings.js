@@ -305,8 +305,9 @@ $('browse').onclick = async () => {
   $('picture-dirs').rows = Math.max(4, foldersWritten().length + 1);
 };
 $('time-unit').append(...UNITS.map(({ name }) => el('option', { value: name, textContent: name })));
-// The Target Resolution is its two numbers: they are edited and saved as one.
-$('target-buttons').replaceWith(editThenSave([$('target-width'), $('target-height')], async () => showDisplay(await change({ targetResolution: targetWritten() }))));
+// The Target Resolution is its two numbers: they are edited and saved as one, with the
+// buttons at the foot of Display. (The two switches there are stored as they are flipped.)
+$('display-buttons').replaceWith(editThenSave([$('target-width'), $('target-height')], async () => showDisplay(await change({ targetResolution: targetWritten() }))));
 // All of Timing is changed in one go, and all of it is taken or none.
 $('timing-buttons').replaceWith(editThenSave(['time-amount', 'time-unit', 'ken-burns-zoom', 'ken-burns-horizontal', 'ken-burns-vertical'].map($), async () => showTiming(await change(timingWritten()))));
 // A switch is stored as it is flipped, and says so: `flip` is the switch, `said` where it

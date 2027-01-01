@@ -702,11 +702,14 @@ test('a file that is copied from a list of pictures is the file as it is: the tw
 test('under Display, over the two switches, is the Target Resolution: two numbers with an x between them, so many pixels wide and high, which Edit opens', async () => {
   const page = (await get('/personal/settings'))[2];
   const display = page.slice(page.indexOf('<h2>Display</h2>'), page.indexOf('<h2>Timing</h2>'));
-  // What it is, then on one line: the width, an x, the height, what they are numbers of, and Edit.
-  assert.match(display, /<span class="label">Target Resolution<\/span>\s*<div class="row one-line close">\s*<input id="target-width" class="field pixels" type="number" min="1" max="16384" step="1" inputmode="numeric" aria-label="Target Resolution: width, in pixels" disabled>\s*<span>x<\/span>\s*<input id="target-height" class="field pixels" type="number" min="1" max="16384" step="1" inputmode="numeric" aria-label="Target Resolution: height, in pixels" disabled>\s*<span>px<\/span>\s*<div id="target-buttons"><\/div>\s*<\/div>\s*<\/div>\s*<div class="hints">[\s\S]*id="fill-screen"/);
+  // What it is, then on one line: the width, an x, the height, and what they are numbers of.
+  assert.match(display, /<span class="label">Target Resolution<\/span>\s*<div class="row one-line close">\s*<input id="target-width" class="field pixels" type="number" min="1" max="16384" step="1" inputmode="numeric" aria-label="Target Resolution: width, in pixels" disabled>\s*<span>x<\/span>\s*<input id="target-height" class="field pixels" type="number" min="1" max="16384" step="1" inputmode="numeric" aria-label="Target Resolution: height, in pixels" disabled>\s*<span>px<\/span>\s*<\/div>\s*<\/div>\s*<div class="hints">[\s\S]*id="fill-screen"/);
+  // Edit is at the foot of the section, as it is in the others: under the two switches and what is said of them, and the only one there.
+  assert.equal(display.match(/id="[a-z-]*-buttons"/g).length, 1);
+  assert.match(display, /id="crop"[\s\S]*<div class="hints">[\s\S]*?<\/div>\s*<div id="display-buttons"><\/div>\s*<\/div>\s*<\/section>/);
   const script = (await get('/settings.js'))[2];
   // The two are edited and saved as one: both, or neither.
-  assert.match(script, /\$\('target-buttons'\)\.replaceWith\(editThenSave\(\[\$\('target-width'\), \$\('target-height'\)\], async \(\) => showDisplay\(await change\(\{ targetResolution: targetWritten\(\) \}\)\)\)\);/);
+  assert.match(script, /\$\('display-buttons'\)\.replaceWith\(editThenSave\(\[\$\('target-width'\), \$\('target-height'\)\], async \(\) => showDisplay\(await change\(\{ targetResolution: targetWritten\(\) \}\)\)\)\);/);
   assert.match(script, /if \(width === '' && height === ''\) return null;/);
   // A deck has none until it is set.
   assert.equal((await getJson('/personal/api/settings'))[1].targetResolution, null);

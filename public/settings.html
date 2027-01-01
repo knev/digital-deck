@@ -101,7 +101,7 @@
         <p class="muted">How a picture is put on the screen.</p>
       </div>
       <div class="fields">
-        <!-- The resolution of the screen that the deck is made for: the width, an x, the height, in pixels, on one line with the buttons that edit them (Edit, then Cancel or Save). Neither, and the deck has none. -->
+        <!-- The resolution of the screen that the deck is made for: the width, an x, the height, in pixels, on one line. Neither, and the deck has none. They are edited at the foot of the section, as in the others: Edit, then Cancel or Save. -->
         <div class="group">
           <span class="label">Target Resolution</span>
           <div class="row one-line close">
@@ -109,7 +109,6 @@
             <span>x</span>
             <input id="target-height" class="field pixels" type="number" min="1" max="16384" step="1" inputmode="numeric" aria-label="Target Resolution: height, in pixels" disabled>
             <span>px</span>
-            <div id="target-buttons"></div>
           </div>
         </div>
         <div class="hints">
@@ -131,6 +130,7 @@
           <p class="hint small">With <em>Fill the screen</em> switched on, a picture is shown as large as the screen, with no dark beside it. <em>Crop</em> says how. Switched on, the picture keeps its shape, and what of it does not fit is cut away, the same on both sides: left and right, or top and bottom. Switched off, nothing of it is cut away: it is stretched to the shape of the screen, wider or higher than it is.</p>
           <p class="hint small">With <em>Fill the screen</em> switched off, every picture is shown whole and in its own shape, and the screen is dark where the picture does not reach; <em>Crop</em> does nothing then. What is filled is the space of the <em>Target Resolution</em>; without one, the window of the browser, whatever its size.</p>
         </div>
+        <div id="display-buttons"></div>
       </div>
     </section>
   </form>

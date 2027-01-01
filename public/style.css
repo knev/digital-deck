@@ -76,9 +76,8 @@ textarea.field { resize: vertical; line-height: 1.6; }
 .label { font-size: 15px; font-weight: 500; }
 /* Several fields on one line, each with what it is beside it. */
 .row.one-line { flex-wrap: nowrap; align-items: center; gap: 22px; }
-/* Two numbers that are one thing, close together with what is between them (a width x a height), and after them the buttons that edit them. */
+/* Two numbers that are one thing, close together with what is between them (a width x a height). */
 .row.one-line.close { gap: 8px; }
-.row.one-line.close > .row-tools { margin-left: 14px; }
 .field.pixels { width: 6em; }
 label.beside { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; white-space: nowrap; }
 .field.short { width: 4.6em; }
