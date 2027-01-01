@@ -37,10 +37,18 @@ test('one picture has the whole of the stage; two that are side by side have eac
   assert.deepEqual(placesOf({ along: 'across', shares: [0.64, 0.36] }), [{ left: 0, top: 0, width: 0.64, height: 1 }, { left: 0.64, top: 0, width: 0.36, height: 1 }]);
 });
 
-test('two that do not take all of the stage are together in its middle: what is left of it is dark at the two ends, and not between them', () => {
+test('two that do not take all of the stage have each half of what is left of it: each is in the middle of its part, with as much dark on its one side as on its other', () => {
+  // One of 0.4 of the stage over one of 0.3: 0.3 is left, 0.15 for each. The parts are 0.55 and 0.45 of the stage.
   const [over, under] = placesOf({ along: 'down', shares: [0.4, 0.3] });
-  assert.ok(near(over.top, 0.15) && near(over.height, 0.4) && near(under.top, 0.55) && near(under.height, 0.3));
+  assert.ok(near(over.top, 0) && near(over.height, 0.55) && near(under.top, 0.55) && near(under.height, 0.45));
   assert.deepEqual([over.left, over.width, under.left, under.width], [0, 1, 0, 1]);
+  // (A picture is in the middle of its place: the dark is 0.075, the picture, 0.15 between the two, the picture, 0.075.)
+  // Beside each other: two of a quarter each have half of the stage each.
   const [left, right] = placesOf({ along: 'across', shares: [0.25, 0.25] });
-  assert.ok(near(left.left, 0.25) && near(right.left, 0.5) && near(right.left + right.width, 0.75));
+  assert.ok(near(left.left, 0) && near(left.width, 0.5) && near(right.left, 0.5) && near(right.width, 0.5));
+  // The parts are all of the stage, whatever the pictures take of it.
+  for (const shares of [[0.4, 0.3], [0.5625, 0.375], [0.5, 0.5], [0.1, 0.2]]) {
+    const [first, second] = placesOf({ along: 'across', shares });
+    assert.ok(near(first.left, 0) && near(first.width, second.left) && near(second.left + second.width, 1), JSON.stringify(shares));
+  }
 });
