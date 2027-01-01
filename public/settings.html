@@ -101,7 +101,7 @@
         <p class="muted">How a picture is put on the screen.</p>
       </div>
       <div class="fields">
-        <!-- The resolution of the screen that the deck is made for: the width, an x, the height, in pixels, on one line. Neither, and the deck has none. They are edited at the foot of the section, as in the others, with the two boxes to tick and their maximums under them: Edit, then Cancel or Save. -->
+        <!-- The resolution of the screen that the deck is made for: the width, an x, the height, in pixels, on one line. Neither, and the deck has none. Behind them, the switch that shows what is outside that space: it is stored as it is flipped. The two numbers are edited at the foot of the section, as in the others, with the two boxes to tick and their maximums under them: Edit, then Cancel or Save. -->
         <div class="group">
           <span class="label">Target Resolution</span>
           <div class="row one-line close">
@@ -109,11 +109,14 @@
             <span>x</span>
             <input id="target-height" class="field pixels" type="number" min="1" max="16384" step="1" inputmode="numeric" aria-label="Target Resolution: height, in pixels" disabled>
             <span>px</span>
+            <label class="check"><input id="show-border" class="switch" type="checkbox" role="switch"> Show Border</label>
+            <span id="show-border-said" class="hint saved-mark" role="status"></span>
           </div>
         </div>
         <div class="hints">
           <p class="hint small">The resolution of the screen that the deck is made for: the width, then the height, 2160 x 3840 for a 4K screen that stands upright. The pictures are put in a space of that many pixels, which every screen shows as large as fits its window: on a screen of that resolution, in full screen, it is the screen; in any other window it is smaller or larger, with dark beside it where the shape is another. So the deck looks the same wherever it is opened.</p>
-          <p class="hint small">With neither written, the space is the window of the browser, whatever its size.</p>
+          <p class="hint small"><em>Show Border</em> makes what is outside that space visible, where a window is another shape: grey, in stripes, where it is dark otherwise, so that it is seen where the screen of that resolution ends. On that screen itself, in full screen, there is nothing outside. The switch is stored as it is flipped.</p>
+          <p class="hint small">With neither number written, the space is the window of the browser, whatever its size, and there is nothing outside it.</p>
         </div>
         <!-- Two boxes to tick, one under the other. Behind each, the box of its maximum, of a hundred: none, and there is no limit. The four are edited at the foot of the section, with the Target Resolution. Under them, what the two do. -->
         <div class="group">

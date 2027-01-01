@@ -167,6 +167,9 @@ function follow(said) {
   const moved = moving === null ? null : movingOf(moving);
   moving = said;
   setStage();
+  // A deck that shows the border has what is outside the stage drawn as such (style.css):
+  // the page says so of itself.
+  document.body.classList.toggle('border', said.showBorder);
   hold(said.paused);
   if (said.picture === null) {
     stop('There are no pictures to show. Choose the picture folders under Settings.');

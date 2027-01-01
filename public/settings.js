@@ -245,12 +245,14 @@ function showFileTypes({ converters, pictureEndings }) {
   $('copies').textContent = `The copies are kept in ${converters.directory} while Digital Deck runs: at most ${Math.round(converters.maxBytes / (1024 * 1024))} MB of them, those longest unused going first. A tool that is installed while Digital Deck runs is found within a minute: load this page again then.`;
 }
 
-// Display: the resolution of the screen that the deck is made for, where it has one; and
+// Display: the resolution of the screen that the deck is made for, where it has one, and
+// whether what is outside the space of that resolution is shown as such; and
 // whether a picture may be stretched to fill the screen, or cropped, each within which
 // maximum (none, where the field is empty).
-function showDisplay({ targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent }) {
+function showDisplay({ targetResolution, showBorder, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent }) {
   $('target-width').value = targetResolution === null ? '' : targetResolution.width;
   $('target-height').value = targetResolution === null ? '' : targetResolution.height;
+  $('show-border').checked = showBorder;
   $('fill-screen').checked = fillScreen;
   $('fill-screen-max').value = fillScreenMaxPercent ?? '';
   $('crop').checked = crop;
@@ -341,6 +343,8 @@ function storedAsFlipped(flip, said, name) {
   };
 }
 storedAsFlipped($('shuffle'), $('shuffle-said'), 'shuffle');
+// What is outside the space of the Target Resolution is shown, or not, without Edit.
+storedAsFlipped($('show-border'), $('show-border-said'), 'showBorder');
 // The Ken Burns effect is turned on and off without Edit, and without a number being changed.
 storedAsFlipped($('ken-burns'), $('ken-burns-said'), 'kenBurns');
 

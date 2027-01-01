@@ -31,6 +31,14 @@ const SETTINGS = {
     fits: (value) => value === null || (typeof value === 'object' && !Array.isArray(value) && Object.keys(value).sort().join() === 'height,width' && [value.width, value.height].every((pixels) => Number.isInteger(pixels) && pixels >= 1 && pixels <= 16384)),
     form: 'The Target Resolution has to be a width and a height, each a whole number of pixels from 1 to 16384, or neither',
   },
+  // Whether what is outside that space is shown as such, where a window is another shape
+  // than the space: grey, where it is dark otherwise, to see where the screen of that
+  // resolution ends. (Without a target resolution there is nothing outside.)
+  showBorder: {
+    unset: false,
+    fits: (value) => typeof value === 'boolean',
+    form: 'showBorder has to be true or false',
+  },
   // How a picture is put on the screen (see public/fit.js). Whole, with the screen dark
   // where the picture does not reach, until the deck may do one of two things about the
   // dark, each of them only within its maximum, of a hundred; null is no maximum.

@@ -76,8 +76,9 @@ textarea.field { resize: vertical; line-height: 1.6; }
 .label { font-size: 15px; font-weight: 500; }
 /* Several fields on one line, each with what it is beside it. */
 .row.one-line { flex-wrap: nowrap; align-items: center; gap: 22px; }
-/* Two numbers that are one thing, close together with what is between them (a width x a height). */
+/* Two numbers that are one thing, close together with what is between them (a width x a height); a switch that is behind them stands off a little. */
 .row.one-line.close { gap: 8px; }
+.row.one-line.close > .check { margin-left: 18px; }
 .field.pixels { width: 6em; }
 label.beside { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; white-space: nowrap; }
 .field.short { width: 4.6em; }
@@ -107,7 +108,7 @@ label.beside { flex-direction: row; align-items: center; gap: 8px; font-weight: 
 .row-tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .row-tools.start { justify-content: flex-start; }
 .row-tools .secondary { height: var(--tools-high); font-size: 13px; }
-.row-tools .saved-mark { flex: none; margin: 0 0 0 4px; white-space: nowrap; font-size: 12px; }
+.row-tools .saved-mark, .row .saved-mark { flex: none; margin: 0 0 0 4px; white-space: nowrap; font-size: 12px; }
 /* A switch: it is stored as it is flipped. */
 .check { flex-direction: row; align-items: center; gap: 10px; }
 /* A box to tick, with its name after it; where two are one under the other, each with a field behind it, the names are as wide as each other, so the fields are one under the other too. */
@@ -237,8 +238,11 @@ body.deck { display: block; background: #000; color: #fff; overflow: hidden; }
 body.deck.idle { cursor: none; }
 /* The stage: the space the pictures are put in, and what goes beyond it is not shown. It is the window, until the deck has a
    target resolution (Display, under Settings): then it has that many pixels, and deck.js shows it in the middle of the window,
-   as large as fits there (stage.js). */
-.stage { position: fixed; inset: 0; overflow: hidden; }
+   as large as fits there (stage.js). It is dark where a picture does not reach, as the screen of that resolution is. What is
+   outside it, where the window is another shape, is dark as well, until the deck shows the border: then it is grey, in slanting
+   stripes, as what is not part of a drawing is hatched. */
+.stage { position: fixed; inset: 0; overflow: hidden; background: #000; }
+body.deck.border { background: repeating-linear-gradient(135deg, #3b3b43 0 14px, #474750 14px 28px); }
 .stage.target { inset: auto; top: 50%; left: 50%; }
 /* The two pictures lie one over the other, each as large as fits the stage whole; the one that shows fades in as the other fades out.
    A picture that the deck stretches or crops (Display, under Settings: deck.js says which of each picture, by fit.js) is as large as the
