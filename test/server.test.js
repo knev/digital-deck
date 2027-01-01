@@ -901,7 +901,9 @@ test('a deck with a target resolution tells its screens, which put the pictures 
   await put('/screens/api/settings', { showBorder: true });
   assert.equal((await getJson('/screens/api/playing'))[1].showBorder, true);
   await put('/screens/api/settings', { showBorder: false });
-  assert.match(script, /document\.body\.classList\.toggle\('border', said\.showBorder\);/);
+  // (It is shown where the server says so, and only there: a server that does not say, one that was started before there
+  // was a border to show, has the page leave it off. Told nothing, the page would turn it on and off, every time it asked.)
+  assert.match(script, /document\.body\.classList\.toggle\('border', said\.showBorder === true\);/);
   assert.match(style, /body\.deck\.border \{ background: repeating-linear-gradient\(/);
 });
 

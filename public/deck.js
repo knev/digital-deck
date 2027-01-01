@@ -168,8 +168,10 @@ function follow(said) {
   moving = said;
   setStage();
   // A deck that shows the border has what is outside the stage drawn as such (style.css):
-  // the page says so of itself.
-  document.body.classList.toggle('border', said.showBorder);
+  // the page says so of itself, where the server says so, and only there. (A Digital Deck
+  // that was started before there was a border to show does not say: told nothing, the
+  // page would turn the border on and off, every time it asked.)
+  document.body.classList.toggle('border', said.showBorder === true);
   hold(said.paused);
   if (said.picture === null) {
     stop('There are no pictures to show. Choose the picture folders under Settings.');
