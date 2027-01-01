@@ -53,6 +53,19 @@ function onOneLine(file) {
     el('span', { className: 'end', textContent: file.slice(name) }),
   ]);
 }
+// A file that is drawn so is two parts, side by side, and a browser that copies what is
+// selected puts a new line between two such parts. So what is selected within one file
+// is put on the clipboard in one piece, as the file is. (What is selected across more
+// than one file, or across anything else of the page, is copied as the browser does it.)
+document.addEventListener('copy', (event) => {
+  const selection = getSelection();
+  if (selection.isCollapsed) return;
+  const over = selection.getRangeAt(0).commonAncestorContainer;
+  const file = (over.nodeType === Node.ELEMENT_NODE ? over : over.parentElement).closest('.path.one-line');
+  if (file === null) return;
+  event.clipboardData.setData('text/plain', selection.toString().replace(/\n/g, ''));
+  event.preventDefault();
+});
 
 // A link that shows a picture by itself, with the file it is in full, in a new tab or
 // window of the browser: what is pressed on is as `looks` and `inside` say. The tab is

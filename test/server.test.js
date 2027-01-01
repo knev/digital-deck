@@ -688,6 +688,17 @@ test('under Display, above Timing, are two switches, one under the other: Fill t
   assert.equal((await put('/personal/api/settings', { crop: true }))[1].crop, true);
 });
 
+test('a file that is copied from a list of pictures is the file as it is: the two parts it is drawn in, side by side, are copied without a new line between them', async () => {
+  const script = (await get('/settings.js'))[2];
+  // (A file is drawn in two parts, so that its middle can give way: a browser copies two such parts with a new line between them.)
+  assert.match(script, /el\('span', \{ className: 'start', textContent: file\.slice\(0, name\) \}\),\s*el\('span', \{ className: 'end', textContent: file\.slice\(name\) \}\),/);
+  const copying = /document\.addEventListener\('copy', \(event\) => \{[\s\S]*?\n\}\);/.exec(script)[0];
+  // What is selected is within one file: then it is put on the clipboard in one piece, in place of what the browser would put there.
+  assert.match(copying, /\.closest\('\.path\.one-line'\)/);
+  assert.match(copying, /event\.clipboardData\.setData\('text\/plain', selection\.toString\(\)\.replace\(\/\\n\/g, ''\)\);/);
+  assert.match(copying, /event\.preventDefault\(\);/);
+});
+
 test('under Display, over the two switches, is the Target Resolution: two numbers with an x between them, so many pixels wide and high, which Edit opens', async () => {
   const page = (await get('/personal/settings'))[2];
   const display = page.slice(page.indexOf('<h2>Display</h2>'), page.indexOf('<h2>Timing</h2>'));
