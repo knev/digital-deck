@@ -356,9 +356,11 @@ storedAsFlipped($('ken-burns'), $('ken-burns-said'), 'kenBurns');
 // for every device: it is said until when, and it can be locked. The PIN it has is asked
 // for where it has one: it is changed and taken away only with it.
 function showPin({ hasPin, left }) {
-  $('pin-state').textContent = !hasPin ? 'This deck has no PIN: it is open to everyone who can reach Digital Deck.'
-    : left === null ? 'This deck has a PIN, and is unlocked, for every device, until it is locked.'
-      : `This deck has a PIN, and is unlocked, for every device: it locks by itself in ${leftSaid(left)}.`;
+  // (Said shortly: it is on one line, with the button that locks the deck behind it. That
+  // it is so for every device is said beside the section.)
+  $('pin-state').textContent = !hasPin ? 'No PIN: the deck is open to everyone who can reach it.'
+    : left === null ? 'Unlocked, until it is locked.'
+      : `Unlocked. Locks by itself in ${leftSaid(left)}.`;
   $('lock-now').hidden = !hasPin;
   $('pin-current-label').hidden = !hasPin;
   $('pin-set').textContent = hasPin ? 'Change the PIN' : 'Set PIN';

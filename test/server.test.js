@@ -610,13 +610,15 @@ test('the pages ask for the PIN where their deck is locked, and go on by themsel
 test('under PIN on the Settings page: a deck with a PIN is locked there, for every device; its PIN is changed or taken away only with the PIN it has; and a time can be set after which it locks by itself', async () => {
   const page = (await get('/personal/settings'))[2];
   const pin = page.slice(page.indexOf('<h2>PIN</h2>'));
-  // How the deck stands.
-  assert.match(pin, /<p id="pin-state" class="hint" role="status"><\/p>/);
+  // How the deck stands, said shortly, on one line with the button that locks the deck now behind it, at the right: that one only where the deck has a PIN.
+  // (The fields are no wider for it than those of the other sections: it is what is said that is short.)
+  assert.match(pin, /<div class="fields">\s*(<!--[\s\S]*?-->\s*)?<div class="row-tools apart">\s*<p id="pin-state" class="hint" role="status"><\/p>\s*<button type="button" id="lock-now" class="secondary" hidden>Lock now<\/button>\s*<\/div>/);
+  assert.match((await get('/style.css'))[2], /\.row-tools\.apart \{ justify-content: space-between; \}/);
   // The PIN it has, which is asked for where it has one; then the new one.
   assert.match(pin, /<label id="pin-current-label" hidden>Current PIN <input id="pin-current" class="field pin-field" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="12"><\/label>\s*<label>New PIN <input id="pin" class="field pin-field"/);
   // The time after which it locks by itself: an amount and its unit, as the time per picture is written; Edit, then Cancel or Save.
-  // Behind the unit, on the same line, the button that locks the deck now: it is there only where the deck has a PIN.
-  assert.match(pin, /<label>Locks by itself after <input id="lock-after-amount" class="field amount" type="number" min="0" step="any" inputmode="decimal" disabled><\/label>\s*<select id="lock-after-unit" class="field unit" aria-label="Unit of the time" disabled><\/select>\s*<button type="button" id="lock-now" class="secondary" hidden>Lock now<\/button>\s*<\/div>[\s\S]*<div id="lock-after-buttons"><\/div>/);
+  // What it is stands over the two, not around the amount: the unit is right behind the amount, however long the words over them are.
+  assert.match(pin, /<label for="lock-after-amount">Locks by itself after<\/label>\s*<div class="row">\s*<input id="lock-after-amount" class="field amount" type="number" min="0" step="any" inputmode="decimal" disabled>\s*<select id="lock-after-unit" class="field unit" aria-label="Unit of the time" disabled><\/select>\s*<\/div>\s*<\/div>[\s\S]*<div id="lock-after-buttons"><\/div>/);
   assert.doesNotMatch(pin, /id="lock-row"/);
   assert.match((await get('/settings.js'))[2], /\$\('lock-now'\)\.hidden = !hasPin;/);
   const script = (await get('/settings.js'))[2];
@@ -628,7 +630,8 @@ test('under PIN on the Settings page: a deck with a PIN is locked there, for eve
   assert.match(script, /\$\('lock-after-buttons'\)\.replaceWith\(editThenSave\(\[\$\('lock-after-amount'\), \$\('lock-after-unit'\)\], async \(\) => showLockAfter\(await change\(\{ lockAfterSeconds: lockAfterWritten\(\) \}\)\)\)\);/);
   // How the deck stands is asked for with what else changes by itself, and said with how long it is until it locks.
   assert.match(script, /showPin\(await api\('GET', 'api\/lock'\)\);/);
-  assert.match(script, /leftSaid\(left\)/);
+  assert.match(script, /: left === null \? 'Unlocked, until it is locked\.'\s*: `Unlocked\. Locks by itself in \$\{leftSaid\(left\)\}\.`;/);
+  assert.match(script, /!hasPin \? 'No PIN: the deck is open to everyone who can reach it\.'/);
 });
 
 test('what could not be done is said where it was asked for: under the buttons of PIN for what is done there, and under Edit, Cancel and Save for a setting that could not be saved', async () => {

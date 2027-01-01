@@ -107,6 +107,9 @@ label.beside { flex-direction: row; align-items: center; gap: 8px; font-weight: 
 .primary, .secondary, .link { white-space: nowrap; }
 .row-tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .row-tools.start { justify-content: flex-start; }
+/* What is said at the left, on one line where there is room, and a button at the right edge. */
+.row-tools.apart { justify-content: space-between; }
+.row-tools.apart > .hint { flex: 1 1 auto; min-width: 0; }
 .row-tools .secondary { height: var(--tools-high); font-size: 13px; }
 .row-tools .saved-mark, .row .saved-mark { flex: none; margin: 0 0 0 4px; white-space: nowrap; font-size: 12px; }
 /* A switch: it is stored as it is flipped. */
