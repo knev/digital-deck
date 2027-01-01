@@ -249,6 +249,10 @@ function showFileTypes({ converters, pictureEndings }) {
   $('copies').textContent = `The copies are kept in ${converters.directory} while Digital Deck runs: at most ${Math.round(converters.maxBytes / (1024 * 1024))} MB of them, those longest unused going first. A tool that is installed while Digital Deck runs is found within a minute: load this page again then.`;
 }
 
+// What a switch of Display said it could not do (Side-by-side, that it takes a target
+// resolution) is said no longer: once the section is saved, and once Cancel is pressed there.
+const displayUnsaid = () => { $('target-error').hidden = true; };
+
 // Display: the resolution of the screen that the deck is made for, where it has one, and
 // whether what is outside the space of that resolution is shown as such, and whether two
 // pictures are put side by side in it; and
@@ -264,7 +268,7 @@ function showDisplay({ targetResolution, showBorder, sideBySide, fillScreen, fil
   $('side-by-side').checked = sideBySide;
   // (What a switch of the section said it could not do is said no longer: the section is
   // shown as it is now, as after Display was saved, which is how a target resolution is set.)
-  $('target-error').hidden = true;
+  displayUnsaid();
   $('fill-screen').checked = fillScreen;
   $('fill-screen-max').value = fillScreenMaxPercent ?? '';
   $('crop').checked = crop;
@@ -334,7 +338,7 @@ const displayWritten = () => ({
 // The fields of Display are edited and saved as one, with the buttons at its foot: the
 // two numbers of the Target Resolution, and the two boxes to tick, each with its maximum.
 // All of it is taken, or none.
-$('display-buttons').replaceWith(editThenSave(['target-width', 'target-height', 'fill-screen', 'fill-screen-max', 'crop', 'crop-max'].map($), async () => showDisplay(await change(displayWritten()))));
+$('display-buttons').replaceWith(editThenSave(['target-width', 'target-height', 'fill-screen', 'fill-screen-max', 'crop', 'crop-max'].map($), async () => showDisplay(await change(displayWritten())), { cancelled: displayUnsaid }));
 // All of Timing is changed in one go, and all of it is taken or none.
 $('timing-buttons').replaceWith(editThenSave(['time-amount', 'time-unit', 'ken-burns-zoom', 'ken-burns-horizontal', 'ken-burns-vertical'].map($), async () => showTiming(await change(timingWritten()))));
 // A switch is stored as it is flipped, and says so: `flip` is the switch, `said` where it

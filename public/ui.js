@@ -166,8 +166,9 @@ const putBack = (field, what) => {
 // A setting is shown disabled and changed on purpose: Edit, then Cancel or Save, then
 // "Saved." The buttons for that, for the fields of one setting. `save` stores what the
 // fields hold; when it cannot (it throws), why is said right under the buttons, where the
-// person is, and not at the top of the page.
-export function editThenSave(fields, save) {
+// person is, and not at the top of the page. `cancelled` is told when Cancel was pressed,
+// where who made the buttons has something to do then.
+export function editThenSave(fields, save, { cancelled = () => {} } = {}) {
   const button = (className, textContent, onclick) => el('button', { type: 'button', className, textContent, onclick });
   const said = el('span', { className: 'hint saved-mark' });
   said.setAttribute('role', 'status');
@@ -191,6 +192,7 @@ export function editThenSave(fields, save) {
     fields.forEach((field, index) => putBack(field, before[index]));
     wrong.hidden = true;
     set(false);
+    cancelled();
   });
   const store = button('primary', 'Save', async () => {
     wrong.hidden = true;

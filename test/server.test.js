@@ -831,7 +831,7 @@ test('under Display, over the two checkboxes, is the Target Resolution: two numb
   assert.match(display, /id="crop"[\s\S]*<div class="hints">[\s\S]*?<\/div>\s*<div id="display-buttons"><\/div>\s*<\/div>\s*<\/section>/);
   const script = (await get('/settings.js'))[2];
   // The two are edited and saved as one: both, or neither. Edit opens them with the two checkboxes and their maximums under them, and all of it is saved as one.
-  assert.match(script, /\$\('display-buttons'\)\.replaceWith\(editThenSave\(\['target-width', 'target-height', 'fill-screen', 'fill-screen-max', 'crop', 'crop-max'\]\.map\(\$\), async \(\) => showDisplay\(await change\(displayWritten\(\)\)\)\)\);/);
+  assert.match(script, /\$\('display-buttons'\)\.replaceWith\(editThenSave\(\['target-width', 'target-height', 'fill-screen', 'fill-screen-max', 'crop', 'crop-max'\]\.map\(\$\), async \(\) => showDisplay\(await change\(displayWritten\(\)\)\), \{ cancelled: displayUnsaid \}\)\);/);
   const sent = /const displayWritten = \(\) => \(\{[\s\S]*?\}\);/.exec(script)[0];
   assert.match(sent, /targetResolution: targetWritten\(\),/);
   assert.match(script, /if \(width === '' && height === ''\) return null;/);
@@ -874,9 +874,16 @@ test('behind Show Border is the switch Side-by-side: stored as it is flipped, an
   assert.match(script, /storedAsFlipped\(\$\('show-border'\), \$\('show-border-said'\), 'showBorder', \$\('target-error'\)\);/);
   const [refused, { error }] = await put('/personal/api/settings', { sideBySide: true });
   assert.deepEqual([refused, error], [400, 'Side-by-side takes a Target Resolution: set that first']);
-  // What was said so is said no longer once Display is saved, which is how a target resolution is set: the section is shown as it is then.
+  // What was said so is said no longer once Display is saved, which is how a target resolution is set: the section is shown as
+  // it is then. Nor once Cancel is pressed there: the section is as it was, and the person has moved on.
+  assert.match(script, /const displayUnsaid = \(\) => \{ \$\('target-error'\)\.hidden = true; \};/);
   const shown = /function showDisplay\(\{[^}]*\}\) \{[\s\S]*?\n\}/.exec(script)[0];
-  assert.match(shown, /\$\('target-error'\)\.hidden = true;/);
+  assert.match(shown, /displayUnsaid\(\);/);
+  assert.match(script, /async \(\) => showDisplay\(await change\(displayWritten\(\)\)\), \{ cancelled: displayUnsaid \}\)\);/);
+  // (The buttons of a section tell who made them that Cancel was pressed.)
+  const shell = (await get('/ui.js'))[2];
+  assert.match(shell, /export function editThenSave\(fields, save, \{ cancelled = \(\) => \{\} \} = \{\}\) \{/);
+  assert.match(shell, /wrong\.hidden = true;\s*set\(false\);\s*cancelled\(\);/);
   // Three pairs of photos on a screen of 2160 x 3840, each with how long the two are together, and what comes of it.
   const rows = [...display.matchAll(/<tr><td>([^<]*)<\/td><td>([^<]*)<\/td><td>([^<]*)<\/td><\/tr>/g)].map(([, ...cells]) => cells);
   assert.deepEqual(rows, [
