@@ -15,7 +15,7 @@
 // one step: they come and go together, for the time of one picture. The second is one of
 // those still to come in the round, and has had its turn in the round with that.
 import { openSequence } from './sequence.js';
-import { fillsAlone, pairOf, partnerOf } from './pairing.js';
+import { fillsAlone, pairOf, partnerOf, stageForTwo } from './pairing.js';
 import { invalid } from './validation.js';
 
 // The controls there are.
@@ -37,9 +37,9 @@ export function openPlaying({ kept = null, now = Date.now, random = Math.random,
   let shuffle = true;
   let secondsPerPicture = 10;
   let sequence = null;
-  // Where two pictures are put side by side: the stage they are put on (the target
-  // resolution of the deck), and what the deck may do with them. Null where the deck is
-  // not set to it, or has no target resolution.
+  // Where two pictures are put side by side: the stage they are put on (see pairing.js),
+  // and what is set of the deck, which says what it may do with them. Null where the
+  // deck shows its pictures one by one.
   let pairing = null;
   // What was shown in the round that is on, until there is a sequence to say so; and the
   // picture that the order brought last, which the order goes on from.
@@ -181,17 +181,21 @@ export function openPlaying({ kept = null, now = Date.now, random = Math.random,
   return {
     state,
 
-    // The deck as it is now: its pictures in their order, whether they are shuffled, the
-    // time each is on screen, and whether two are put side by side (`sideBySide`), on
-    // which stage (`targetResolution`) and with what the deck may do to them. Given again
+    // The deck as it is now: its pictures in their order (`pictures`), and what is set
+    // of it, as it is (`how`: the settings of the deck). Of that it is read here whether
+    // the pictures are shuffled and the time each is on screen; whether two are put side
+    // by side, on which stage and with what the deck may do to them, is read where two
+    // are put (pairing.js, and public/fit.js). Given again
     // as it was, nothing changes. Given with other pictures or another order, the round
     // that is on is gone on with; a picture that is on screen and is not of the deck any
     // more gives way at once, to the one that was on screen after it, or to the one the
     // order brings. Of two that are on screen, the one that is still of the deck stays.
-    take({ pictures: files, shuffle: mixed, secondsPerPicture: seconds, sideBySide = false, targetResolution = null, fillScreen = false, fillScreenMaxPercent = null, crop = false, cropMaxPercent = null }) {
+    take({ pictures: files, how }) {
+      const { shuffle: mixed, secondsPerPicture: seconds } = how;
       secondsPerPicture = seconds;
       const before = showing().files;
-      pairing = sideBySide && targetResolution !== null ? { stage: targetResolution, how: { fillScreen, fillScreenMaxPercent, crop, cropMaxPercent } } : null;
+      const stage = stageForTwo(how);
+      pairing = stage === null ? null : { stage, how };
       const asItWas = sequence !== null && mixed === shuffle && files.length === pictures.length && files.every((file, place) => file === pictures[place]);
       if (!asItWas) {
         const are = new Set(files);

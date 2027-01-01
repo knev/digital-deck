@@ -45,6 +45,8 @@ One Digital Deck shows several decks, so that there is no need to run it more th
 
 A picture comes when a screen asks: while no screen shows a deck, the deck stays where it is.
 
+With what is on screen, a page is told how the deck is shown on a screen, as it is set (`display`, in the answer to `api/playing`: the Target Resolution and its border, Fill Screen and Crop with their maximums, the Ken Burns effect and its numbers). Which settings those are, the settings say themselves (`src/deck-settings.js`, where each of them is marked `display`), and what is set of a deck is handed on as it is: to the playing of the deck, and of that to the page. So a setting of the display is named where it is defined, where it is used, and on the Settings page, and nowhere on the way.
+
 **The controls** show while the pointer moves or the screen is touched, and go, with the pointer, after three seconds:
 
 | Control | Key | Does |
@@ -370,7 +372,7 @@ src/sizes.js           the sizes of the pictures as far as they are known, read 
 src/listing.js         what a deck has to play, looked up once a minute and when the deck was changed
 src/shown.js           the pictures that were on screen last, for the Settings page
 src/changes.js         how often a deck was changed: what there is to play is looked up anew then
-src/deck-settings.js   the settings of a deck: what each may hold, the folders as they are on this computer, the deck made of them, and excluding and deleting a picture
+src/deck-settings.js   the settings of a deck: what each may hold, which of them a page that shows the deck is told, the folders as they are on this computer, the deck made of them, and excluding and deleting a picture
 src/excluded.js        the list of the excluded pictures that a picture folder keeps at its top
 src/move-excluded.js   run by hand, once: moves the excluded pictures that a settings file still names to the lists of their picture folders
 src/pictures.js        which files of a folder are pictures, and the file of one of them

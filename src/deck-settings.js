@@ -13,7 +13,10 @@ import { PICTURE_TYPES, endingOf, picturesIn, pictureAt } from './pictures.js';
 import { ValidationError, invalid } from './validation.js';
 
 // The settings: what each is until it is set, whether a value can be one, and what to say
-// of a value that cannot.
+// of a value that cannot. And whether it is of how the deck is shown on a screen
+// (`display`): where the pictures are put, how, and how they move there. Those are what
+// a page that shows the deck is told (see `displayOf`): a setting that is marked so is
+// told, and no other.
 const SETTINGS = {
   // The folders the pictures are in, each as the person wrote it (see paths.js for what
   // can be written). A folder is meant alone, with the pictures that are in it itself;
@@ -38,6 +41,7 @@ const SETTINGS = {
     unset: null,
     fits: (value) => value === null || (typeof value === 'object' && !Array.isArray(value) && Object.keys(value).sort().join() === 'height,width' && [value.width, value.height].every((pixels) => Number.isInteger(pixels) && pixels >= 1 && pixels <= 16384)),
     form: 'The Target Resolution has to be a width and a height, each a whole number of pixels from 1 to 16384, or neither',
+    display: true,
   },
   // Whether what is outside that space is shown as such, where a window is another shape
   // than the space: grey, where it is dark otherwise, to see where the screen of that
@@ -46,6 +50,7 @@ const SETTINGS = {
     unset: false,
     fits: (value) => typeof value === 'boolean',
     form: 'showBorder has to be true or false',
+    display: true,
   },
   // Whether two pictures are put on the screen side by side: a picture that leaves the
   // screen dark is given a second one there, where one fits (see pairing.js). It takes
@@ -67,11 +72,13 @@ const SETTINGS = {
     unset: false,
     fits: (value) => typeof value === 'boolean',
     form: 'fillScreen has to be true or false',
+    display: true,
   },
   fillScreenMaxPercent: {
     unset: null,
     fits: (value) => value === null || (typeof value === 'number' && value >= 0 && value <= 100),
     form: 'The maximum of Fill Screen has to be a number of percent from 0 to 100, or nothing for no limit',
+    display: true,
   },
   // Cropping: the picture is made larger, in its own shape, until the dark is gone, and
   // what of it is outside the screen then is cut away. The maximum is how much of the
@@ -81,11 +88,13 @@ const SETTINGS = {
     unset: false,
     fits: (value) => typeof value === 'boolean',
     form: 'crop has to be true or false',
+    display: true,
   },
   cropMaxPercent: {
     unset: null,
     fits: (value) => value === null || (typeof value === 'number' && value >= 0 && value <= 100),
     form: 'The maximum of Crop has to be a number of percent from 0 to 100, or nothing for no limit',
+    display: true,
   },
   // How long each picture is shown.
   secondsPerPicture: {
@@ -100,6 +109,7 @@ const SETTINGS = {
     unset: true,
     fits: (value) => typeof value === 'boolean',
     form: 'kenBurns has to be true or false',
+    display: true,
   },
   // How much larger than it fits the window a picture is shown then, in parts of a
   // hundred, which is also how far it goes; and how fast it moves, across and up and
@@ -108,16 +118,19 @@ const SETTINGS = {
     unset: 15,
     fits: (value) => typeof value === 'number' && value >= 0 && value <= 100,
     form: 'The Ken Burns zoom has to be a number of percent from 0 to 100',
+    display: true,
   },
   kenBurnsHorizontalPixelsPerSecond: {
     unset: 0,
     fits: (value) => typeof value === 'number' && value >= 0 && value <= 1000,
     form: 'The Ken Burns timing, horizontal, has to be a number of pixels per second from 0 to 1000',
+    display: true,
   },
   kenBurnsVerticalPixelsPerSecond: {
     unset: 0,
     fits: (value) => typeof value === 'number' && value >= 0 && value <= 1000,
     form: 'The Ken Burns timing, vertical, has to be a number of pixels per second from 0 to 1000',
+    display: true,
   },
   // Whether the pictures come in an order of chance, or in that of their folders and names.
   shuffle: {
@@ -136,6 +149,10 @@ const DELETED_DIR = '.digital-deck-deleted';
 
 // The names of the settings of a deck.
 export const SETTING_NAMES = Object.keys(SETTINGS);
+
+// What a page that shows a deck is told of what is set of the deck (`how`: its settings,
+// as they are): how the deck is shown on a screen.
+export const displayOf = (how) => Object.fromEntries(Object.entries(SETTINGS).filter(([, { display }]) => display === true).map(([name]) => [name, how[name]]));
 
 // `settings` is where the settings are kept: what is written there under a name (`value`),
 // a way to change some of it (`change`), and what it is, for saying where something wrong

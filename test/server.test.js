@@ -952,12 +952,13 @@ test('under Timing, after "Ken Burns", is a switch that turns the effect on and 
   await put('/personal/api/settings', { kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
   // The page of the deck moves its pictures only while the effect is on.
   const deckScript = (await get('/deck.js'))[2];
-  assert.match(deckScript, /on: moving\.kenBurns,/);
+  assert.match(deckScript, /on: moving\.display\.kenBurns,/);
   // The picture that shows is not left as it was until the next one comes: when what is set
   // of the effect is another now (switched on or off, another zoom or speed), or the deck may fill
   // the screen or crop now, or may not any more, or within another maximum, or has another target
   // resolution, it is put on the stage anew, and set moving anew, or still.
-  assert.match(deckScript, /const movingOf = \(\{ pair, targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond \}\) => JSON\.stringify\(\[pair, targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond\]\);/);
+  // (All that the deck says of how it is shown, but whether the border shows: that is of the page, not of the pictures.)
+  assert.match(deckScript, /const movingOf = \(\{ pair, display: \{ showBorder, \.\.\.placing \} \}\) => JSON\.stringify\(\[pair, placing\]\);/);
   assert.match(deckScript, /if \(moved !== null && moved !== movingOf\(moving\) && showing === shownOf\(moving\)\) put\(frames\[front\]\);/);
 });
 
@@ -988,8 +989,11 @@ test('GET /:deck/api/playing is what a screen of the deck asks, again and again:
   const [status, said] = await getJson('/screens/api/playing');
   const { moves, left, ...others } = said;
   assert.deepEqual([status, others], [200, {
-    version: '1.2.3', started: 1767225600000, picture: screensPicture('x1.jpg'), pair: null, paused: false, targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null,
-    kenBurns: true, kenBurnsZoomPercent: 4, kenBurnsHorizontalPixelsPerSecond: 6, kenBurnsVerticalPixelsPerSecond: 0,
+    version: '1.2.3', started: 1767225600000, picture: screensPicture('x1.jpg'), pair: null, paused: false,
+    display: {
+      targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null,
+      kenBurns: true, kenBurnsZoomPercent: 4, kenBurnsHorizontalPixelsPerSecond: 6, kenBurnsVerticalPixelsPerSecond: 0,
+    },
   }]);
   // It has its ten seconds, of which hardly any has gone; asked again, it is the same picture, nothing having changed.
   assert.ok(left > 9000 && left <= 10000, String(left));
@@ -997,11 +1001,25 @@ test('GET /:deck/api/playing is what a screen of the deck asks, again and again:
   assert.deepEqual([again.picture, again.moves], [said.picture, moves]);
 });
 
+test('what a deck tells its screens of its settings is one thing in what it says of its playing: how it is shown on a screen, as it is set', async () => {
+  const [, said] = await getJson('/screens/api/playing');
+  assert.deepEqual(Object.keys(said).sort(), ['display', 'left', 'moves', 'pair', 'paused', 'picture', 'started', 'version']);
+  const [, set] = await getJson('/screens/api/settings');
+  const told = ['targetResolution', 'showBorder', 'fillScreen', 'fillScreenMaxPercent', 'crop', 'cropMaxPercent', 'kenBurns', 'kenBurnsZoomPercent', 'kenBurnsHorizontalPixelsPerSecond', 'kenBurnsVerticalPixelsPerSecond'];
+  assert.deepEqual(said.display, Object.fromEntries(told.map((name) => [name, set[name]])));
+  // The server does not name them one by one on the way: the settings say which of them a screen is told
+  // (deck-settings.js), and the playing of the deck is given what is set as it is.
+  const server = readFileSync(new URL('../src/server.js', import.meta.url), 'utf8');
+  assert.match(server, /display: displayOf\(found\.how\),/);
+  assert.match(server, /const playableOf = \(\{ pictures, how \}\) => \(\{ pictures: pictures\.map\(\(picture\) => picture\.file\), how \}\);/);
+  for (const name of told) assert.doesNotMatch(server, new RegExp(`\\b${name}\\b`), name);
+});
+
 test('a deck that may fill the screen or crop tells its screens, with the maximums; the page of the deck puts each picture on the stage as that says: whole, stretched to it, or cropped to it', async () => {
   const of = ({ fillScreen, fillScreenMaxPercent, crop, cropMaxPercent }) => [fillScreen, fillScreenMaxPercent, crop, cropMaxPercent];
-  assert.deepEqual(of((await getJson('/screens/api/playing'))[1]), [false, null, false, null]);
+  assert.deepEqual(of((await getJson('/screens/api/playing'))[1].display), [false, null, false, null]);
   await put('/screens/api/settings', { fillScreen: true, fillScreenMaxPercent: 10, crop: true, cropMaxPercent: 30 });
-  assert.deepEqual(of((await getJson('/screens/api/playing'))[1]), [true, 10, true, 30]);
+  assert.deepEqual(of((await getJson('/screens/api/playing'))[1].display), [true, 10, true, 30]);
   await put('/screens/api/settings', { fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null });
   // Which of the three it is depends on the picture, and is worked out in one place (fit.js): the page says it of the
   // picture itself, for its style to go by, before it sets the picture moving; and a picture that fills the stage is moved behind it.
@@ -1009,11 +1027,11 @@ test('a deck that may fill the screen or crop tells its screens, with the maximu
   assert.match(script, /import \{ fitOf \} from '\/fit\.js';/);
   assert.equal((await get('/fit.js'))[0], 200);
   // (Of two that are side by side it is the server that says how they are put: it is the one that found the second.)
-  assert.match(script, /picture\.dataset\.fit = pair === null \? fitOf\(moving, space, \{ width: picture\.naturalWidth, height: picture\.naturalHeight \}\) : pair\.fit;/);
+  assert.match(script, /picture\.dataset\.fit = pair === null \? fitOf\(moving\.display, space, \{ width: picture\.naturalWidth, height: picture\.naturalHeight \}\) : pair\.fit;/);
   assert.match(script, /fill: picture\.dataset\.fit !== 'whole',/);
   assert.doesNotMatch(script, /classList\.toggle\('(fill|crop)'/);
   // Where the stage is the window, and the window is another size, the picture that shows is put on it anew.
-  assert.match(script, /addEventListener\('resize', \(\) => \{ if \(moving !== null && moving\.targetResolution === null && showing === shownOf\(moving\)\) put\(frames\[front\]\); \}\);/);
+  assert.match(script, /addEventListener\('resize', \(\) => \{ if \(moving !== null && moving\.display\.targetResolution === null && showing === shownOf\(moving\)\) put\(frames\[front\]\); \}\);/);
   const style = (await get('/style.css'))[2];
   assert.match(style, /\.picture\[data-fit='stretched'\] \{ object-fit: fill; \}/);
   assert.match(style, /\.picture\[data-fit='cropped'\] \{ object-fit: cover; \}/);
@@ -1021,9 +1039,9 @@ test('a deck that may fill the screen or crop tells its screens, with the maximu
 });
 
 test('a deck with a target resolution tells its screens, which put the pictures in a space of that many pixels, shown as large as fits the window', async () => {
-  assert.equal((await getJson('/screens/api/playing'))[1].targetResolution, null);
+  assert.equal((await getJson('/screens/api/playing'))[1].display.targetResolution, null);
   await put('/screens/api/settings', { targetResolution: { width: 2160, height: 3840 } });
-  assert.deepEqual((await getJson('/screens/api/playing'))[1].targetResolution, { width: 2160, height: 3840 });
+  assert.deepEqual((await getJson('/screens/api/playing'))[1].display.targetResolution, { width: 2160, height: 3840 });
   await put('/screens/api/settings', { targetResolution: null });
   // What the page shows is in that space, the stage: two frames, one over the other, of which one shows; in each, two places with a picture each, for one picture or for two side by side.
   const frame = '<div class="frame">\\s*<div class="place"><img class="picture" alt=""><\\/div>\\s*<div class="place"><img class="picture" alt=""><\\/div>\\s*<\\/div>';
@@ -1041,7 +1059,7 @@ test('a deck with a target resolution tells its screens, which put the pictures 
   const script = (await get('/deck.js'))[2];
   assert.match(script, /import \{ placesOf, stageOf \} from '\/stage\.js';/);
   assert.equal((await get('/stage.js'))[0], 200);
-  assert.match(script, /const stageNow = \(\) => stageOf\(moving === null \? null : moving\.targetResolution, \{ width: innerWidth, height: innerHeight \}\);/);
+  assert.match(script, /const stageNow = \(\) => stageOf\(moving === null \? null : moving\.display\.targetResolution, \{ width: innerWidth, height: innerHeight \}\);/);
   assert.match(script, /stage\.style\.transform = target \? `translate\(-50%, -50%\) scale\(\$\{scale\}\)` : '';/);
   // A picture is moved in its place: the whole of the stage, or its share of it.
   assert.match(script, /const room = \{ width: space\.width \* at\.width, height: space\.height \* at\.height \};/);
@@ -1049,13 +1067,12 @@ test('a deck with a target resolution tells its screens, which put the pictures 
   assert.match(script, /addEventListener\('resize', setStage\);/);
   // A deck that shows the border tells its screens: what is outside the stage is then grey, in stripes, where it is dark otherwise;
   // the stage itself is dark where a picture does not reach, as the screen of that resolution is.
-  assert.equal((await getJson('/screens/api/playing'))[1].showBorder, false);
+  assert.equal((await getJson('/screens/api/playing'))[1].display.showBorder, false);
   await put('/screens/api/settings', { showBorder: true });
-  assert.equal((await getJson('/screens/api/playing'))[1].showBorder, true);
+  assert.equal((await getJson('/screens/api/playing'))[1].display.showBorder, true);
   await put('/screens/api/settings', { showBorder: false });
-  // (It is shown where the server says so, and only there: a server that does not say, one that was started before there
-  // was a border to show, has the page leave it off. Told nothing, the page would turn it on and off, every time it asked.)
-  assert.match(script, /document\.body\.classList\.toggle\('border', said\.showBorder === true\);/);
+  // (The page is of the app that answers it, see http.js: what it asks for is said.)
+  assert.match(script, /document\.body\.classList\.toggle\('border', said\.display\.showBorder\);/);
   assert.match(style, /body\.deck\.border \{ background: repeating-linear-gradient\(/);
 });
 
@@ -1089,7 +1106,7 @@ test('a picture that is on screen and is excluded gives way at once, to the one 
   assert.equal(said.picture, '/screens/api/picture?folder=0&path=x3.jpg');
   await put('/screens/api/settings', { kenBurns: false, secondsPerPicture: 3600 });
   const [, then] = await getJson('/screens/api/playing');
-  assert.deepEqual([then.kenBurns, then.picture], [false, said.picture]);
+  assert.deepEqual([then.display.kenBurns, then.picture], [false, said.picture]);
   assert.ok(then.left > 3590 * 1000, String(then.left));
   await send('DELETE', '/screens/api/excluded', { file: join(root, 'screens', 'x2.jpg') });
 });

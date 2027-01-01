@@ -5,6 +5,7 @@
 // answers nothing that is asked of it, its pictures included. Its pages themselves are
 // open: they hold nothing of the deck, and ask for the PIN, which unlocks the deck for
 // every page of it, on every device.
+import { displayOf } from './deck-settings.js';
 import { WrongPin } from './decks.js';
 import { HttpError, asset, createHttpServer, readJson } from './http.js';
 import { invalid } from './validation.js';
@@ -102,14 +103,14 @@ export function createServer({ decks, version, started = Date.now() }) {
   // The pictures of a deck that are excluded now.
   const excludedOf = async ({ settings, withAddress }) => ({ excluded: (await settings.excluded()).map(excludedWith(withAddress)) });
 
-  // What there is to play of a deck, as its playing is given it (see playing.js).
-  const playableOf = ({ pictures, how: { shuffle, secondsPerPicture, sideBySide, targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent } }) => ({
-    pictures: pictures.map((picture) => picture.file), shuffle, secondsPerPicture, sideBySide, targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent,
-  });
+  // What there is to play of a deck, as its playing is given it (see playing.js): the
+  // pictures, each as the file it is, and what is set of the deck, as it is.
+  const playableOf = ({ pictures, how }) => ({ pictures: pictures.map((picture) => picture.file), how });
   // How a deck is played, as a page that shows it is told: `act` is what is done with
   // its playing, and gives how it is played then. The picture that is on screen is told
   // as the address it is to be had at (and so is the one beside it, where two are on
-  // screen), with how the pictures are put on the screen and moved there. And the version
+  // screen), with how the deck is shown on a screen, as it is set (`display`: which of
+  // the settings that is, the settings say, see deck-settings.js). And the version
   // that runs is told, with when it was started: a page that was loaded from another
   // version, or from the app as it ran before it was started anew, loads itself anew. A
   // deck that has nothing to show for a reason a person can put right says the reason,
@@ -118,15 +119,14 @@ export function createServer({ decks, version, started = Date.now() }) {
     const found = await listing.current();
     if (found.problem !== null) invalid(found.problem);
     playing.take(playableOf(found));
-    const { picture, pair, ...how } = act(playing);
-    const { targetResolution, showBorder, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond } = found.how;
+    const { picture, pair, ...others } = act(playing);
     return {
       version,
       started,
       picture: picture === null ? null : addressOf(found.byFile.get(picture)),
       pair: pair === null ? null : { ...pair, picture: addressOf(found.byFile.get(pair.picture)) },
-      ...how,
-      targetResolution, showBorder, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond,
+      ...others,
+      display: displayOf(found.how),
     };
   }
 

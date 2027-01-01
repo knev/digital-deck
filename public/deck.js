@@ -42,20 +42,22 @@ let started = null;
 let moves = null;
 // Whether the picture that shows is held.
 let paused = false;
-// How the pictures are put on the screen (in a space of which size; whole, or stretched
-// or cropped to it, and within which maximums: see fit.js) and moved while they show (the
-// Ken Burns effect: see motion.js), as the server said it last; null until it has said.
+// What the server said last of how the deck is played; null until it has said. With it
+// (`display`: what is set of the deck, as far as it is of a screen) how the pictures are
+// put on the screen (in a space of which size; whole, or stretched or cropped to it, and
+// within which maximums: see fit.js) and moved while they show (the Ken Burns effect:
+// see motion.js).
 let moving = null;
 // The stage: the space the pictures are put in (stage.js). It is the window, until the
 // deck has a target resolution: then it has that many pixels, and is shown in the middle
 // of the window, as large as fits there whole.
 const stage = $('stage');
-const stageNow = () => stageOf(moving === null ? null : moving.targetResolution, { width: innerWidth, height: innerHeight });
+const stageNow = () => stageOf(moving === null ? null : moving.display.targetResolution, { width: innerWidth, height: innerHeight });
 // Makes the stage what it is to be now: when the server has said the resolution, and
 // when the window is another size. (Without a target resolution it is the window by its
 // style alone.)
 function setStage() {
-  const target = moving !== null && moving.targetResolution !== null;
+  const target = moving !== null && moving.display.targetResolution !== null;
   const { width, height, scale } = stageNow();
   stage.classList.toggle('target', target);
   stage.style.width = target ? `${width}px` : '';
@@ -66,7 +68,7 @@ addEventListener('resize', setStage);
 // Where the stage is the window, and the window is another size, what shows is put on it
 // anew: how far the shape of a picture is from the window's is another now, and so is
 // how far it goes.
-addEventListener('resize', () => { if (moving !== null && moving.targetResolution === null && showing === shownOf(moving)) put(frames[front]); });
+addEventListener('resize', () => { if (moving !== null && moving.display.targetResolution === null && showing === shownOf(moving)) put(frames[front]); });
 // The controls of the pictures, on the page: the one before, pause, the next.
 const controls = pictureControls({ keys: true });
 $('controls').prepend(...controls.all);
@@ -79,8 +81,10 @@ const movements = new Map();
 // still, whatever is set.
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-// What is set of that, as one text: the same text is the same movement.
-const movingOf = ({ pair, targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond }) => JSON.stringify([pair, targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond]);
+// What is set of that, as one text: the same text is the same place and the same
+// movement. It is all that the server says of how the deck is shown, whatever that is,
+// but whether the border shows: that is of the page, not of the pictures.
+const movingOf = ({ pair, display: { showBorder, ...placing } }) => JSON.stringify([pair, placing]);
 
 // Sets `picture` moving in its place, which is `room` wide and high, as is set for the
 // deck: larger than it stands still, and across its place and back, for as long as it
@@ -92,11 +96,11 @@ function move(picture, room) {
   movements.delete(picture);
   picture.style.transform = '';
   const how = lessMotion.matches ? null : motion({
-    on: moving.kenBurns,
+    on: moving.display.kenBurns,
     fill: picture.dataset.fit !== 'whole',
-    zoomPercent: moving.kenBurnsZoomPercent,
-    horizontalPixelsPerSecond: moving.kenBurnsHorizontalPixelsPerSecond,
-    verticalPixelsPerSecond: moving.kenBurnsVerticalPixelsPerSecond,
+    zoomPercent: moving.display.kenBurnsZoomPercent,
+    horizontalPixelsPerSecond: moving.display.kenBurnsHorizontalPixelsPerSecond,
+    verticalPixelsPerSecond: moving.display.kenBurnsVerticalPixelsPerSecond,
     // (The space it is moved in is its place, and the pixels it goes by are the stage's.)
     window: room,
     picture: { width: picture.naturalWidth, height: picture.naturalHeight },
@@ -136,7 +140,7 @@ function put({ places, pictures, there }) {
     // (Where the picture is in its place: in the middle of it, or, of two whole ones,
     // nearer to the other.)
     picture.style.objectPosition = pair !== null && pair.along === 'down' ? `50% ${at.position * 100}%` : `${at.position * 100}% 50%`;
-    picture.dataset.fit = pair === null ? fitOf(moving, space, { width: picture.naturalWidth, height: picture.naturalHeight }) : pair.fit;
+    picture.dataset.fit = pair === null ? fitOf(moving.display, space, { width: picture.naturalWidth, height: picture.naturalHeight }) : pair.fit;
     const room = { width: space.width * at.width, height: space.height * at.height };
     move(picture, room);
   });
@@ -211,10 +215,8 @@ function follow(said) {
   moving = said;
   setStage();
   // A deck that shows the border has what is outside the stage drawn as such (style.css):
-  // the page says so of itself, where the server says so, and only there. (A Digital Deck
-  // that was started before there was a border to show does not say: told nothing, the
-  // page would turn the border on and off, every time it asked.)
-  document.body.classList.toggle('border', said.showBorder === true);
+  // the page says so of itself, as the server says it.
+  document.body.classList.toggle('border', said.display.showBorder);
   hold(said.paused);
   if (said.picture === null) {
     stop('There are no pictures to show. Choose the picture folders under Settings.');

@@ -12,7 +12,9 @@ function player({ kept = null, random = () => 0, remember = undefined, sizes = {
   const playing = openPlaying({ kept, now: () => clock.at, random, remember, onScreen: (file) => onScreen.push(file), sizeOf: (file) => sizes[file] });
   return { playing, clock, onScreen, wait(seconds) { clock.at += seconds * 1000; playing.tick(); return playing.state().picture; } };
 }
-const inOrder = { pictures: ['a', 'b', 'c', 'd'], shuffle: false, secondsPerPicture: 10 };
+// What is set of a deck: its pictures in their own order, ten seconds each, one by one, but for `set`.
+const how = (set = {}) => ({ shuffle: false, secondsPerPicture: 10, sideBySide: false, targetResolution: null, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, ...set });
+const inOrder = { pictures: ['a', 'b', 'c', 'd'], how: how() };
 
 test('the controls of the pictures: the one before, the next, pause and play', () => {
   assert.deepEqual(CONTROLS, ['previous', 'next', 'pause', 'play']);
@@ -78,7 +80,7 @@ test('next puts the picture that comes after on screen at once, also while the p
 
 test('previous goes back to what was on screen before, and next comes forward again through the same pictures before a new one comes', () => {
   const { playing } = player();
-  playing.take({ ...inOrder, shuffle: true });
+  playing.take({ ...inOrder, how: how({ shuffle: true }) });
   playing.tick();
   const round = [playing.state().picture, playing.press('next').picture, playing.press('next').picture];
   assert.equal(new Set(round).size, 3);
@@ -93,7 +95,7 @@ test('previous goes back to what was on screen before, and next comes forward ag
 
 test('going back does not stop at the round: what was on screen before the round that is on is gone back to as well', () => {
   const { playing } = player();
-  playing.take({ pictures: ['a', 'b'], shuffle: true, secondsPerPicture: 10 });
+  playing.take({ pictures: ['a', 'b'], how: how({ shuffle: true }) });
   playing.tick();
   const seen = [playing.state().picture, playing.press('next').picture, playing.press('next').picture, playing.press('next').picture];
   assert.deepEqual([playing.press('previous').picture, playing.press('previous').picture, playing.press('previous').picture], [seen[2], seen[1], seen[0]]);
@@ -133,7 +135,7 @@ test('how often each picture came up is counted: when the order brings it, not w
 test('the map of a deck is its pictures in their order, each with how often it came up, whether it was shown in the round that is on, and whether it is on screen now', () => {
   const chance = [0.9, 0.9, 0.9];
   const { playing } = player({ random: () => chance.shift() ?? 0 });
-  playing.take({ ...inOrder, shuffle: true });
+  playing.take({ ...inOrder, how: how({ shuffle: true }) });
   assert.deepEqual(playing.map(), inOrder.pictures.map((file) => ({ file, times: 0, shown: false, now: false })));
   playing.tick();
   const first = playing.state().picture;
@@ -184,7 +186,7 @@ test('the time per picture that is given counts from then on, for the picture th
   playing.take(inOrder);
   playing.tick();
   wait(4);
-  playing.take({ ...inOrder, secondsPerPicture: 5 });
+  playing.take({ ...inOrder, how: how({ secondsPerPicture: 5 }) });
   assert.equal(playing.state().left, 1000);
   assert.equal(wait(1), 'b');
 });
@@ -244,14 +246,14 @@ test('what is kept of a deck is how often each of its pictures came up, and what
 test('a deck that is played again with what was kept goes on where it was: the picture that was on screen last, the round, and the counts', () => {
   const chance = [0.9, 0.9, 0.9];
   const first = player({ random: () => chance.shift() ?? 0 });
-  first.playing.take({ ...inOrder, shuffle: true });
+  first.playing.take({ ...inOrder, how: how({ shuffle: true }) });
   first.playing.tick();
   first.playing.press('next');
   const kept = first.playing.keep();
   const [one, two] = kept.round;
 
   const again = player({ kept });
-  again.playing.take({ ...inOrder, shuffle: true });
+  again.playing.take({ ...inOrder, how: how({ shuffle: true }) });
   again.playing.tick();
   // The picture that was on screen is on screen, for its time, and is not counted again.
   assert.deepEqual([again.playing.state().picture, again.playing.state().left], [two, 10000]);
@@ -279,7 +281,7 @@ test('that something to keep has changed is said, each time a picture comes up o
 
 test('no more is remembered of what was on screen than is said: what is older is not gone back to', () => {
   const { playing } = player({ remember: 3 });
-  playing.take({ pictures: ['a', 'b', 'c', 'd', 'e'], shuffle: false, secondsPerPicture: 10 });
+  playing.take({ pictures: ['a', 'b', 'c', 'd', 'e'], how: how() });
   playing.tick();
   for (let times = 0; times < 4; times += 1) playing.press('next');
   assert.deepEqual([playing.press('previous').picture, playing.press('previous').picture], ['d', 'c']);
@@ -295,7 +297,7 @@ const STANDING = { width: 3024, height: 4032 };
 const sizesOf = (files) => Object.fromEntries(files.map((file) => [file, file.startsWith('l') ? LYING : STANDING]));
 const UPRIGHT = { width: 2160, height: 3840 };
 // A deck that is set to put two pictures side by side, with nothing else set but for `set`.
-const sideBySide = (pictures, set = {}) => ({ pictures, shuffle: false, secondsPerPicture: 10, sideBySide: true, targetResolution: UPRIGHT, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, ...set });
+const sideBySide = (pictures, set = {}) => ({ pictures, how: how({ sideBySide: true, targetResolution: UPRIGHT, ...set }) });
 // What is on screen: the picture, and the one beside it where there is one.
 const both = (playing) => { const { picture, pair } = playing.state(); return pair === null ? [picture] : [picture, pair.picture]; };
 const round4 = (share) => Math.round(share * 10000) / 10000;
@@ -310,7 +312,7 @@ test('a deck shows its pictures one by one until it is set to put two side by si
   }
   // (A deck that is given nothing of it, as before there were two side by side, shows one.)
   const { playing } = player({ sizes: sizesOf(pictures) });
-  playing.take({ pictures, shuffle: false, secondsPerPicture: 10 });
+  playing.take({ pictures, how: how() });
   playing.tick();
   assert.equal(playing.state().pair, null);
 });

@@ -81,7 +81,7 @@ test('what is excluded is kept in the picture folder, not with a deck: it is exc
 // the playing of the deck, as the server does it.
 async function ask(deck) {
   const { pictures, how } = await deck.listing.current();
-  deck.playing.take({ pictures: pictures.map((picture) => picture.file), shuffle: how.shuffle, secondsPerPicture: how.secondsPerPicture });
+  deck.playing.take({ pictures: pictures.map((picture) => picture.file), how });
   deck.playing.tick();
   return deck.playing.state().picture;
 }

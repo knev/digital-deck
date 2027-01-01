@@ -17,6 +17,7 @@ import { sep } from 'node:path';
 import { SETTING_NAMES, openDeckSettings } from './deck-settings.js';
 import { PLAIN_DISK, openDisk } from './disk.js';
 import { openListing } from './listing.js';
+import { stageForTwo } from './pairing.js';
 import { isPin, openRefusals, samePin } from './pins.js';
 import { openSettingsFile } from './settings-file.js';
 import { openChanges } from './changes.js';
@@ -60,7 +61,7 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
   // The sizes of the pictures of a deck are wanted once the deck is set to put two side
   // by side, and has a screen to put them on: each time its folders were looked through.
   const wanted = ({ pictures, how }) => {
-    if (how !== null && how.sideBySide && how.targetResolution !== null) sizes.want(pictures.map((picture) => picture.file));
+    if (how !== null && stageForTwo(how) !== null) sizes.want(pictures.map((picture) => picture.file));
   };
 
   // What a deck has shown (see playing.js: how often each picture came up, and the round

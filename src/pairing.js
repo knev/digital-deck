@@ -8,6 +8,12 @@
 // (see public/fit.js, which says the same of one picture, for the page).
 import { SAME_SHAPE, apartPercent, fitOf, within } from '../public/fit.js';
 
+// The stage that two pictures are put on, as is set for the deck (`how`: its settings,
+// as they are): the space of its target resolution, where the deck is set to put two
+// side by side. Null where it is not, or has no target resolution: its pictures are
+// shown one by one.
+export const stageForTwo = (how) => (how.sideBySide && how.targetResolution !== null ? how.targetResolution : null);
+
 // Whether `picture` is shown by itself because it fills `stage` by itself: it has the
 // shape of the stage, or the deck may stretch or crop it to the stage (`how`). A second
 // picture is for one that leaves the stage dark.

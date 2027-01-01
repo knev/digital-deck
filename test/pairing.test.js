@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fillsAlone, pairOf, partnerOf } from '../src/pairing.js';
+import { fillsAlone, pairOf, partnerOf, stageForTwo } from '../src/pairing.js';
 
 // A screen of 2160 by 3840, which stands upright; photos of 4 by 3 that lie, and of 3 by 4 that stand.
 const upright = { width: 2160, height: 3840 };
@@ -91,4 +91,10 @@ test('the second picture is the first of those still to come that fits beside th
 test('a picture whose size is not known, or not yet, is no second picture', () => {
   assert.equal(partnerOf(how(), upright, lying, ['raw', 'not read yet', 'l1'], sizeOf).file, 'l1');
   assert.equal(partnerOf(how(), upright, lying, ['raw', 'not read yet'], sizeOf), null);
+});
+
+test('the stage that two pictures are put on is the space of the target resolution of a deck that is set to put two side by side; a deck that is not, or has no target resolution, has none', () => {
+  assert.deepEqual(stageForTwo(how({ sideBySide: true, targetResolution: upright })), upright);
+  assert.equal(stageForTwo(how({ sideBySide: false, targetResolution: upright })), null);
+  assert.equal(stageForTwo(how({ sideBySide: true, targetResolution: null })), null);
 });

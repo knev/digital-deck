@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { openDeckSettings } from '../src/deck-settings.js';
+import { displayOf, openDeckSettings } from '../src/deck-settings.js';
 import { openConverters } from '../src/converters.js';
 import { openDisk } from '../src/disk.js';
 import { openSettingsFile } from '../src/settings-file.js';
@@ -863,4 +863,20 @@ test('with the pictures mapped under a folder, looking for a folder goes through
   assert.deepEqual((await settings.foldersIn('/..')).directory, '/');
   await assert.rejects(settings.foldersIn(prefix), (error) => correctable(/does not exist/)(error));
   await assert.rejects(settings.foldersIn('/TorrentSync/Gone'), correctable(/^The folder \/TorrentSync\/Gone does not exist$/));
+});
+
+test('what a page that shows a deck is told of its settings is how the deck is shown on a screen: where the pictures are put, how, and how they move there. Nothing else of what is set', async () => {
+  const { settings } = computer();
+  const { pictures, ...how } = await settings.playable();
+  assert.deepEqual(displayOf(how), {
+    targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null,
+    kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0,
+  });
+  // As it is set.
+  await settings.set({ targetResolution: { width: 2160, height: 3840 }, showBorder: true, sideBySide: true, crop: true, cropMaxPercent: 30, kenBurns: false, secondsPerPicture: 20, lockAfterSeconds: 60 });
+  const { pictures: again, ...then } = await settings.playable();
+  assert.deepEqual(displayOf(then), {
+    targetResolution: { width: 2160, height: 3840 }, showBorder: true, fillScreen: false, fillScreenMaxPercent: null, crop: true, cropMaxPercent: 30,
+    kenBurns: false, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0,
+  });
 });
