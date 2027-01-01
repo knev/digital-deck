@@ -16,8 +16,9 @@ export function apartPercent(stage, picture) {
   return 100 * (1 - Math.min(shapes, 1 / shapes));
 }
 
-// (As much as a maximum says is not more than it, also where the sum comes out a hair over.)
-const within = (percent, maximum) => maximum === null || percent <= maximum + 1e-9;
+// Whether so many of a hundred are within a maximum; null is no maximum. (As much as a
+// maximum says is not more than it, also where the sum comes out a hair over.)
+export const within = (percent, maximum) => maximum === null || percent <= maximum + 1e-9;
 
 // How `picture` is put on `stage`, as is set for the deck (`how`):
 // - 'stretched', where the deck may fill the screen (`fillScreen`): the picture is as it

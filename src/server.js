@@ -97,21 +97,25 @@ export function createServer({ decks, version }) {
   const excludedOf = async ({ settings, withAddress }) => ({ excluded: (await settings.excluded()).map(excludedWith(withAddress)) });
 
   // What there is to play of a deck, as its playing is given it (see playing.js).
-  const playableOf = ({ pictures, how }) => ({ pictures: pictures.map((picture) => picture.file), shuffle: how.shuffle, secondsPerPicture: how.secondsPerPicture });
+  const playableOf = ({ pictures, how: { shuffle, secondsPerPicture, sideBySide, targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent } }) => ({
+    pictures: pictures.map((picture) => picture.file), shuffle, secondsPerPicture, sideBySide, targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent,
+  });
   // How a deck is played, as a page that shows it is told: `act` is what is done with
   // its playing, and gives how it is played then. The picture that is on screen is told
-  // as the address it is to be had at, with how the pictures are put on the screen and moved there, and the version
+  // as the address it is to be had at (and so is the one beside it, where two are on
+  // screen), with how the pictures are put on the screen and moved there, and the version
   // that runs: a page that was loaded from another loads itself anew. A deck that has
   // nothing to show for a reason a person can put right says the reason, with "400".
   async function played({ listing, playing, addressOf }, act) {
     const found = await listing.current();
     if (found.problem !== null) invalid(found.problem);
     playing.take(playableOf(found));
-    const { picture, ...how } = act(playing);
+    const { picture, pair, ...how } = act(playing);
     const { targetResolution, showBorder, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond } = found.how;
     return {
       version,
       picture: picture === null ? null : addressOf(found.byFile.get(picture)),
+      pair: pair === null ? null : { ...pair, picture: addressOf(found.byFile.get(pair.picture)) },
       ...how,
       targetResolution, showBorder, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond,
     };

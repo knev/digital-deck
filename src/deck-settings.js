@@ -47,6 +47,14 @@ const SETTINGS = {
     fits: (value) => typeof value === 'boolean',
     form: 'showBorder has to be true or false',
   },
+  // Whether two pictures are put on the screen side by side: a picture that leaves the
+  // screen dark is given a second one there, where one fits (see pairing.js). It takes
+  // a target resolution: the screen that the two are put on is the space of that.
+  sideBySide: {
+    unset: false,
+    fits: (value) => typeof value === 'boolean',
+    form: 'sideBySide has to be true or false',
+  },
   // How a picture is put on the screen (see public/fit.js). Whole, with the screen dark
   // where the picture does not reach, until the deck may do one of two things about the
   // dark, each of them only within its maximum, of a hundred; null is no maximum.

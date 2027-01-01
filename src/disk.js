@@ -11,7 +11,18 @@
 // Without such a folder a path is where it says: Digital Deck that runs on a computer
 // itself sees the disk as it is.
 import { lstatSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { mkdir, readdir, realpath, rename, stat } from 'node:fs/promises';
+import { mkdir, open, readdir, realpath, rename, stat } from 'node:fs/promises';
+
+// The start of a file: its first `length` bytes, or all of it where it is shorter.
+async function startOf(path, length) {
+  const file = await open(path, 'r');
+  try {
+    const { bytesRead, buffer } = await file.read(Buffer.alloc(length), 0, length, 0);
+    return buffer.subarray(0, bytesRead);
+  } finally {
+    await file.close();
+  }
+}
 
 // `prefix` is the folder the pictures are mapped under, as a full path without a / at
 // its end; nothing, where they are not mapped.
@@ -57,6 +68,7 @@ export function openDisk(prefix = '') {
     stat: later(stat),
     mkdir: later(mkdir),
     rename: later(rename, 2),
+    readStart: later(startOf),
     // Where a path really leads, links followed, told as it is seen.
     realpath: async (path) => seen(await leadsTo(path)),
     statSync: now(statSync),

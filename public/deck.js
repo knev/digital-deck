@@ -2,14 +2,15 @@
 // address of the page stays as it is: a picture is changed in the page. The page does not
 // say which picture comes: the deck is played on the server, for all its screens (see
 // src/playing.js), and the page follows it. It asks every second what is on screen, and
-// shows that. So what is changed under Settings, and what a control says wherever it is
-// pressed, reaches a page that is open without it being loaded from anywhere else. The
-// page is at the deck's address (/personal/), and what it asks the server for is written
+// shows that: one picture, or two side by side, where the server found a second for one
+// that leaves the screen dark (src/pairing.js). So what is changed under Settings, and
+// what a control says wherever it is pressed, reaches a page that is open without it
+// being loaded from anywhere else. The page is at the deck's address (/personal/), and what it asks the server for is written
 // from there: api/playing is /personal/api/playing.
 import { $, api, deckName } from '/ui.js';
 import { pictureControls } from '/controls.js';
 import { motion } from '/motion.js';
-import { stageOf } from '/stage.js';
+import { placesOf, stageOf } from '/stage.js';
 import { fitOf } from '/fit.js';
 
 // How often the page asks what the deck shows now. That costs the server next to
@@ -19,12 +20,15 @@ const ASK_SECONDS = 1;
 // How long the controls and the pointer stay once the pointer was moved.
 const CONTROLS_SECONDS = 3;
 
-const layers = [...document.querySelectorAll('.picture')];
-// Which of the two layers shows; the next picture is loaded into the other.
+// The two frames, each with its two places and the picture in each (index.html).
+const frames = [...document.querySelectorAll('.frame')].map((frame) => ({ frame, places: [...frame.querySelectorAll('.place')], pictures: [...frame.querySelectorAll('.picture')] }));
+// Which of the two frames shows; what comes next is loaded into the other.
 let front = 0;
-// The address of the picture that shows; null while none does. And the address of the
-// picture that the server said is on screen, which is that one, or is being loaded, or
-// could not be loaded; null until it has said one.
+// What is on screen, as the server says it (`said`), as one text: the picture, and the
+// one beside it where two are side by side.
+const shownOf = (said) => JSON.stringify([said.picture, said.pair === null ? null : said.pair.picture]);
+// What shows, so told; null while nothing does. And what the server said is on screen,
+// which is that, or is being loaded, or could not be loaded; null until it has said.
 let showing = null;
 let wanted = null;
 // The version of the app that this page was loaded from; null until the server has said.
@@ -55,105 +59,128 @@ function setStage() {
   stage.style.transform = target ? `translate(-50%, -50%) scale(${scale})` : '';
 }
 addEventListener('resize', setStage);
-// Where the stage is the window, and the window is another size, the picture that shows
-// is put on it anew: how far its shape is from the window's is another now, and so is
+// Where the stage is the window, and the window is another size, what shows is put on it
+// anew: how far the shape of a picture is from the window's is another now, and so is
 // how far it goes.
-addEventListener('resize', () => { if (moving !== null && moving.targetResolution === null && showing !== null) move(layers[front]); });
+addEventListener('resize', () => { if (moving !== null && moving.targetResolution === null && showing === shownOf(moving)) put(frames[front]); });
 // The controls of the pictures, on the page: the one before, pause, the next.
 const controls = pictureControls({ keys: true });
 $('controls').prepend(...controls.all);
 // Counts the pictures asked for: one that is still loading when another is asked for is given up.
 let asked = 0;
-// How the picture in each layer moves while it shows: its movements, across and up and
-// down. A layer whose picture stands still has none.
+// How each picture moves while it shows: its movements, across and up and down. One that
+// stands still has none.
 const movements = new Map();
 // Whether the person has asked their computer for less movement: pictures then stand
 // still, whatever is set.
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 // What is set of that, as one text: the same text is the same movement.
-const movingOf = ({ targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond }) => JSON.stringify([targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond]);
+const movingOf = ({ pair, targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond }) => JSON.stringify([pair, targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond]);
 
-// Puts the picture in `layer` on the stage, and sets it moving, as is set for the deck.
-// On the stage it is whole, or stretched or cropped to it: which, depends on its shape
-// (fit.js), and the page says it of the picture, for its style to go by (style.css).
-// Moving, it is larger than it stands still, and goes across the stage and back, for as
-// long as it shows.
-function move(layer) {
-  layer.dataset.fit = fitOf(moving, stageNow(), { width: layer.naturalWidth, height: layer.naturalHeight });
-  // (What moved in this layer before, a picture that has gone, moves no more, and the
-  // layer is as large as the stage again.)
-  for (const movement of movements.get(layer) || []) movement.cancel();
-  movements.delete(layer);
-  layer.style.transform = '';
+// Sets `picture` moving in its place, which is `room` wide and high, as is set for the
+// deck: larger than it stands still, and across its place and back, for as long as it
+// shows. (What of it goes beyond its place is not shown.)
+function move(picture, room) {
+  // (What moved here before, a picture that has gone, moves no more, and the picture is
+  // as large as its place again.)
+  for (const movement of movements.get(picture) || []) movement.cancel();
+  movements.delete(picture);
+  picture.style.transform = '';
   const how = lessMotion.matches ? null : motion({
     on: moving.kenBurns,
-    fill: layer.dataset.fit !== 'whole',
+    fill: picture.dataset.fit !== 'whole',
     zoomPercent: moving.kenBurnsZoomPercent,
     horizontalPixelsPerSecond: moving.kenBurnsHorizontalPixelsPerSecond,
     verticalPixelsPerSecond: moving.kenBurnsVerticalPixelsPerSecond,
-    // (The space it is moved in is the stage, and the pixels it goes by are the stage's.)
-    window: stageNow(),
-    picture: { width: layer.naturalWidth, height: layer.naturalHeight },
+    // (The space it is moved in is its place, and the pixels it goes by are the stage's.)
+    window: room,
+    picture: { width: picture.naturalWidth, height: picture.naturalHeight },
   });
   if (how === null) return;
   const larger = `scale(${how.zoom})`;
-  layer.style.transform = larger;
+  picture.style.transform = larger;
   // Back and forth without end, at one speed all the way, as the speed is what was set.
   const backAndForth = ({ seconds }) => ({ duration: seconds * 1000, iterations: Infinity, direction: 'alternate', easing: 'linear' });
   // Across and up and down are two movements, each with its own time, so each is of a
   // property of its own: "translate" for across, "transform" for up and down. A browser
   // does the first after the second: both are in pixels of the stage.
   const both = [];
-  if (how.across) both.push(layer.animate([{ translate: `${how.across.from}px 0px` }, { translate: `${how.across.to}px 0px` }], backAndForth(how.across)));
-  if (how.down) both.push(layer.animate([{ transform: `translateY(${how.down.from}px) ${larger}` }, { transform: `translateY(${how.down.to}px) ${larger}` }], backAndForth(how.down)));
+  if (how.across) both.push(picture.animate([{ translate: `${how.across.from}px 0px` }, { translate: `${how.across.to}px 0px` }], backAndForth(how.across)));
+  if (how.down) both.push(picture.animate([{ transform: `translateY(${how.down.from}px) ${larger}` }, { transform: `translateY(${how.down.to}px) ${larger}` }], backAndForth(how.down)));
   if (paused) for (const movement of both) movement.pause();
-  movements.set(layer, both);
+  movements.set(picture, both);
 }
 
-// Shows the picture at `address`: it is loaded into the layer that does not show, and
-// once all of it is there, that layer shows in the other's place. (A picture that is
-// still loading when another is asked for is given up.)
-async function show(address) {
+// Puts what a frame holds on the stage, as the server said it last, and sets it moving:
+// one picture in the whole of the stage, or two side by side, each in its place. How a
+// picture is put in its place (whole, or stretched or cropped to it) the page says of the
+// picture, for its style to go by (style.css). For one picture it depends on its shape,
+// and is worked out here (fit.js); of two, the server says it, as it is the one that
+// found the second.
+function put({ places, pictures }) {
+  const { pair } = moving;
+  const stage = stageNow();
+  const laid = placesOf(pair);
+  places.forEach((place, index) => {
+    const at = laid[index];
+    place.hidden = at === undefined;
+    if (at === undefined) return;
+    for (const [side, part] of Object.entries(at)) place.style[side] = `${part * 100}%`;
+    const picture = pictures[index];
+    picture.dataset.fit = pair === null ? fitOf(moving, stage, { width: picture.naturalWidth, height: picture.naturalHeight }) : pair.fit;
+    const room = { width: stage.width * at.width, height: stage.height * at.height };
+    move(picture, room);
+  });
+}
+
+// Shows what the server says is on screen (`said`): it is loaded into the frame that
+// does not show, and once all of it is there (of two pictures, both), that frame shows
+// in the other's place. (What is still loading when something else is asked for is
+// given up.)
+async function show(said) {
   asked += 1;
   const mine = asked;
-  const layer = layers[1 - front];
-  layer.src = address;
-  await layer.decode();
+  const back = frames[1 - front];
+  const addresses = said.pair === null ? [said.picture] : [said.picture, said.pair.picture];
+  addresses.forEach((address, place) => { back.pictures[place].src = address; });
+  await Promise.all(addresses.map((address, place) => back.pictures[place].decode()));
   if (mine !== asked) return;
-  move(layer);
-  layers[front].classList.remove('showing');
-  layer.classList.add('showing');
+  put(back);
+  frames[front].frame.classList.remove('showing');
+  back.frame.classList.add('showing');
   front = 1 - front;
-  showing = address;
+  showing = shownOf(said);
 }
 
 // There is nothing to show: the pictures go, and the page says why.
 function stop(message) {
-  // (A picture that is still loading is given up.)
+  // (What is still loading is given up.)
   asked += 1;
   showing = null;
   wanted = null;
-  for (const layer of layers) layer.classList.remove('showing');
+  for (const { frame } of frames) frame.classList.remove('showing');
   $('message-text').textContent = message;
   $('message').hidden = false;
 }
 
-// Holds the picture that shows, as it is: it does not move. Or lets it move again.
-// (That it does not give way meanwhile is the server's to see to.)
+// Holds what shows, as it is: it does not move. Or lets it move again. (That it does not
+// give way meanwhile is the server's to see to.)
 function hold(held) {
   if (held === paused) return;
   paused = held;
   controls.pause.setAttribute('aria-pressed', String(paused));
-  for (const movement of movements.get(layers[front]) || []) {
-    if (paused) movement.pause();
-    else movement.play();
+  for (const picture of frames[front].pictures) {
+    for (const movement of movements.get(picture) || []) {
+      if (paused) movement.pause();
+      else movement.play();
+    }
   }
 }
 
 // Does as the server says the deck is played (`said`: see src/playing.js and the answer
-// to api/playing): shows the picture that is on screen, where the page does not show it
-// yet, holds it or lets it go, and moves it as is set.
+// to api/playing): shows what is on screen, one picture or two side by side, where the
+// page does not show it yet, holds it or lets it go, and moves it as is set.
 function follow(said) {
   // Another version of the app runs now: the page loads itself anew, from the address it has.
   if (version !== null && said.version !== version) {
@@ -178,19 +205,20 @@ function follow(said) {
     return;
   }
   $('message').hidden = true;
-  if (said.picture !== wanted) {
-    wanted = said.picture;
+  if (shownOf(said) !== wanted) {
+    wanted = shownOf(said);
     // A picture that cannot be shown (it is not there any more, is not one this browser
     // can show, the server does not answer) leaves what shows as it is, until the server
     // says another.
-    show(wanted).catch(() => {});
+    show(said).catch(() => {});
     return;
   }
-  // The picture that shows is put on the stage anew, and set moving anew, or still, when
-  // the effect was switched on or off, or was given another zoom or speed, or when the
-  // deck may fill the screen or crop now, or may not any more, or within another maximum,
-  // or has another target resolution: that is seen at once, not only with the next picture.
-  if (moved !== null && moved !== movingOf(moving) && showing !== null) move(layers[front]);
+  // What shows is put on the stage anew, and set moving anew, or still, when the effect
+  // was switched on or off, or was given another zoom or speed, or when the deck may fill
+  // the screen or crop now, or may not any more, or within another maximum, or has
+  // another target resolution, or when two that are side by side are put in another way:
+  // that is seen at once, not only with what comes next.
+  if (moved !== null && moved !== movingOf(moving) && showing === shownOf(moving)) put(frames[front]);
 }
 
 // Asks what the deck shows now, again and again, for as long as the page is open: every
@@ -264,8 +292,8 @@ controls.previous.onclick = () => press('previous');
 controls.next.onclick = () => press('next');
 controls.pause.onclick = togglePause;
 $('full-screen').onclick = toggleFullScreen;
-// A double click on the picture does the same as the full screen button.
-for (const layer of layers) layer.ondblclick = toggleFullScreen;
+// A double click on the stage, where the pictures are, does the same as the full screen button.
+stage.ondblclick = toggleFullScreen;
 
 // The tab is called as the deck is.
 document.title = `${deckName()} · Digital Deck`;

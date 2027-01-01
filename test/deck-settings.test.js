@@ -140,7 +140,7 @@ test('the deck is the pictures of all the folders, each with the folder it is in
     secondsPerPicture: 5,
     shuffle: false,
     lockAfterSeconds: null,
-    targetResolution: null, showBorder: false,
+    targetResolution: null, showBorder: false, sideBySide: false,
     fillScreen: false, fillScreenMaxPercent: null,
     crop: false, cropMaxPercent: null,
     kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0,
@@ -220,6 +220,17 @@ test('what is outside the space of the target resolution is not shown as such un
   for (const value of ['on', 1, null]) await assert.rejects(settings.set({ showBorder: value }), correctable(/showBorder has to be true or false/), String(value));
 });
 
+test('a deck shows its pictures one by one until it is set to put two side by side: that is switched on, and off again', async () => {
+  const { settings, path } = computer(['home/holiday/a.jpg']);
+  assert.equal((await settings.describe()).sideBySide, false);
+  assert.equal((await settings.deck()).sideBySide, false);
+  assert.equal((await settings.set({ sideBySide: true })).sideBySide, true);
+  assert.deepEqual(written(path), { sideBySide: true });
+  assert.equal((await settings.playable()).sideBySide, true);
+  assert.equal((await settings.set({ sideBySide: false })).sideBySide, false);
+  for (const value of ['on', 1, null]) await assert.rejects(settings.set({ sideBySide: value }), correctable(/sideBySide has to be true or false/), String(value));
+});
+
 test('a picture is shown whole until the deck may fill the screen, which is switched on and off again; it may have a maximum, of a hundred, and has none until one is set', async () => {
   const { settings, path } = computer(['home/holiday/a.jpg']);
   const of = ({ fillScreen, fillScreenMaxPercent }) => [fillScreen, fillScreenMaxPercent];
@@ -263,7 +274,7 @@ test('the Ken Burns effect is on until it is switched off; switched off, and on 
   assert.equal((await settings.set({ kenBurns: false })).kenBurns, false);
   assert.deepEqual(written(path), { ...numbers, kenBurns: false });
   const { pictures, ...how } = await settings.deck();
-  assert.deepEqual(how, { secondsPerPicture: 10, shuffle: true, lockAfterSeconds: null, targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, kenBurns: false, ...numbers });
+  assert.deepEqual(how, { secondsPerPicture: 10, shuffle: true, lockAfterSeconds: null, targetResolution: null, showBorder: false, sideBySide: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, kenBurns: false, ...numbers });
   assert.equal((await settings.set({ kenBurns: true })).kenBurns, true);
   assert.deepEqual(written(path), { ...numbers, kenBurns: true });
   for (const value of ['on', 1, null]) await assert.rejects(settings.set({ kenBurns: value }), correctable(/kenBurns has to be true or false/), String(value));

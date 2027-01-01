@@ -9,7 +9,8 @@ test('without shuffling the pictures come in their order, round after round', ()
 });
 
 test('a sequence only goes on: going back to a picture is not its to do (see playing.js, which remembers what was on screen)', () => {
-  assert.deepEqual(Object.keys(openSequence({ pictures: ['a', 'b', 'c'], shuffle: false })).sort(), ['next', 'shown']);
+  // (What is still to come can be told, and one of those taken out of its turn: that is going on too.)
+  assert.deepEqual(Object.keys(openSequence({ pictures: ['a', 'b', 'c'], shuffle: false })).sort(), ['ahead', 'next', 'shown', 'take']);
 });
 
 test('shuffled, every round shows each picture once', () => {
@@ -144,4 +145,39 @@ test('when all the pictures were shown, a new round comes, which does not open w
 test('in their own order the pictures come as they are, whatever was shown: the order says what comes', () => {
   assert.deepEqual(take(openSequence({ pictures: ['a', 'b', 'c'], shuffle: false, shown: ['a', 'b'] }), 3), ['a', 'b', 'c']);
   assert.deepEqual(take(openSequence({ pictures: ['a', 'b', 'c'], shuffle: false, after: 'b', shown: ['a', 'b'] }), 2), ['c', 'a']);
+});
+
+test('the pictures still to come in the round that is on are told, in the order they would come; one of them can come now, out of its turn, and has then had its turn in that round', () => {
+  const sequence = openSequence({ pictures: ['a', 'b', 'c', 'd', 'e'], shuffle: false });
+  assert.deepEqual(sequence.ahead(), ['a', 'b', 'c', 'd', 'e']);
+  assert.equal(sequence.next(), 'a');
+  assert.deepEqual(sequence.ahead(), ['b', 'c', 'd', 'e']);
+  sequence.take('d');
+  assert.deepEqual(sequence.shown(), ['a', 'd']);
+  assert.deepEqual(sequence.ahead(), ['b', 'c', 'e']);
+  assert.deepEqual([sequence.next(), sequence.next(), sequence.next()], ['b', 'c', 'e']);
+  // The round has ended: nothing is still to come in it. The next one has every picture again, in their own order.
+  assert.deepEqual(sequence.ahead(), []);
+  assert.deepEqual([sequence.next(), sequence.next(), sequence.next(), sequence.next(), sequence.next()], ['a', 'b', 'c', 'd', 'e']);
+});
+
+test('a picture that is not among those still to come does not come out of its turn: it is on screen, it has had its turn, or it is no picture of the deck', () => {
+  const sequence = openSequence({ pictures: ['a', 'b', 'c'], shuffle: false });
+  sequence.next();
+  sequence.next();
+  for (const file of ['a', 'b', 'z']) assert.throws(() => sequence.take(file), new RegExp(`${file} is not among the pictures still to come`), file);
+  assert.deepEqual(sequence.shown(), ['a', 'b']);
+});
+
+test('shuffled, a picture that came out of its turn does not come again in that round: every picture still comes once', () => {
+  // (Chance that is always 0 puts a, b, c, d, e in the order b, c, d, e, a.)
+  const sequence = openSequence({ pictures: ['a', 'b', 'c', 'd', 'e'], shuffle: true, random: () => 0 });
+  assert.equal(sequence.next(), 'b');
+  assert.deepEqual(sequence.ahead(), ['c', 'd', 'e', 'a']);
+  sequence.take('e');
+  assert.deepEqual([sequence.next(), sequence.next(), sequence.next()], ['c', 'd', 'a']);
+  assert.deepEqual(sequence.shown(), ['b', 'e', 'c', 'd', 'a']);
+  // What is given to the pictures is not the order itself.
+  sequence.ahead().push('z');
+  assert.deepEqual(sequence.ahead(), []);
 });

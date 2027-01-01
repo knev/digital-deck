@@ -13,3 +13,19 @@ export function stageOf(target, window) {
   if (target === null) return { width: window.width, height: window.height, scale: 1 };
   return { width: target.width, height: target.height, scale: Math.min(window.width / target.width, window.height / target.height) };
 }
+
+// The places of the pictures on the stage, each as the parts of the stage that it is: how
+// far from the left and from the top it starts, and how wide and how high it is (1 is
+// all of the stage). One picture has the whole of the stage. Two that are side by side
+// (`pair`, as the server says it: see src/pairing.js) have each its share of the stage's
+// length, one under the other (`along`: 'down') or beside each other ('across'). Where
+// the two do not take all of it, they are together in the middle: what is left is dark at
+// the two ends, and not between them.
+export function placesOf(pair) {
+  if (pair === null) return [{ left: 0, top: 0, width: 1, height: 1 }];
+  const [first, second] = pair.shares;
+  const starts = [(1 - first - second) / 2, (1 - first - second) / 2 + first];
+  return pair.shares.map((share, place) => (pair.along === 'down'
+    ? { left: 0, top: starts[place], width: 1, height: share }
+    : { left: starts[place], top: 0, width: share, height: 1 }));
+}

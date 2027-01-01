@@ -174,21 +174,22 @@ function drawRound(pictures, asText) {
   $('round-said').textContent = roundSaid(pictures);
   $('round-map').replaceChildren(...pictures.map((picture) => opens(picture, { className: `square${picture.shown ? ' shown' : ''}${picture.now ? ' now' : ''}`, title: squareSaid(picture), textContent: timesWritten(picture.times) })));
 }
-// The square of the picture that is on screen fills with the green of one that was shown,
-// from its top, as the time of the picture runs out (round.js: how far, and how long it
+// The square of the picture that is on screen (of two that are side by side, both) fills
+// with the green of one that was shown, from its top, as the time of the picture runs out (round.js: how far, and how long it
 // takes). What fills it is drawn under its number (style.css). It is set going anew each
 // time the map is asked for, from where the server says the time is: so it is right
 // again within three seconds of the pictures being held or let go, a control being
 // pressed on a screen, or the time per picture being changed.
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let filling = null;
+let filling = [];
 function showTimeRunning(time) {
-  filling?.cancel();
-  filling = null;
-  const square = $('round-map').querySelector('.square.now');
+  for (const each of filling) each.cancel();
+  filling = [];
   const fill = fillOf(time, { still: lessMotion.matches });
-  if (square === null || fill === null) return;
-  filling = square.animate([{ transform: `scaleY(${fill.from})` }, { transform: `scaleY(${fill.to})` }], { duration: fill.ms, easing: 'linear', fill: 'forwards', pseudoElement: '::before' });
+  if (fill === null) return;
+  for (const square of $('round-map').querySelectorAll('.square.now')) {
+    filling.push(square.animate([{ transform: `scaleY(${fill.from})` }, { transform: `scaleY(${fill.to})` }], { duration: fill.ms, easing: 'linear', fill: 'forwards', pseudoElement: '::before' }));
+  }
 }
 // What there is to say of the screens: whether their pictures are held (which may have
 // been said on a screen itself), how far the round has come, and what they showed last.
@@ -249,13 +250,18 @@ function showFileTypes({ converters, pictureEndings }) {
 }
 
 // Display: the resolution of the screen that the deck is made for, where it has one, and
-// whether what is outside the space of that resolution is shown as such; and
+// whether what is outside the space of that resolution is shown as such, and whether two
+// pictures are put side by side in it; and
 // whether a picture may be stretched to fill the screen, or cropped, each within which
 // maximum (none, where the field is empty).
-function showDisplay({ targetResolution, showBorder, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent }) {
+function showDisplay({ targetResolution, showBorder, sideBySide, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent }) {
   $('target-width').value = targetResolution === null ? '' : targetResolution.width;
   $('target-height').value = targetResolution === null ? '' : targetResolution.height;
   $('show-border').checked = showBorder;
+  // (Two pictures are put side by side on the screen of the target resolution: without
+  // one there is nothing to switch on.)
+  $('side-by-side').checked = sideBySide;
+  $('side-by-side').disabled = targetResolution === null;
   $('fill-screen').checked = fillScreen;
   $('fill-screen-max').value = fillScreenMaxPercent ?? '';
   $('crop').checked = crop;
@@ -346,8 +352,10 @@ function storedAsFlipped(flip, said, name) {
   };
 }
 storedAsFlipped($('shuffle'), $('shuffle-said'), 'shuffle');
-// What is outside the space of the Target Resolution is shown, or not, without Edit.
+// What is outside the space of the Target Resolution is shown, or not, without Edit; and
+// so are two pictures put side by side, or not.
 storedAsFlipped($('show-border'), $('show-border-said'), 'showBorder');
+storedAsFlipped($('side-by-side'), $('side-by-side-said'), 'sideBySide');
 // The Ken Burns effect is turned on and off without Edit, and without a number being changed.
 storedAsFlipped($('ken-burns'), $('ken-burns-said'), 'kenBurns');
 

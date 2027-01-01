@@ -11,7 +11,9 @@ function deck(playable) {
   const clock = { at: 5000 };
   const changes = openChanges({ start: 0 });
   const settings = { playable: async () => { asked.times += 1; return playable(asked.times); } };
-  return { asked, clock, changes, listing: openListing({ settings, changes, now: () => clock.at }) };
+  // What was found, each time the folders were looked through: as who opened the listing is told it.
+  const looks = [];
+  return { asked, clock, changes, looks, listing: openListing({ settings, changes, now: () => clock.at, onLook: (found) => looks.push(found) }) };
 }
 const a = { file: '/pictures/a.jpg', folder: 0, path: 'a.jpg' };
 const b = { file: '/pictures/day 2/b.png', folder: 0, path: 'day 2/b.png' };
@@ -76,4 +78,17 @@ test('what else goes wrong is not a state of the deck: it is passed on, and the 
   await assert.rejects(listing.current(), /settings file cannot be read/);
   assert.deepEqual((await listing.current()).pictures, [a]);
   assert.equal(asked.times, 2);
+});
+
+test('who opened the listing is told what was found, each time it was looked up and not when it is told again: the sizes of the pictures are wanted then', async () => {
+  const { listing, looks, clock, changes } = deck((times) => ({ pictures: times === 1 ? [a] : [a, b], shuffle: true }));
+  const first = await listing.current();
+  await listing.current();
+  assert.deepEqual(looks, [first]);
+  changes.mark();
+  const second = await listing.current();
+  clock.at += 60_000;
+  const third = await listing.current();
+  assert.deepEqual(looks, [first, second, third]);
+  assert.deepEqual(looks.map((found) => found.pictures.length), [1, 2, 2]);
 });

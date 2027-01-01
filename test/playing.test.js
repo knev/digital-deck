@@ -5,10 +5,11 @@ import { ValidationError } from '../src/validation.js';
 
 // A deck that is played with a clock of its own (it starts at 1000 and goes on as it is
 // told to), chance that is always 0 where none is given, and a list of what came on screen.
-function player({ kept = null, random = () => 0, remember = undefined } = {}) {
+// `sizes` are the sizes of the pictures that are known, each by its file.
+function player({ kept = null, random = () => 0, remember = undefined, sizes = {} } = {}) {
   const clock = { at: 1000 };
   const onScreen = [];
-  const playing = openPlaying({ kept, now: () => clock.at, random, remember, onScreen: (file) => onScreen.push(file) });
+  const playing = openPlaying({ kept, now: () => clock.at, random, remember, onScreen: (file) => onScreen.push(file), sizeOf: (file) => sizes[file] });
   return { playing, clock, onScreen, wait(seconds) { clock.at += seconds * 1000; playing.tick(); return playing.state().picture; } };
 }
 const inOrder = { pictures: ['a', 'b', 'c', 'd'], shuffle: false, secondsPerPicture: 10 };
@@ -284,4 +285,203 @@ test('no more is remembered of what was on screen than is said: what is older is
   assert.deepEqual([playing.press('previous').picture, playing.press('previous').picture], ['d', 'c']);
   // Before those three, it is the order again that says what was before.
   assert.equal(playing.press('previous').picture, 'b');
+});
+
+// ---- Two pictures side by side ----
+
+// Photos that lie (l…) and that stand (s…), by what their files are called; and a screen that stands upright.
+const LYING = { width: 4032, height: 3024 };
+const STANDING = { width: 3024, height: 4032 };
+const sizesOf = (files) => Object.fromEntries(files.map((file) => [file, file.startsWith('l') ? LYING : STANDING]));
+const UPRIGHT = { width: 2160, height: 3840 };
+// A deck that is set to put two pictures side by side, with nothing else set but for `set`.
+const sideBySide = (pictures, set = {}) => ({ pictures, shuffle: false, secondsPerPicture: 10, sideBySide: true, targetResolution: UPRIGHT, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, ...set });
+// What is on screen: the picture, and the one beside it where there is one.
+const both = (playing) => { const { picture, pair } = playing.state(); return pair === null ? [picture] : [picture, pair.picture]; };
+const round4 = (share) => Math.round(share * 10000) / 10000;
+
+test('a deck shows its pictures one by one until it is set to put two side by side, and has a target resolution to put them on', () => {
+  const pictures = ['l1', 'l2', 'l3'];
+  for (const set of [{ sideBySide: false }, { targetResolution: null }]) {
+    const { playing } = player({ sizes: sizesOf(pictures) });
+    playing.take(sideBySide(pictures, set));
+    playing.tick();
+    assert.deepEqual([playing.state().picture, playing.state().pair], ['l1', null], JSON.stringify(set));
+  }
+  // (A deck that is given nothing of it, as before there were two side by side, shows one.)
+  const { playing } = player({ sizes: sizesOf(pictures) });
+  playing.take({ pictures, shuffle: false, secondsPerPicture: 10 });
+  playing.tick();
+  assert.equal(playing.state().pair, null);
+});
+
+test('a picture that leaves the screen dark is given the picture that comes next, where the two fit: they are on screen together, for the time of one picture, and it is said how they are put', () => {
+  const pictures = ['l1', 'l2', 'l3', 'l4'];
+  const { playing, wait } = player({ sizes: sizesOf(pictures) });
+  playing.take(sideBySide(pictures));
+  playing.tick();
+  const { picture, pair, left } = playing.state();
+  assert.deepEqual([picture, pair.picture, left], ['l1', 'l2', 10000]);
+  // One over the other, whole: each 1620 of the 3840.
+  assert.deepEqual([pair.along, pair.fit, pair.shares.map(round4)], ['down', 'whole', [0.4219, 0.4219]]);
+  assert.deepEqual(Object.keys(pair).sort(), ['along', 'fit', 'picture', 'shares']);
+  wait(9.9);
+  assert.deepEqual(both(playing), ['l1', 'l2']);
+  wait(0.1);
+  assert.deepEqual(both(playing), ['l3', 'l4']);
+});
+
+test('how the two are put follows what the deck may do, as it is set at the time: stretched, or cropped, within the maximums', () => {
+  const pictures = ['l1', 'l2'];
+  const { playing } = player({ sizes: sizesOf(pictures) });
+  playing.take(sideBySide(pictures, { fillScreen: true, fillScreenMaxPercent: 16 }));
+  playing.tick();
+  assert.deepEqual([playing.state().pair.fit, playing.state().pair.shares], ['stretched', [0.5, 0.5]]);
+  playing.take(sideBySide(pictures, { fillScreen: true, fillScreenMaxPercent: 10, crop: true, cropMaxPercent: 20 }));
+  assert.equal(playing.state().pair.fit, 'cropped');
+  playing.take(sideBySide(pictures));
+  assert.equal(playing.state().pair.fit, 'whole');
+});
+
+test('in their own order only the picture that comes next is tried: one that does not fit beside it leaves the picture by itself, whatever comes after', () => {
+  const pictures = ['l1', 's1', 'l2', 'l3', 's2'];
+  const { playing, wait } = player({ sizes: sizesOf(pictures) });
+  playing.take(sideBySide(pictures));
+  playing.tick();
+  // After l1 comes s1, which is too long beside it (the deck may not crop): l1 is by itself, though l2 would fit.
+  assert.deepEqual(both(playing), ['l1']);
+  // s1 leaves the screen dark too: l2 is too long beside it.
+  wait(10);
+  assert.deepEqual(both(playing), ['s1']);
+  wait(10);
+  assert.deepEqual(both(playing), ['l2', 'l3']);
+  // The last of the round has none still to come: it is by itself. Then the round is over.
+  wait(10);
+  assert.deepEqual(both(playing), ['s2']);
+  wait(10);
+  assert.deepEqual(both(playing), ['l1']);
+});
+
+test('shuffled, the second picture is looked for among all that are still to come in the round: the first that fits without anything cut away, before one that fits with what the deck may crop', () => {
+  // (Chance that is always 0 puts the pictures in the order l1, s1, l2, s2, l3: the first given comes last.)
+  const pictures = ['l3', 'l1', 's1', 'l2', 's2'];
+  const { playing, wait } = player({ sizes: sizesOf(pictures) });
+  // The deck may crop up to 20 of a hundred: one that stands beside one that lies is 14.7 too long, which is within it.
+  playing.take(sideBySide(pictures, { shuffle: true, crop: true, cropMaxPercent: 20 }));
+  playing.tick();
+  // s1 comes before l2, and would fit with both cropped: l2 fits as it is, and is the one.
+  assert.deepEqual(both(playing), ['l1', 'l2']);
+  assert.equal(playing.state().pair.fit, 'cropped');
+  // s1 is next: none fits beside it as it is, so the first that fits cropped is the one, which is s2... which is too long (two that stand); then l3.
+  wait(10);
+  assert.deepEqual(both(playing), ['s1', 'l3']);
+  assert.deepEqual([playing.state().pair.fit, playing.state().pair.shares.map(round4)], ['cropped', [0.64, 0.36]]);
+  // s2 is left: nothing is still to come in the round.
+  wait(10);
+  assert.deepEqual(both(playing), ['s2']);
+});
+
+test('a picture that fills the screen by itself, as the deck may crop or stretch it, is shown by itself: it is not given a second', () => {
+  const pictures = ['s1', 'l1', 'l2'];
+  const { playing, wait } = player({ sizes: sizesOf(pictures) });
+  // One that stands is 25 of a hundred from the shape of the screen: the deck may crop that much.
+  playing.take(sideBySide(pictures, { crop: true, cropMaxPercent: 25 }));
+  playing.tick();
+  assert.deepEqual(both(playing), ['s1']);
+  wait(10);
+  assert.deepEqual(both(playing), ['l1', 'l2']);
+});
+
+test('a picture that is shown beside another has had its turn in the round: it is counted, it is marked in the map with the other, and it does not come again until the round is over', () => {
+  const pictures = ['l1', 'l2', 'l3'];
+  const { playing, wait, onScreen } = player({ sizes: sizesOf(pictures) });
+  playing.take(sideBySide(pictures));
+  playing.tick();
+  assert.deepEqual(playing.map(), [
+    { file: 'l1', times: 1, shown: true, now: true },
+    { file: 'l2', times: 1, shown: true, now: true },
+    { file: 'l3', times: 0, shown: false, now: false },
+  ]);
+  assert.deepEqual(playing.keep(), { times: { l1: 1, l2: 1 }, round: ['l1', 'l2'] });
+  // Both are said to be on screen, the first of the two last: it is the latest.
+  assert.deepEqual(onScreen, ['l2', 'l1']);
+  // l3 has none still to come: by itself. Then the next round: l1 and l2 again.
+  wait(10);
+  assert.deepEqual(both(playing), ['l3']);
+  wait(10);
+  assert.deepEqual(both(playing), ['l1', 'l2']);
+  assert.deepEqual(playing.keep().times, { l1: 2, l2: 2, l3: 1 });
+});
+
+test('going back comes to the two that were on screen together, and forward again through what was on screen: nothing is counted for it', () => {
+  const pictures = ['l1', 'l2', 'l3', 'l4', 's1'];
+  const { playing } = player({ sizes: sizesOf(pictures) });
+  playing.take(sideBySide(pictures));
+  playing.tick();
+  playing.press('next');
+  playing.press('next');
+  assert.deepEqual(both(playing), ['s1']);
+  playing.press('previous');
+  assert.deepEqual(both(playing), ['l3', 'l4']);
+  playing.press('previous');
+  assert.deepEqual(both(playing), ['l1', 'l2']);
+  playing.press('next');
+  assert.deepEqual(both(playing), ['l3', 'l4']);
+  assert.deepEqual(playing.keep().times, { l1: 1, l2: 1, l3: 1, l4: 1, s1: 1 });
+});
+
+test('when one of the two that are on screen is taken out of the deck, the other stays, by itself, for the time it still has; when both are, the next comes', () => {
+  const pictures = ['l1', 'l2', 'l3', 'l4'];
+  const { playing, wait } = player({ sizes: sizesOf(pictures) });
+  playing.take(sideBySide(pictures));
+  playing.tick();
+  wait(4);
+  const before = playing.state().moves;
+  playing.take(sideBySide(['l1', 'l3', 'l4']));
+  assert.deepEqual([both(playing), playing.state().left], [['l1'], 6000]);
+  assert.ok(playing.state().moves > before);
+  assert.deepEqual(playing.map().map((each) => [each.file, each.now]), [['l1', true], ['l3', false], ['l4', false]]);
+  // The first of two: the second stays.
+  wait(6);
+  assert.deepEqual(both(playing), ['l3', 'l4']);
+  playing.take(sideBySide(['l1', 'l4']));
+  assert.deepEqual(both(playing), ['l4']);
+  // Both: the order brings the next.
+  const { playing: other } = player({ sizes: sizesOf(pictures) });
+  other.take(sideBySide(pictures));
+  other.tick();
+  other.take(sideBySide(['l3', 'l4']));
+  assert.deepEqual(both(other), ['l3', 'l4']);
+});
+
+test('two that are on screen together and are no pair any more, as the deck is set now, are not on screen together: the first stays, for the time it still has', () => {
+  const pictures = ['l1', 'l2', 'l3'];
+  const { playing, wait, onScreen } = player({ sizes: sizesOf(pictures) });
+  playing.take(sideBySide(pictures));
+  playing.tick();
+  wait(3);
+  const before = playing.state().moves;
+  playing.take(sideBySide(pictures, { sideBySide: false }));
+  assert.deepEqual([both(playing), playing.state().left], [['l1'], 7000]);
+  assert.ok(playing.state().moves > before);
+  assert.deepEqual(playing.map().map((each) => each.now), [true, false, false]);
+  // (l2 has had its turn all the same.)
+  assert.deepEqual(playing.keep().round, ['l1', 'l2']);
+  assert.deepEqual(onScreen, ['l2', 'l1', 'l1']);
+  // Set to it again while they are still on: they are together again.
+  playing.take(sideBySide(pictures));
+  assert.deepEqual(both(playing), ['l1', 'l2']);
+});
+
+test('a picture whose size is not known, or not yet, is shown by itself, and is no second picture', () => {
+  const pictures = ['raw', 'l1', 'later', 'l2'];
+  const { playing, wait } = player({ sizes: { ...sizesOf(['l1', 'l2']), raw: null } });
+  playing.take(sideBySide(pictures, { shuffle: true }));
+  // (Chance that is always 0: l1, later, l2, raw.)
+  playing.tick();
+  assert.deepEqual(both(playing), ['l1', 'l2']);
+  wait(10);
+  assert.deepEqual(both(playing), ['later']);
+  wait(10);
+  assert.deepEqual(both(playing), ['raw']);
 });

@@ -22,6 +22,7 @@ import { openSettingsFile } from './settings-file.js';
 import { openChanges } from './changes.js';
 import { openPlaying } from './playing.js';
 import { openShown } from './shown.js';
+import { openSizes } from './sizes.js';
 import { invalid } from './validation.js';
 
 // A PIN that was given is not the PIN of the deck. (The server answers it with "401".)
@@ -53,6 +54,14 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
   const file = openSettingsFile(path);
   const disk = openDisk(mappedPrefix);
   const refusals = openRefusals({ delayMs: refusalMs });
+  // The sizes of the pictures, as far as they are known: what two pictures are put side
+  // by side by (see sizes.js). They are of the files, and so the same for every deck.
+  const sizes = openSizes({ disk });
+  // The sizes of the pictures of a deck are wanted once the deck is set to put two side
+  // by side, and has a screen to put them on: each time its folders were looked through.
+  const wanted = ({ pictures, how }) => {
+    if (how !== null && how.sideBySide && how.targetResolution !== null) sizes.want(pictures.map((picture) => picture.file));
+  };
 
   // What a deck has shown (see playing.js: how often each picture came up, and the round
   // that is on) is kept in a file of its own beside the settings file, by the name of
@@ -202,8 +211,8 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
       // of it; what comes on screen is remembered for its Settings page, and what there
       // is to play is looked up no more often than it has to be (see listing.js).
       const shown = openShown();
-      const playing = openPlaying({ kept: keptOf(name), onScreen: shown.show, toKeep: () => keepSoon(name) });
-      open.set(name, { name, settings, shown, changes, playing, listing: openListing({ settings, changes }) });
+      const playing = openPlaying({ kept: keptOf(name), onScreen: shown.show, toKeep: () => keepSoon(name), sizeOf: sizes.of });
+      open.set(name, { name, settings, shown, changes, playing, listing: openListing({ settings, changes, onLook: wanted }) });
     }
     return open.get(name);
   }
@@ -305,6 +314,7 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
     add,
     rename,
     remove,
+    sizes,
     // Whether a deck has a PIN; and whether it is locked, which it is for everyone.
     hasPin: (name) => pinOf(name) !== null,
     locked,

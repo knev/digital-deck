@@ -7,8 +7,9 @@ import { ValidationError } from './validation.js';
 
 // `settings` are those of the deck (see deck-settings.js: `playable` says what there is
 // to play), and `changes` counts what was changed of it (see changes.js). `now` tells the
-// time, in milliseconds, and `everyMs` is how long what was found is told again.
-export function openListing({ settings, changes, now = Date.now, everyMs = 60_000 }) {
+// time, in milliseconds, and `everyMs` is how long what was found is told again. `onLook`
+// is told what was found, each time it was looked up.
+export function openListing({ settings, changes, now = Date.now, everyMs = 60_000, onLook = () => {} }) {
   // What was found last, with when and at which count of the changes; and the look that
   // is going on, which everybody who asks meanwhile waits for.
   let found = null;
@@ -28,6 +29,7 @@ export function openListing({ settings, changes, now = Date.now, everyMs = 60_00
       value = { pictures: [], byFile: new Map(), how: null, problem: error.message };
     }
     found = { value, count, at: now() };
+    onLook(value);
     return value;
   }
 

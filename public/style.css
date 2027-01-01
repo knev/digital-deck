@@ -76,9 +76,14 @@ textarea.field { resize: vertical; line-height: 1.6; }
 .label { font-size: 15px; font-weight: 500; }
 /* Several fields on one line, each with what it is beside it. */
 .row.one-line { flex-wrap: nowrap; align-items: center; gap: 22px; }
-/* Two numbers that are one thing, close together with what is between them (a width x a height); a switch that is behind them stands off a little. */
-.row.one-line.close { gap: 8px; }
-.row.one-line.close > .check { margin-left: 18px; }
+/* Two numbers that are one thing, close together with what is between them (a width x a height); a switch that is behind them stands off a little. Where there is no room for all of the line, what is behind the numbers is under them. */
+.row.close { align-items: center; gap: 8px; }
+.row.close > .check { margin-left: 18px; }
+/* A few lines of examples under a field, each of some parts: small and grey as what else is said there, the parts in columns. */
+.examples { border-collapse: collapse; color: var(--muted); }
+.examples caption { padding-bottom: 4px; text-align: left; }
+.examples td { padding: 2px 16px 2px 0; vertical-align: top; }
+.examples td:last-child { padding-right: 0; }
 .field.pixels { width: 6em; }
 label.beside { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; white-space: nowrap; }
 .field.short { width: 4.6em; }
@@ -251,14 +256,18 @@ body.deck.idle { cursor: none; }
 .stage { position: fixed; inset: 0; overflow: hidden; background: #000; }
 body.deck.border { background: repeating-linear-gradient(135deg, #3b3b43 0 14px, #474750 14px 28px); }
 .stage.target { inset: auto; top: 50%; left: 50%; }
-/* The two pictures lie one over the other, each as large as fits the stage whole; the one that shows fades in as the other fades out.
-   A picture that the deck stretches or crops (Display, under Settings: deck.js says which of each picture, by fit.js) is as large as the
-   stage: stretched to its shape, or in its own shape, what does not fit being cut away, the same on both sides. */
-.picture { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 1s; -webkit-user-select: none; user-select: none; }
+/* Two frames lie one over the other, each as large as the stage; the one that shows fades in as the other fades out. In a frame,
+   the places of the pictures (deck.js puts them: one has the whole of the stage, two that are side by side have each its share):
+   what of a picture goes beyond its place is not shown. A picture is as large as fits its place whole. One that the deck stretches
+   or crops (Display, under Settings: deck.js says which of each picture) is as large as its place: stretched to its shape, or in
+   its own shape, what does not fit being cut away, the same on both sides. */
+.frame { position: absolute; inset: 0; opacity: 0; transition: opacity 1s; }
+.frame.showing { opacity: 1; }
+.place { position: absolute; overflow: hidden; }
+.picture { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; -webkit-user-select: none; user-select: none; }
 .picture[data-fit='stretched'] { object-fit: fill; }
 .picture[data-fit='cropped'] { object-fit: cover; }
-.picture.showing { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .picture { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .frame { transition: none; } }
 /* What the page says when there is nothing to show. */
 .deck-message { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(640px, 90vw); margin: 0; text-align: center; font-size: 20px; line-height: 1.5; overflow-wrap: anywhere; }
 .deck-message a { color: #fff; white-space: nowrap; }

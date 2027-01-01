@@ -13,10 +13,16 @@
 </head>
 <body class="deck">
 <main>
-  <!-- The stage: the space the pictures are put in (stage.js). In it, two pictures, one over the other: the next picture is loaded into the one that does not show, which then shows in the other's place. -->
+  <!-- The stage: the space the pictures are put in (stage.js). In it, two frames, one over the other: what comes next is loaded into the one that does not show, which then shows in the other's place. A frame has two places, each with a picture: one picture has the whole of the stage, two that are side by side have each its share of it. -->
   <div id="stage" class="stage">
-    <img class="picture" alt="">
-    <img class="picture" alt="">
+    <div class="frame">
+      <div class="place"><img class="picture" alt=""></div>
+      <div class="place"><img class="picture" alt=""></div>
+    </div>
+    <div class="frame">
+      <div class="place"><img class="picture" alt=""></div>
+      <div class="place"><img class="picture" alt=""></div>
+    </div>
   </div>
   <!-- What the page says when there is nothing to show, and where to change that. -->
   <p id="message" class="deck-message" role="status" hidden><span id="message-text"></span> <a href="settings">Open Settings</a></p>

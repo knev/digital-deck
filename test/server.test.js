@@ -113,7 +113,7 @@ test('GET /api/version says which version runs', async () => {
 });
 
 test('GET /personal/api/deck is empty until folders are set', async () => {
-  assert.deepEqual(await getJson('/personal/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true, lockAfterSeconds: null, targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 }]);
+  assert.deepEqual(await getJson('/personal/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true, lockAfterSeconds: null, targetResolution: null, showBorder: false, sideBySide: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 }]);
 });
 
 test('PUT /personal/api/settings changes what it is sent, and GET /personal/api/settings shows it', async () => {
@@ -432,10 +432,10 @@ test('GET /api/decks lists the decks by their names', async () => {
 test('POST /api/decks adds a deck, which has pages and settings of its own at its address', async () => {
   assert.deepEqual(await post('/api/decks', { name: 'work' }), [200, { decks: [{ name: 'personal', hasPin: false, locked: false }, { name: 'work', hasPin: false, locked: false }] }]);
   for (const page of ['/work/', '/work/settings', '/work/view', '/work/manifest.webmanifest']) assert.equal((await get(page))[0], 200, page);
-  assert.deepEqual(await getJson('/work/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true, lockAfterSeconds: null, targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 }]);
+  assert.deepEqual(await getJson('/work/api/deck'), [200, { pictures: [], secondsPerPicture: 10, shuffle: true, lockAfterSeconds: null, targetResolution: null, showBorder: false, sideBySide: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 }]);
   // What is set in one deck is not set in the other, and a picture is had at the address of its deck.
   await put('/work/api/settings', { pictureDirs: ['holiday'], secondsPerPicture: 20 });
-  assert.deepEqual((await getJson('/work/api/deck'))[1], { pictures: ['/work/api/picture?folder=0&path=a.jpg'], secondsPerPicture: 20, shuffle: true, lockAfterSeconds: null, targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
+  assert.deepEqual((await getJson('/work/api/deck'))[1], { pictures: ['/work/api/picture?folder=0&path=a.jpg'], secondsPerPicture: 20, shuffle: true, lockAfterSeconds: null, targetResolution: null, showBorder: false, sideBySide: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
   assert.deepEqual(await get('/work/api/picture?folder=0&path=a.jpg'), [200, 'image/jpeg', 'the picture holiday/a.jpg']);
   assert.equal((await getJson('/personal/api/deck'))[1].secondsPerPicture, 5);
 });
@@ -667,7 +667,7 @@ test('PUT /api/decks gives a deck another name: it is at the new address, and no
   await post('/api/decks', { name: 'guests' });
   await put('/guests/api/settings', { pictureDirs: ['vault'], secondsPerPicture: 7 });
   assert.deepEqual(await put('/api/decks', { name: 'guests', newName: 'visitors' }), [200, { decks: [{ name: 'personal', hasPin: false, locked: false }, { name: 'visitors', hasPin: false, locked: false }] }]);
-  assert.deepEqual((await getJson('/visitors/api/deck'))[1], { pictures: ['/visitors/api/picture?folder=0&path=v.jpg'], secondsPerPicture: 7, shuffle: true, lockAfterSeconds: null, targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
+  assert.deepEqual((await getJson('/visitors/api/deck'))[1], { pictures: ['/visitors/api/picture?folder=0&path=v.jpg'], secondsPerPicture: 7, shuffle: true, lockAfterSeconds: null, targetResolution: null, showBorder: false, sideBySide: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
   assert.deepEqual(await getJson('/guests/api/deck'), [404, { error: 'There is no deck called guests' }]);
   assert.equal((await get('/guests/'))[0], 404);
 });
@@ -752,7 +752,7 @@ test('under Display, above Timing, are two checkboxes, one under the other, each
   const line = (id, name) => `<div class="row one-line">\\s*<label class="check named"><input id="${id}" type="checkbox" disabled> ${name}<\\/label>\\s*<label class="beside"><input id="${id}-max" class="field short" type="number" min="0" max="100" step="any" inputmode="decimal" disabled> <span class="wrapped">max<br>%<\\/span><\\/label>\\s*<\\/div>`;
   assert.match(display, new RegExp(`${line('fill-screen', 'Fill Screen')}\\s*${line('crop', 'Crop')}\\s*<\\/div>\\s*<div class="hints">`));
   // They are checkboxes, not switches (the one switch of the section is Show Border); and it is called Fill Screen.
-  assert.deepEqual(display.match(/<input id="[a-z-]+" class="switch"/g), ['<input id="show-border" class="switch"']);
+  assert.deepEqual(display.match(/<input id="[a-z-]+" class="switch"/g), ['<input id="show-border" class="switch"', '<input id="side-by-side" class="switch"']);
   assert.doesNotMatch(display, /Fill the screen/);
   const script = (await get('/settings.js'))[2];
   // They are not stored as they are ticked: there is nowhere for them to say so, and nothing that does it.
@@ -805,7 +805,9 @@ test('under Display, over the two checkboxes, is the Target Resolution: two numb
   const page = (await get('/personal/settings'))[2];
   const display = page.slice(page.indexOf('<h2>Display</h2>'), page.indexOf('<h2>Timing</h2>'));
   // What it is, then on one line: the width, an x, the height, and what they are numbers of; and behind them the switch that shows the border, with where it says that it was saved.
-  assert.match(display, /<span class="label">Target Resolution<\/span>\s*<div class="row one-line close">\s*<input id="target-width" class="field pixels" type="number" min="1" max="16384" step="1" inputmode="numeric" aria-label="Target Resolution: width, in pixels" disabled>\s*<span>x<\/span>\s*<input id="target-height" class="field pixels" type="number" min="1" max="16384" step="1" inputmode="numeric" aria-label="Target Resolution: height, in pixels" disabled>\s*<span>px<\/span>\s*<label class="check"><input id="show-border" class="switch" type="checkbox" role="switch"> Show Border<\/label>\s*<span id="show-border-said" class="hint saved-mark" role="status"><\/span>\s*<\/div>\s*<\/div>\s*<div class="hints">[\s\S]*id="fill-screen"/);
+  assert.match(display, /<span class="label">Target Resolution<\/span>\s*<div class="row close">\s*<input id="target-width" class="field pixels" type="number" min="1" max="16384" step="1" inputmode="numeric" aria-label="Target Resolution: width, in pixels" disabled>\s*<span>x<\/span>\s*<input id="target-height" class="field pixels" type="number" min="1" max="16384" step="1" inputmode="numeric" aria-label="Target Resolution: height, in pixels" disabled>\s*<span>px<\/span>\s*<label class="check"><input id="show-border" class="switch" type="checkbox" role="switch"> Show Border<\/label>\s*<span id="show-border-said" class="hint saved-mark" role="status"><\/span>\s*<label class="check"><input id="side-by-side" class="switch" type="checkbox" role="switch"> Side-by-side<\/label>\s*<span id="side-by-side-said" class="hint saved-mark" role="status"><\/span>\s*<\/div>\s*<\/div>\s*<div class="hints">[\s\S]*id="fill-screen"/);
+  // (The line is as long as it is: where there is no room for all of it, the switches are under the numbers.)
+  assert.match((await get('/style.css'))[2], /\.row\.close \{ align-items: center; gap: 8px; \}/);
   // Edit is at the foot of the section, as it is in the others: under the two checkboxes and what is said of them, and the only one there.
   assert.equal(display.match(/id="[a-z-]*-buttons"/g).length, 1);
   assert.match(display, /id="crop"[\s\S]*<div class="hints">[\s\S]*?<\/div>\s*<div id="display-buttons"><\/div>\s*<\/div>\s*<\/section>/);
@@ -837,6 +839,30 @@ test('under Display, over the two checkboxes, is the Target Resolution: two numb
   assert.equal((await getJson('/personal/api/deck'))[1].showBorder, true);
   assert.equal((await put('/personal/api/settings', { showBorder: 'yes' }))[0], 400);
   assert.equal((await put('/personal/api/settings', { showBorder: false }))[1].showBorder, false);
+});
+
+test('behind Show Border is the switch Side-by-side: stored as it is flipped, and to be flipped only where the deck has a target resolution; what it does is said under it, with what it comes to for photos of 4 by 3', async () => {
+  const page = (await get('/personal/settings'))[2];
+  const display = page.slice(page.indexOf('<h2>Display</h2>'), page.indexOf('<h2>Timing</h2>'));
+  const script = (await get('/settings.js'))[2];
+  assert.match(script, /storedAsFlipped\(\$\('side-by-side'\), \$\('side-by-side-said'\), 'sideBySide'\);/);
+  assert.match(script, /\$\('side-by-side'\)\.checked = sideBySide;/);
+  // Two pictures are put on the screen of the target resolution: without one there is nothing to switch on.
+  assert.match(script, /\$\('side-by-side'\)\.disabled = targetResolution === null;/);
+  // Three pairs of photos on a screen of 2160 x 3840, each with how long the two are together, and what comes of it.
+  const rows = [...display.matchAll(/<tr><td>([^<]*)<\/td><td>([^<]*)<\/td><td>([^<]*)<\/td><\/tr>/g)].map(([, ...cells]) => cells);
+  assert.deepEqual(rows, [
+    ['Two landscape 4:3', '3240 of 3840', 'fits, 15.6 % black left; stretched if Fill max ≥ 16'],
+    ['Portrait 3:4 + landscape 4:3', '4500 of 3840', '14.7 % too long; paired only if Crop max ≥ 15'],
+    ['Two portraits 3:4', '5760 of 3840', '33 % too long; no pair unless Crop max ≥ 34'],
+  ]);
+  // It is a setting of the deck, off until it is switched on.
+  assert.equal((await getJson('/personal/api/settings'))[1].sideBySide, false);
+  assert.equal((await put('/personal/api/settings', { sideBySide: true }))[1].sideBySide, true);
+  assert.equal((await put('/personal/api/settings', { sideBySide: 'yes' }))[0], 400);
+  assert.equal((await put('/personal/api/settings', { sideBySide: false }))[1].sideBySide, false);
+  // Under Order, both of two that are on screen are outlined, and fill as their time runs out.
+  assert.match(script, /for \(const square of \$\('round-map'\)\.querySelectorAll\('\.square\.now'\)\)/);
 });
 
 test('under Timing a deck is given its time per picture and its Ken Burns timing: how much larger its pictures are shown, and how fast they move across and up and down', async () => {
@@ -884,7 +910,7 @@ test('under Timing, after "Ken Burns", is a switch that turns the effect on and 
   await put('/personal/api/settings', numbers);
   const [status, off] = await put('/personal/api/settings', { kenBurns: false });
   assert.deepEqual([status, off.kenBurns], [200, false]);
-  const { pictures, secondsPerPicture, shuffle, lockAfterSeconds, targetResolution, showBorder, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, ...moving } = (await getJson('/personal/api/deck'))[1];
+  const { pictures, secondsPerPicture, shuffle, lockAfterSeconds, targetResolution, showBorder, sideBySide, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, ...moving } = (await getJson('/personal/api/deck'))[1];
   assert.deepEqual(moving, { kenBurns: false, ...numbers });
   assert.equal((await put('/personal/api/settings', { kenBurns: 'off' }))[0], 400);
   await put('/personal/api/settings', { kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
@@ -895,8 +921,8 @@ test('under Timing, after "Ken Burns", is a switch that turns the effect on and 
   // of the effect is another now (switched on or off, another zoom or speed), or the deck may fill
   // the screen or crop now, or may not any more, or within another maximum, or has another target
   // resolution, it is put on the stage anew, and set moving anew, or still.
-  assert.match(deckScript, /const movingOf = \(\{ targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond \}\) => JSON\.stringify\(\[targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond\]\);/);
-  assert.match(deckScript, /if \(moved !== null && moved !== movingOf\(moving\) && showing !== null\) move\(layers\[front\]\);/);
+  assert.match(deckScript, /const movingOf = \(\{ pair, targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond \}\) => JSON\.stringify\(\[pair, targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond\]\);/);
+  assert.match(deckScript, /if \(moved !== null && moved !== movingOf\(moving\) && showing === shownOf\(moving\)\) put\(frames\[front\]\);/);
 });
 
 test('under Timing the Ken Burns effect is on one line: a field for the zoom, for horizontal and for vertical, each with what it is beside it on two lines; then what it does, then Edit', async () => {
@@ -926,7 +952,7 @@ test('GET /:deck/api/playing is what a screen of the deck asks, again and again:
   const [status, said] = await getJson('/screens/api/playing');
   const { moves, left, ...others } = said;
   assert.deepEqual([status, others], [200, {
-    version: '1.2.3', picture: screensPicture('x1.jpg'), paused: false, targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null,
+    version: '1.2.3', picture: screensPicture('x1.jpg'), pair: null, paused: false, targetResolution: null, showBorder: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null,
     kenBurns: true, kenBurnsZoomPercent: 4, kenBurnsHorizontalPixelsPerSecond: 6, kenBurnsVerticalPixelsPerSecond: 0,
   }]);
   // It has its ten seconds, of which hardly any has gone; asked again, it is the same picture, nothing having changed.
@@ -946,11 +972,12 @@ test('a deck that may fill the screen or crop tells its screens, with the maximu
   const script = (await get('/deck.js'))[2];
   assert.match(script, /import \{ fitOf \} from '\/fit\.js';/);
   assert.equal((await get('/fit.js'))[0], 200);
-  assert.match(script, /layer\.dataset\.fit = fitOf\(moving, stageNow\(\), \{ width: layer\.naturalWidth, height: layer\.naturalHeight \}\);/);
-  assert.match(script, /fill: layer\.dataset\.fit !== 'whole',/);
+  // (Of two that are side by side it is the server that says how they are put: it is the one that found the second.)
+  assert.match(script, /picture\.dataset\.fit = pair === null \? fitOf\(moving, stage, \{ width: picture\.naturalWidth, height: picture\.naturalHeight \}\) : pair\.fit;/);
+  assert.match(script, /fill: picture\.dataset\.fit !== 'whole',/);
   assert.doesNotMatch(script, /classList\.toggle\('(fill|crop)'/);
   // Where the stage is the window, and the window is another size, the picture that shows is put on it anew.
-  assert.match(script, /addEventListener\('resize', \(\) => \{ if \(moving !== null && moving\.targetResolution === null && showing !== null\) move\(layers\[front\]\); \}\);/);
+  assert.match(script, /addEventListener\('resize', \(\) => \{ if \(moving !== null && moving\.targetResolution === null && showing === shownOf\(moving\)\) put\(frames\[front\]\); \}\);/);
   const style = (await get('/style.css'))[2];
   assert.match(style, /\.picture\[data-fit='stretched'\] \{ object-fit: fill; \}/);
   assert.match(style, /\.picture\[data-fit='cropped'\] \{ object-fit: cover; \}/);
@@ -962,21 +989,27 @@ test('a deck with a target resolution tells its screens, which put the pictures 
   await put('/screens/api/settings', { targetResolution: { width: 2160, height: 3840 } });
   assert.deepEqual((await getJson('/screens/api/playing'))[1].targetResolution, { width: 2160, height: 3840 });
   await put('/screens/api/settings', { targetResolution: null });
-  // The two pictures of the page are in that space, the stage, and are as large as it is.
-  assert.match((await get('/screens/'))[2], /<div id="stage" class="stage">\s*<img class="picture" alt="">\s*<img class="picture" alt="">\s*<\/div>/);
+  // What the page shows is in that space, the stage: two frames, one over the other, of which one shows; in each, two places with a picture each, for one picture or for two side by side.
+  const frame = '<div class="frame">\\s*<div class="place"><img class="picture" alt=""><\\/div>\\s*<div class="place"><img class="picture" alt=""><\\/div>\\s*<\\/div>';
+  assert.match((await get('/screens/'))[2], new RegExp(`<div id="stage" class="stage">\\s*(<!--[\\s\\S]*?-->\\s*)?${frame}\\s*${frame}\\s*<\\/div>`));
   const style = (await get('/style.css'))[2];
   assert.match(style, /\.stage \{ position: fixed; inset: 0; overflow: hidden; background: #000; \}/);
   // With a target resolution it is in the middle of the window, as large as the page makes it there.
   assert.match(style, /\.stage\.target \{ inset: auto; top: 50%; left: 50%; \}/);
+  assert.match(style, /\.frame \{ position: absolute; inset: 0; opacity: 0; transition: opacity 1s; \}/);
+  assert.match(style, /\.frame\.showing \{ opacity: 1; \}/);
+  assert.match(style, /\.place \{ position: absolute; overflow: hidden; \}/);
   assert.match(style, /\.picture \{ position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain;/);
   // How large the stage is, and how much larger or smaller it is shown, is worked out in one place, for the page to go by:
   // when the server says the resolution, and when the window is another size. A picture is moved by the pixels of the stage.
   const script = (await get('/deck.js'))[2];
-  assert.match(script, /import \{ stageOf \} from '\/stage\.js';/);
+  assert.match(script, /import \{ placesOf, stageOf \} from '\/stage\.js';/);
   assert.equal((await get('/stage.js'))[0], 200);
   assert.match(script, /const stageNow = \(\) => stageOf\(moving === null \? null : moving\.targetResolution, \{ width: innerWidth, height: innerHeight \}\);/);
   assert.match(script, /stage\.style\.transform = target \? `translate\(-50%, -50%\) scale\(\$\{scale\}\)` : '';/);
-  assert.match(script, /window: stageNow\(\),/);
+  // A picture is moved in its place: the whole of the stage, or its share of it.
+  assert.match(script, /const room = \{ width: stage\.width \* at\.width, height: stage\.height \* at\.height \};/);
+  assert.match(script, /window: room,/);
   assert.match(script, /addEventListener\('resize', setStage\);/);
   // A deck that shows the border tells its screens: what is outside the stage is then grey, in stripes, where it is dark otherwise;
   // the stage itself is dark where a picture does not reach, as the screen of that resolution is.
@@ -1097,6 +1130,52 @@ test('the pictures that were on screen last are the six latest that are still pi
   // The Settings page asks for the map before the list: asking for the map has the deck take up what was changed (a picture
   // that left it, say), so the list has the picture that came on screen in its place, and not one from before for a moment.
   assert.match((await get('/settings.js'))[2], /async function showScreens\(\) \{\s*showPlaying\(await api\('GET', 'api\/controls'\)\);\s*showRound\(await api\('GET', 'api\/map'\)\);\s*await showShown\(\);\s*showPin\(await api\('GET', 'api\/lock'\)\);\s*\}/);
+});
+
+// A PNG, as far as its size is read from it: so many pixels wide and high.
+const pngOf = (width, height) => {
+  const four = (n) => Buffer.from([n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255]);
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), four(13), Buffer.from('IHDR'), four(width), four(height), Buffer.from([8, 2, 0, 0, 0, 0, 0, 0, 0])]);
+};
+
+test('a deck that is set to put two pictures side by side, and has a target resolution, says the two that are on screen and how they are put; the second has had its turn, and is listed and marked with the first', async () => {
+  mkdirSync(join(root, 'sides'));
+  // Four photos that lie (4 by 3), for a screen that stands upright.
+  for (const name of ['p1', 'p2', 'p3', 'p4']) writeFileSync(join(root, 'sides', `${name}.png`), pngOf(1600, 1200));
+  await post('/api/decks', { name: 'sides' });
+  const upright = { width: 2160, height: 3840 };
+  const [, set] = await put('/sides/api/settings', { pictureDirs: ['sides'], shuffle: false, secondsPerPicture: 3600, targetResolution: upright, sideBySide: true });
+  assert.equal(set.sideBySide, true);
+  const at = (name) => `/sides/api/picture?folder=0&path=${name}.png`;
+  // The sizes of the pictures are read while the deck plays: the first picture comes before they are known, by itself.
+  const [, first] = await getJson('/sides/api/playing');
+  assert.deepEqual([first.picture, first.pair], [at('p1'), null]);
+  await decks.sizes.settled();
+  // From then on a picture that leaves the screen dark has the next beside it, under it here: each 1620 of the 3840 high, whole.
+  const [, second] = await post('/sides/api/controls', { control: 'next' });
+  assert.deepEqual([second.picture, second.pair], [at('p2'), { picture: at('p3'), along: 'down', fit: 'whole', shares: [0.421875, 0.421875] }]);
+  assert.deepEqual((await getJson('/sides/api/playing'))[1].pair, second.pair);
+  // Both are on screen: in the map, and in the list of what was on screen, the first of the two first.
+  assert.deepEqual((await getJson('/sides/api/map'))[1].pictures.map(({ times, shown, now }) => [times, shown, now]), [[1, true, false], [1, true, true], [1, true, true], [0, false, false]]);
+  assert.deepEqual((await getJson('/sides/api/showing'))[1].pictures.map((each) => each.picture), [at('p2'), at('p3'), at('p1')]);
+  // How they are put follows what the deck may do: stretched to the screen, where what is left dark (15.6 of a hundred) is within the maximum.
+  await put('/sides/api/settings', { fillScreen: true, fillScreenMaxPercent: 16 });
+  assert.deepEqual((await getJson('/sides/api/playing'))[1].pair, { picture: at('p3'), along: 'down', fit: 'stretched', shares: [0.5, 0.5] });
+  // Switched off, the first of the two is on screen by itself; and so it is without a target resolution.
+  await put('/sides/api/settings', { sideBySide: false });
+  assert.deepEqual([(await getJson('/sides/api/playing'))[1].picture, (await getJson('/sides/api/playing'))[1].pair], [at('p2'), null]);
+  await put('/sides/api/settings', { sideBySide: true, targetResolution: null });
+  assert.equal((await getJson('/sides/api/playing'))[1].pair, null);
+  await send('DELETE', '/api/decks', { name: 'sides' });
+  // The page of a deck shows what the server says is on screen: the picture, and the one beside it where there is one. The two are
+  // loaded together, and come on screen together; what shows is known by both.
+  const script = (await get('/deck.js'))[2];
+  assert.match(script, /const shownOf = \(said\) => JSON\.stringify\(\[said\.picture, said\.pair === null \? null : said\.pair\.picture\]\);/);
+  assert.match(script, /const addresses = said\.pair === null \? \[said\.picture\] : \[said\.picture, said\.pair\.picture\];/);
+  assert.match(script, /await Promise\.all\(addresses\.map\(\(address, place\) => back\.pictures\[place\]\.decode\(\)\)\);/);
+  assert.match(script, /if \(shownOf\(said\) !== wanted\) \{\s*wanted = shownOf\(said\);/);
+  // Where each is put is the server's to say; the page makes the places of it (stage.js).
+  assert.match(script, /const laid = placesOf\(pair\);/);
 });
 
 test('what is no control answers 400, with the controls there are', async () => {

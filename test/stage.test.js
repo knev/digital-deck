@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stageOf } from '../public/stage.js';
+import { placesOf, stageOf } from '../public/stage.js';
 
 const upright = { width: 2160, height: 3840 };
 
@@ -25,4 +25,22 @@ test('the stage is shown as large as fits the window whole: as it is on a screen
   assert.equal(stageOf(upright, { width: 1920, height: 1080 }).scale, 1080 / 3840);
   assert.equal(stageOf(upright, { width: 1080, height: 3840 }).scale, 0.5);
   assert.equal(stageOf({ width: 3840, height: 2160 }, { width: 1280, height: 1000 }).scale, 1280 / 3840);
+});
+
+// ---- The places of the pictures on the stage ----
+
+const near = (a, b) => Math.abs(a - b) < 1e-9;
+
+test('one picture has the whole of the stage; two that are side by side have each its share of it, one under the other or beside each other', () => {
+  assert.deepEqual(placesOf(null), [{ left: 0, top: 0, width: 1, height: 1 }]);
+  assert.deepEqual(placesOf({ along: 'down', shares: [0.5, 0.5] }), [{ left: 0, top: 0, width: 1, height: 0.5 }, { left: 0, top: 0.5, width: 1, height: 0.5 }]);
+  assert.deepEqual(placesOf({ along: 'across', shares: [0.64, 0.36] }), [{ left: 0, top: 0, width: 0.64, height: 1 }, { left: 0.64, top: 0, width: 0.36, height: 1 }]);
+});
+
+test('two that do not take all of the stage are together in its middle: what is left of it is dark at the two ends, and not between them', () => {
+  const [over, under] = placesOf({ along: 'down', shares: [0.4, 0.3] });
+  assert.ok(near(over.top, 0.15) && near(over.height, 0.4) && near(under.top, 0.55) && near(under.height, 0.3));
+  assert.deepEqual([over.left, over.width, under.left, under.width], [0, 1, 0, 1]);
+  const [left, right] = placesOf({ along: 'across', shares: [0.25, 0.25] });
+  assert.ok(near(left.left, 0.25) && near(right.left, 0.5) && near(right.left + right.width, 0.75));
 });
