@@ -21,6 +21,7 @@ const STATIC = {
   '/controls.js': own('../public/controls.js'),
   '/motion.js': own('../public/motion.js'),
   '/stage.js': own('../public/stage.js'),
+  '/fit.js': own('../public/fit.js'),
   '/settings.js': own('../public/settings.js'),
   '/browse.js': own('../public/browse.js'),
   '/round.js': own('../public/round.js'),
@@ -108,12 +109,12 @@ export function createServer({ decks, version }) {
     if (found.problem !== null) invalid(found.problem);
     playing.take(playableOf(found));
     const { picture, ...how } = act(playing);
-    const { targetResolution, fillScreen, crop, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond } = found.how;
+    const { targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond } = found.how;
     return {
       version,
       picture: picture === null ? null : addressOf(found.byFile.get(picture)),
       ...how,
-      targetResolution, fillScreen, crop, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond,
+      targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond,
     };
   }
 

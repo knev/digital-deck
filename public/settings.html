@@ -101,7 +101,7 @@
         <p class="muted">How a picture is put on the screen.</p>
       </div>
       <div class="fields">
-        <!-- The resolution of the screen that the deck is made for: the width, an x, the height, in pixels, on one line. Neither, and the deck has none. They are edited at the foot of the section, as in the others: Edit, then Cancel or Save. -->
+        <!-- The resolution of the screen that the deck is made for: the width, an x, the height, in pixels, on one line. Neither, and the deck has none. They are edited at the foot of the section, as in the others, with the two boxes to tick and their maximums under them: Edit, then Cancel or Save. -->
         <div class="group">
           <span class="label">Target Resolution</span>
           <div class="row one-line close">
@@ -115,20 +115,23 @@
           <p class="hint small">The resolution of the screen that the deck is made for: the width, then the height, 2160 x 3840 for a 4K screen that stands upright. The pictures are put in a space of that many pixels, which every screen shows as large as fits its window: on a screen of that resolution, in full screen, it is the screen; in any other window it is smaller or larger, with dark beside it where the shape is another. So the deck looks the same wherever it is opened.</p>
           <p class="hint small">With neither written, the space is the window of the browser, whatever its size.</p>
         </div>
-        <!-- Two switches, one under the other: each is stored as it is flipped. The second says how the first is done. Under them, what the two do. -->
+        <!-- Two boxes to tick, one under the other. Behind each, the box of its maximum, of a hundred: none, and there is no limit. The four are edited at the foot of the section, with the Target Resolution. Under them, what the two do. -->
         <div class="group">
-          <div class="row-tools start">
-            <label class="check"><input id="fill-screen" class="switch" type="checkbox" role="switch"> Fill the screen</label>
-            <span id="fill-screen-said" class="hint saved-mark" role="status"></span>
+          <div class="row one-line">
+            <label class="check named"><input id="fill-screen" type="checkbox" disabled> Fill Screen</label>
+            <label class="beside"><input id="fill-screen-max" class="field short" type="number" min="0" max="100" step="any" inputmode="decimal" disabled> <span class="wrapped">max<br>%</span></label>
           </div>
-          <div class="row-tools start">
-            <label class="check"><input id="crop" class="switch" type="checkbox" role="switch"> Crop</label>
-            <span id="crop-said" class="hint saved-mark" role="status"></span>
+          <div class="row one-line">
+            <label class="check named"><input id="crop" type="checkbox" disabled> Crop</label>
+            <label class="beside"><input id="crop-max" class="field short" type="number" min="0" max="100" step="any" inputmode="decimal" disabled> <span class="wrapped">max<br>%</span></label>
           </div>
         </div>
         <div class="hints">
-          <p class="hint small">With <em>Fill the screen</em> switched on, a picture is shown as large as the screen, with no dark beside it. <em>Crop</em> says how. Switched on, the picture keeps its shape, and what of it does not fit is cut away, the same on both sides: left and right, or top and bottom. Switched off, nothing of it is cut away: it is stretched to the shape of the screen, wider or higher than it is.</p>
-          <p class="hint small">With <em>Fill the screen</em> switched off, every picture is shown whole and in its own shape, and the screen is dark where the picture does not reach; <em>Crop</em> does nothing then. What is filled is the space of the <em>Target Resolution</em>; without one, the window of the browser, whatever its size.</p>
+          <p class="hint small">A picture is shown whole, with the screen dark where it does not reach, unless one of the two is ticked and the picture is within its maximum.</p>
+          <p class="hint small"><em>Fill Screen</em> stretches the picture: it stays as it is the way it reaches the edges of the screen, and is made higher, or wider, the other way, until the dark is gone. Nothing of it is cut away. The maximum is how much of the screen may be dark to be filled so, of a hundred, both sides together.</p>
+          <p class="hint small"><em>Crop</em> makes the picture larger, in its own shape, until the dark is gone, and cuts away what is outside the screen then, the same on both sides. The maximum is how much of the picture may be cut away so, of a hundred.</p>
+          <p class="hint small">Fill Screen comes first: a picture within its maximum is stretched; one that is not is cropped, where it is within the maximum of Crop; and otherwise it is shown whole. For one picture the two numbers are the same: a photo of 3 by 4, upright on a screen of 2160 x 3840, leaves 25 of a hundred of the screen dark, and would lose 25 of a hundred to cropping. So with both ticked, Crop does something where its maximum is the larger. With no maximum written there is no limit.</p>
+          <p class="hint small">The screen is the space of the <em>Target Resolution</em>; without one, the window of the browser, whatever its size.</p>
         </div>
         <div id="display-buttons"></div>
       </div>

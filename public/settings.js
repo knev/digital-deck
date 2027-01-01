@@ -245,14 +245,16 @@ function showFileTypes({ converters, pictureEndings }) {
   $('copies').textContent = `The copies are kept in ${converters.directory} while Digital Deck runs: at most ${Math.round(converters.maxBytes / (1024 * 1024))} MB of them, those longest unused going first. A tool that is installed while Digital Deck runs is found within a minute: load this page again then.`;
 }
 
-// Display: the resolution of the screen that the deck is made for, where it has one;
-// whether a picture fills the screen, or is shown whole; and whether it is cropped to
-// fill it, or stretched.
-function showDisplay({ targetResolution, fillScreen, crop }) {
+// Display: the resolution of the screen that the deck is made for, where it has one; and
+// whether a picture may be stretched to fill the screen, or cropped, each within which
+// maximum (none, where the field is empty).
+function showDisplay({ targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent }) {
   $('target-width').value = targetResolution === null ? '' : targetResolution.width;
   $('target-height').value = targetResolution === null ? '' : targetResolution.height;
   $('fill-screen').checked = fillScreen;
+  $('fill-screen-max').value = fillScreenMaxPercent ?? '';
   $('crop').checked = crop;
+  $('crop-max').value = cropMaxPercent ?? '';
 }
 // What the two fields of the Target Resolution say now, as the setting it is: a width
 // and a height; none where neither is written. (One without the other is not a
@@ -305,9 +307,20 @@ $('browse').onclick = async () => {
   $('picture-dirs').rows = Math.max(4, foldersWritten().length + 1);
 };
 $('time-unit').append(...UNITS.map(({ name }) => el('option', { value: name, textContent: name })));
-// The Target Resolution is its two numbers: they are edited and saved as one, with the
-// buttons at the foot of Display. (The two switches there are stored as they are flipped.)
-$('display-buttons').replaceWith(editThenSave([$('target-width'), $('target-height')], async () => showDisplay(await change({ targetResolution: targetWritten() }))));
+// A maximum as it is written in its field: a number of percent; none where nothing is written.
+const percentWritten = (field) => (field.value.trim() === '' ? null : Number(field.value));
+// What the fields of Display say now, as the settings they are.
+const displayWritten = () => ({
+  targetResolution: targetWritten(),
+  fillScreen: $('fill-screen').checked,
+  fillScreenMaxPercent: percentWritten($('fill-screen-max')),
+  crop: $('crop').checked,
+  cropMaxPercent: percentWritten($('crop-max')),
+});
+// The fields of Display are edited and saved as one, with the buttons at its foot: the
+// two numbers of the Target Resolution, and the two boxes to tick, each with its maximum.
+// All of it is taken, or none.
+$('display-buttons').replaceWith(editThenSave(['target-width', 'target-height', 'fill-screen', 'fill-screen-max', 'crop', 'crop-max'].map($), async () => showDisplay(await change(displayWritten()))));
 // All of Timing is changed in one go, and all of it is taken or none.
 $('timing-buttons').replaceWith(editThenSave(['time-amount', 'time-unit', 'ken-burns-zoom', 'ken-burns-horizontal', 'ken-burns-vertical'].map($), async () => showTiming(await change(timingWritten()))));
 // A switch is stored as it is flipped, and says so: `flip` is the switch, `said` where it
@@ -328,8 +341,6 @@ function storedAsFlipped(flip, said, name) {
   };
 }
 storedAsFlipped($('shuffle'), $('shuffle-said'), 'shuffle');
-storedAsFlipped($('fill-screen'), $('fill-screen-said'), 'fillScreen');
-storedAsFlipped($('crop'), $('crop-said'), 'crop');
 // The Ken Burns effect is turned on and off without Edit, and without a number being changed.
 storedAsFlipped($('ken-burns'), $('ken-burns-said'), 'kenBurns');
 

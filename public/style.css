@@ -110,6 +110,9 @@ label.beside { flex-direction: row; align-items: center; gap: 8px; font-weight: 
 .row-tools .saved-mark { flex: none; margin: 0 0 0 4px; white-space: nowrap; font-size: 12px; }
 /* A switch: it is stored as it is flipped. */
 .check { flex-direction: row; align-items: center; gap: 10px; }
+/* A box to tick, with its name after it; where two are one under the other, each with a field behind it, the names are as wide as each other, so the fields are one under the other too. */
+.check input[type='checkbox']:not(.switch) { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.check.named { min-width: 7.5em; }
 .check input.switch { appearance: none; -webkit-appearance: none; flex: none; margin: 0; width: 38px; height: 22px; border-radius: 11px; background: #b9b7b4; position: relative; cursor: pointer; transition: background .15s; }
 .check input.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .3); transition: transform .15s; }
 .check input.switch:checked { background: var(--accent); }
@@ -238,11 +241,11 @@ body.deck.idle { cursor: none; }
 .stage { position: fixed; inset: 0; overflow: hidden; }
 .stage.target { inset: auto; top: 50%; left: 50%; }
 /* The two pictures lie one over the other, each as large as fits the stage whole; the one that shows fades in as the other fades out.
-   In a deck that fills the screen (Display, under Settings), each is as large as the stage: stretched to its shape or, in a deck that crops,
-   in its own shape, what does not fit being cut away, the same on both sides. */
+   A picture that the deck stretches or crops (Display, under Settings: deck.js says which of each picture, by fit.js) is as large as the
+   stage: stretched to its shape, or in its own shape, what does not fit being cut away, the same on both sides. */
 .picture { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 1s; -webkit-user-select: none; user-select: none; }
-body.deck.fill .picture { object-fit: fill; }
-body.deck.fill.crop .picture { object-fit: cover; }
+.picture[data-fit='stretched'] { object-fit: fill; }
+.picture[data-fit='cropped'] { object-fit: cover; }
 .picture.showing { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .picture { transition: none; } }
 /* What the page says when there is nothing to show. */

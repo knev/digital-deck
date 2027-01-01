@@ -10,6 +10,7 @@ import { $, api, deckName } from '/ui.js';
 import { pictureControls } from '/controls.js';
 import { motion } from '/motion.js';
 import { stageOf } from '/stage.js';
+import { fitOf } from '/fit.js';
 
 // How often the page asks what the deck shows now. That costs the server next to
 // nothing to answer: the folders are looked through once a minute, and when something of
@@ -33,9 +34,9 @@ let version = null;
 let moves = null;
 // Whether the picture that shows is held.
 let paused = false;
-// How the pictures are put on the screen (in a space of which size; whole, or so that
-// they fill it) and moved while they show (the Ken Burns effect: see motion.js), as the
-// server said it last; null until it has said.
+// How the pictures are put on the screen (in a space of which size; whole, or stretched
+// or cropped to it, and within which maximums: see fit.js) and moved while they show (the
+// Ken Burns effect: see motion.js), as the server said it last; null until it has said.
 let moving = null;
 // The stage: the space the pictures are put in (stage.js). It is the window, until the
 // deck has a target resolution: then it has that many pixels, and is shown in the middle
@@ -54,6 +55,10 @@ function setStage() {
   stage.style.transform = target ? `translate(-50%, -50%) scale(${scale})` : '';
 }
 addEventListener('resize', setStage);
+// Where the stage is the window, and the window is another size, the picture that shows
+// is put on it anew: how far its shape is from the window's is another now, and so is
+// how far it goes.
+addEventListener('resize', () => { if (moving !== null && moving.targetResolution === null && showing !== null) move(layers[front]); });
 // The controls of the pictures, on the page: the one before, pause, the next.
 const controls = pictureControls({ keys: true });
 $('controls').prepend(...controls.all);
@@ -67,11 +72,15 @@ const movements = new Map();
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 // What is set of that, as one text: the same text is the same movement.
-const movingOf = ({ targetResolution, fillScreen, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond }) => JSON.stringify([targetResolution, fillScreen, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond]);
+const movingOf = ({ targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond }) => JSON.stringify([targetResolution, fillScreen, fillScreenMaxPercent, crop, cropMaxPercent, kenBurns, kenBurnsZoomPercent, kenBurnsHorizontalPixelsPerSecond, kenBurnsVerticalPixelsPerSecond]);
 
-// Sets the picture in `layer` moving, as is set for the deck: larger than it is put on
-// the screen standing still, and across the stage and back, for as long as it shows.
+// Puts the picture in `layer` on the stage, and sets it moving, as is set for the deck.
+// On the stage it is whole, or stretched or cropped to it: which, depends on its shape
+// (fit.js), and the page says it of the picture, for its style to go by (style.css).
+// Moving, it is larger than it stands still, and goes across the stage and back, for as
+// long as it shows.
 function move(layer) {
+  layer.dataset.fit = fitOf(moving, stageNow(), { width: layer.naturalWidth, height: layer.naturalHeight });
   // (What moved in this layer before, a picture that has gone, moves no more, and the
   // layer is as large as the stage again.)
   for (const movement of movements.get(layer) || []) movement.cancel();
@@ -79,7 +88,7 @@ function move(layer) {
   layer.style.transform = '';
   const how = lessMotion.matches ? null : motion({
     on: moving.kenBurns,
-    fill: moving.fillScreen,
+    fill: layer.dataset.fit !== 'whole',
     zoomPercent: moving.kenBurnsZoomPercent,
     horizontalPixelsPerSecond: moving.kenBurnsHorizontalPixelsPerSecond,
     verticalPixelsPerSecond: moving.kenBurnsVerticalPixelsPerSecond,
@@ -158,11 +167,6 @@ function follow(said) {
   const moved = moving === null ? null : movingOf(moving);
   moving = said;
   setStage();
-  // A deck that fills the screen shows a picture as large as the window: cropped to it
-  // (what does not fit is cut away) or stretched to it. The page says both of itself, for
-  // its style to go by (style.css).
-  document.body.classList.toggle('fill', said.fillScreen);
-  document.body.classList.toggle('crop', said.crop);
   hold(said.paused);
   if (said.picture === null) {
     stop('There are no pictures to show. Choose the picture folders under Settings.');
@@ -177,10 +181,10 @@ function follow(said) {
     show(wanted).catch(() => {});
     return;
   }
-  // The picture that shows is set moving anew, or still, when the effect was switched on
-  // or off, or was given another zoom or speed, or when the deck fills the screen now, or
-  // does not any more, or has another target resolution: that is seen at once, not only
-  // with the next picture.
+  // The picture that shows is put on the stage anew, and set moving anew, or still, when
+  // the effect was switched on or off, or was given another zoom or speed, or when the
+  // deck may fill the screen or crop now, or may not any more, or within another maximum,
+  // or has another target resolution: that is seen at once, not only with the next picture.
   if (moved !== null && moved !== movingOf(moving) && showing !== null) move(layers[front]);
 }
 

@@ -134,6 +134,14 @@ export function ask(content, okLabel = 'OK', { danger = false } = {}) {
   });
 }
 
+// What a field holds: a box to tick, whether it is ticked; any other, what is written in
+// it. And a field is given back what it held.
+const held = (field) => (field.type === 'checkbox' ? field.checked : field.value);
+const putBack = (field, what) => {
+  if (field.type === 'checkbox') field.checked = what;
+  else field.value = what;
+};
+
 // A setting is shown disabled and changed on purpose: Edit, then Cancel or Save, then
 // "Saved." The buttons for that, for the fields of one setting. `save` stores what the
 // fields hold (and may throw, which is shown).
@@ -149,13 +157,13 @@ export function editThenSave(fields, save) {
     store.hidden = !editing;
   };
   const edit = button('secondary', 'Edit', () => {
-    before = fields.map((field) => field.value);
+    before = fields.map(held);
     said.textContent = '';
     set(true);
     fields[0].focus();
   });
   const cancel = button('link', 'Cancel', () => {
-    fields.forEach((field, index) => { field.value = before[index]; });
+    fields.forEach((field, index) => putBack(field, before[index]));
     $('notice').hidden = true;
     set(false);
   });

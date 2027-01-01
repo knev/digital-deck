@@ -31,22 +31,35 @@ const SETTINGS = {
     fits: (value) => value === null || (typeof value === 'object' && !Array.isArray(value) && Object.keys(value).sort().join() === 'height,width' && [value.width, value.height].every((pixels) => Number.isInteger(pixels) && pixels >= 1 && pixels <= 16384)),
     form: 'The Target Resolution has to be a width and a height, each a whole number of pixels from 1 to 16384, or neither',
   },
-  // How a picture is put on the screen (see public/style.css and public/motion.js).
-  // Whole, with the screen dark where the picture does not reach, until this is switched
-  // on: then as large as the screen, with no dark beside it.
+  // How a picture is put on the screen (see public/fit.js). Whole, with the screen dark
+  // where the picture does not reach, until the deck may do one of two things about the
+  // dark, each of them only within its maximum, of a hundred; null is no maximum.
+  // Filling the screen: the picture is stretched, the way in which it leaves the screen
+  // dark, until the dark is gone. Nothing of it is cut away. The maximum is how much of
+  // the screen may be dark to be filled so, both sides together.
   fillScreen: {
     unset: false,
     fits: (value) => typeof value === 'boolean',
     form: 'fillScreen has to be true or false',
   },
-  // How a picture is made to fill the screen. Cropped: it keeps its shape, and what of it
-  // does not fit is cut away. Or, with this switched off, stretched: nothing of it is cut
-  // away, and it takes the shape of the screen. (It says nothing of a picture that is
-  // shown whole.)
+  fillScreenMaxPercent: {
+    unset: null,
+    fits: (value) => value === null || (typeof value === 'number' && value >= 0 && value <= 100),
+    form: 'The maximum of Fill Screen has to be a number of percent from 0 to 100, or nothing for no limit',
+  },
+  // Cropping: the picture is made larger, in its own shape, until the dark is gone, and
+  // what of it is outside the screen then is cut away. The maximum is how much of the
+  // picture may be cut away so. It is for the pictures that are not stretched: filling
+  // the screen comes first.
   crop: {
-    unset: true,
+    unset: false,
     fits: (value) => typeof value === 'boolean',
     form: 'crop has to be true or false',
+  },
+  cropMaxPercent: {
+    unset: null,
+    fits: (value) => value === null || (typeof value === 'number' && value >= 0 && value <= 100),
+    form: 'The maximum of Crop has to be a number of percent from 0 to 100, or nothing for no limit',
   },
   // How long each picture is shown.
   secondsPerPicture: {
