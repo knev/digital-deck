@@ -57,6 +57,10 @@ test('the page at /personal/ shows that deck, and the one at /personal/settings 
   assert.match(page, /<script type="module" src="\/settings\.js">/);
 });
 
+test('where the page of a deck has nothing to show, it says why, and after a hyphen, the way to Settings', async () => {
+  assert.match((await get('/personal/'))[2], /<span id="message-text"><\/span> - <a href="settings">Open Settings<\/a>/);
+});
+
 test('the app is called Digital Deck: in the title of its pages, in its menu, and on a home screen', async () => {
   assert.match((await get('/'))[2], /<title>Digital Deck<\/title>/);
   assert.match((await get('/personal/'))[2], /<title>Digital Deck<\/title>/);
@@ -465,11 +469,11 @@ test('DELETE /api/decks takes a deck away: its addresses are gone, the pictures 
   assert.deepEqual(await send('DELETE', '/api/decks', { name: 'work' }), [200, { decks: [{ name: 'personal', hasPin: false, locked: false }] }]);
   for (const address of ['/work/', '/work/settings', '/work/api/deck', '/work/api/settings', '/work/api/picture?folder=0&path=a.jpg']) {
     const [status, , text] = await get(address);
-    assert.deepEqual([status, text], [404, '{"error":"There is no deck called work"}'], address);
+    assert.deepEqual([status, text], [404, '{"error":"There is no deck called \\"work\\""}'], address);
   }
   assert.equal(existsSync(fileOfA), true);
   const [status, { error }] = await send('DELETE', '/api/decks', { name: 'work' });
-  assert.deepEqual([status, error], [400, 'There is no deck called work']);
+  assert.deepEqual([status, error], [400, 'There is no deck called "work"']);
 });
 
 test('what was at the top before there were decks is no longer there', async () => {
@@ -689,12 +693,12 @@ test('PUT /api/decks gives a deck another name: it is at the new address, and no
   await put('/guests/api/settings', { pictureDirs: ['vault'], secondsPerPicture: 7 });
   assert.deepEqual(await put('/api/decks', { name: 'guests', newName: 'visitors' }), [200, { decks: [{ name: 'personal', hasPin: false, locked: false }, { name: 'visitors', hasPin: false, locked: false }] }]);
   assert.deepEqual((await getJson('/visitors/api/deck'))[1], { pictures: ['/visitors/api/picture?folder=0&path=v.jpg'], secondsPerPicture: 7, shuffle: true, lockAfterSeconds: null, targetResolution: null, showBorder: false, sideBySide: false, fillScreen: false, fillScreenMaxPercent: null, crop: false, cropMaxPercent: null, kenBurns: true, kenBurnsZoomPercent: 15, kenBurnsHorizontalPixelsPerSecond: 0, kenBurnsVerticalPixelsPerSecond: 0 });
-  assert.deepEqual(await getJson('/guests/api/deck'), [404, { error: 'There is no deck called guests' }]);
+  assert.deepEqual(await getJson('/guests/api/deck'), [404, { error: 'There is no deck called "guests"' }]);
   assert.equal((await get('/guests/'))[0], 404);
 });
 
 test('a name that the deck cannot have, or a deck that is not there, answers 400 with the reason', async () => {
-  for (const [body, why] of [[{ name: 'visitors', newName: 'personal' }, /There is a deck called personal already/], [{ name: 'visitors', newName: 'Our Visitors' }, /name of a deck is part of its address/], [{ name: 'nobody', newName: 'somebody' }, /There is no deck called nobody/], [{}, /There is no deck called undefined/]]) {
+  for (const [body, why] of [[{ name: 'visitors', newName: 'personal' }, /There is a deck called personal already/], [{ name: 'visitors', newName: 'Our Visitors' }, /name of a deck is part of its address/], [{ name: 'nobody', newName: 'somebody' }, /There is no deck called "nobody"/], [{}, /There is no deck called "undefined"/]]) {
     const [status, { error }] = await put('/api/decks', body);
     assert.deepEqual([status, why.test(error)], [400, true], JSON.stringify(body));
   }
@@ -733,7 +737,7 @@ test('a person who goes to an address at which there is nothing is shown a page 
     assert.deepEqual([answer.status, answer.headers.get('content-type')], [404, 'text/html; charset=utf-8'], address);
     assert.match(page, /<script type="module" src="\/missing\.js">/, address);
   }
-  assert.deepEqual(await getJson('/settings'), [404, { error: 'There is no deck called settings' }]);
+  assert.deepEqual(await getJson('/settings'), [404, { error: 'There is no deck called "settings"' }]);
   assert.equal((await get('/missing.js'))[0], 200);
 });
 

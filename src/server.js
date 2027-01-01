@@ -6,7 +6,7 @@
 // open: they hold nothing of the deck, and ask for the PIN, which unlocks the deck for
 // every page of it, on every device.
 import { displayOf } from './deck-settings.js';
-import { WrongPin } from './decks.js';
+import { WrongPin, noDeckCalled } from './decks.js';
 import { HttpError, asset, createHttpServer, readJson } from './http.js';
 import { invalid } from './validation.js';
 
@@ -83,7 +83,7 @@ export function createServer({ decks, version, started = Date.now() }) {
   // nothing, unless the route is `open` to everyone.
   const ofDeck = (handler, { open = false } = {}) => (req, url, { deck: name }) => {
     const deck = decks.get(name);
-    if (deck === null) throw new HttpError(404, `There is no deck called ${name}`);
+    if (deck === null) throw new HttpError(404, noDeckCalled(name));
     // (With how many digits the PIN has: the page that asks for it unlocks at the last
     // of them, without Enter. It is told to whoever asks a deck that is locked.)
     if (!open && decks.locked(name)) return [401, { error: `The deck ${name} asks for its PIN`, locked: true, pinLength: decks.pinLength(name) }];

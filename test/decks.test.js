@@ -273,7 +273,7 @@ test('a deck that is removed is gone with its settings; the others stay, and so 
   assert.deepEqual([decks.names(), decks.get('personal')], [['work'], null]);
   assert.deepEqual(written(path), { decks: { work: {} } });
   assert.equal(readFileSync(join(root, 'holiday', 'a.jpg'), 'utf8'), 'holiday/a.jpg');
-  await assert.rejects(decks.remove('personal'), correctable(/There is no deck called personal/));
+  await assert.rejects(decks.remove('personal'), correctable(/There is no deck called "personal"/));
   // One of the same name that is added later starts anew.
   decks.add('personal');
   assert.deepEqual(decks.get('personal').shown.recent(), []);
@@ -553,7 +553,7 @@ test('the new name has to be one that a deck can have, and that none has', async
   await assert.rejects(decks.rename('personal', 'api'), correctable(/api cannot be the name of a deck/));
   await assert.rejects(decks.rename('personal', 'work'), correctable(/There is a deck called work already/));
   await assert.rejects(decks.rename('personal', 'personal'), correctable(/There is a deck called personal already/));
-  await assert.rejects(decks.rename('nobody', 'home'), correctable(/There is no deck called nobody/));
+  await assert.rejects(decks.rename('nobody', 'home'), correctable(/There is no deck called "nobody"/));
   assert.deepEqual(decks.names(), ['personal', 'work']);
 });
 

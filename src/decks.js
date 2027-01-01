@@ -29,6 +29,9 @@ import { invalid } from './validation.js';
 // A PIN that was given is not the PIN of the deck. (The server answers it with "401".)
 export class WrongPin extends Error {}
 
+// What is said where a name is none of a deck: the name in quotes, as what was asked for.
+export const noDeckCalled = (name) => `There is no deck called "${name}"`;
+
 // A name is part of the deck's address, so it is kept to what an address takes as it is.
 const NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const NAME_IS = 'small letters, digits and dashes, 32 at most, starting with a letter or a digit';
@@ -194,7 +197,7 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
     value: (key) => written()[name]?.[key],
     change(values) {
       const decks = written();
-      if (!Object.hasOwn(decks, name)) throw new Error(`There is no deck called ${name} any more`);
+      if (!Object.hasOwn(decks, name)) throw new Error(`${noDeckCalled(name)} any more`);
       file.change({ decks: { ...decks, [name]: { ...decks[name], ...values } } });
     },
   });
@@ -293,7 +296,7 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
   // a PIN is renamed only with its PIN; it is as open at its new name as it was: the PIN
   // that renames it does not unlock it.
   async function rename(name, newName, pin) {
-    if (!Object.hasOwn(written(), name)) invalid(`There is no deck called ${name}`);
+    if (!Object.hasOwn(written(), name)) invalid(noDeckCalled(name));
     free(newName);
     if (pinOf(name) !== null) await checked(name, pin);
     // What it has shown is written down, and goes with it: the file is called as the deck is.
@@ -311,7 +314,7 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
   // Takes a deck away: its settings, and what was remembered of it. Its pictures and
   // their folders are not touched. A deck with a PIN is taken away only with its PIN.
   async function remove(name, pin) {
-    if (!Object.hasOwn(written(), name)) invalid(`There is no deck called ${name}`);
+    if (!Object.hasOwn(written(), name)) invalid(noDeckCalled(name));
     if (pinOf(name) !== null) await checked(name, pin);
     const { [name]: gone, ...others } = written();
     file.change({ decks: others });
