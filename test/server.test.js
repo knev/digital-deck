@@ -1213,7 +1213,12 @@ test('a deck that is set to put two pictures side by side, and has a target reso
   const script = (await get('/deck.js'))[2];
   assert.match(script, /const shownOf = \(said\) => JSON\.stringify\(\[said\.picture, said\.pair === null \? null : said\.pair\.picture\]\);/);
   assert.match(script, /const addresses = said\.pair === null \? \[said\.picture\] : \[said\.picture, said\.pair\.picture\];/);
-  assert.match(script, /await Promise\.all\(addresses\.map\(\(address, place\) => back\.pictures\[place\]\.decode\(\)\)\);/);
+  assert.match(script, /const loaded = await Promise\.allSettled\(addresses\.map\(\(address, place\) => back\.pictures\[place\]\.decode\(\)\)\);/);
+  // One of two that cannot be shown (it is not there any more, its file is broken) does not take the other with it: the
+  // other is on screen by itself, put as one picture is. Where none can be shown, what shows stays as it is.
+  assert.match(script, /back\.there = loaded\.flatMap\(\(\{ status \}, place\) => \(status === 'fulfilled' \? \[place\] : \[\]\)\);/);
+  assert.match(script, /if \(back\.there\.length === 0\) throw new Error\(/);
+  assert.match(script, /const pair = there\.length === 2 \? moving\.pair : null;/);
   assert.match(script, /if \(shownOf\(said\) !== wanted\) \{\s*wanted = shownOf\(said\);/);
   // Where each is put is the server's to say; the page makes the places of it (stage.js).
   assert.match(script, /const laid = placesOf\(pair\);/);

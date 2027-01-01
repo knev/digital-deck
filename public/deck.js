@@ -20,8 +20,10 @@ const ASK_SECONDS = 1;
 // How long the controls and the pointer stay once the pointer was moved.
 const CONTROLS_SECONDS = 3;
 
-// The two frames, each with its two places and the picture in each (index.html).
-const frames = [...document.querySelectorAll('.frame')].map((frame) => ({ frame, places: [...frame.querySelectorAll('.place')], pictures: [...frame.querySelectorAll('.picture')] }));
+// The two frames, each with its two places and the picture in each (index.html); and
+// which of its pictures are there to be shown (`there`: their places, none until it has
+// shown something).
+const frames = [...document.querySelectorAll('.frame')].map((frame) => ({ frame, places: [...frame.querySelectorAll('.place')], pictures: [...frame.querySelectorAll('.picture')], there: [] }));
 // Which of the two frames shows; what comes next is loaded into the other.
 let front = 0;
 // What is on screen, as the server says it (`said`), as one text: the picture, and the
@@ -119,13 +121,14 @@ function move(picture, room) {
 // picture is put in its place (whole, or stretched or cropped to it) the page says of the
 // picture, for its style to go by (style.css). For one picture it depends on its shape,
 // and is worked out here (fit.js); of two, the server says it, as it is the one that
-// found the second.
-function put({ places, pictures }) {
-  const { pair } = moving;
+// found the second. Of two of which one could not be shown, the other is put by itself,
+// as one picture is.
+function put({ places, pictures, there }) {
+  const pair = there.length === 2 ? moving.pair : null;
   const space = stageNow();
   const laid = placesOf(pair);
   places.forEach((place, index) => {
-    const at = laid[index];
+    const at = pair === null ? (index === there[0] ? laid[0] : undefined) : laid[index];
     place.hidden = at === undefined;
     if (at === undefined) return;
     for (const side of ['left', 'top', 'width', 'height']) place.style[side] = `${at[side] * 100}%`;
@@ -142,15 +145,19 @@ function put({ places, pictures }) {
 // Shows what the server says is on screen (`said`): it is loaded into the frame that
 // does not show, and once all of it is there (of two pictures, both), that frame shows
 // in the other's place. (What is still loading when something else is asked for is
-// given up.)
+// given up.) A picture that cannot be shown (it is not there any more, its file is
+// broken, it is not one this browser can show) does not take the other of two with it:
+// that one is on screen by itself. Where nothing of it can be shown, what shows stays.
 async function show(said) {
   asked += 1;
   const mine = asked;
   const back = frames[1 - front];
   const addresses = said.pair === null ? [said.picture] : [said.picture, said.pair.picture];
   addresses.forEach((address, place) => { back.pictures[place].src = address; });
-  await Promise.all(addresses.map((address, place) => back.pictures[place].decode()));
+  const loaded = await Promise.allSettled(addresses.map((address, place) => back.pictures[place].decode()));
   if (mine !== asked) return;
+  back.there = loaded.flatMap(({ status }, place) => (status === 'fulfilled' ? [place] : []));
+  if (back.there.length === 0) throw new Error('None of the pictures that are on screen could be shown');
   put(back);
   frames[front].frame.classList.remove('showing');
   back.frame.classList.add('showing');

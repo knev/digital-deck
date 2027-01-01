@@ -10,8 +10,10 @@
 // was excluded, or deleted): `were` are the pictures as they were before, in which it had
 // its place, so that what came after it comes now. `shown` are the pictures that were
 // shown in the round that is on: shuffled, the round is gone on with, and they do not
-// come again until the others have. `random` gives the chance: a number from 0 up to 1.
-export function openSequence({ pictures, shuffle, after = null, were = [], shown = [], random = Math.random }) {
+// come again until the others have. `pairs` are those of them that were on screen
+// together, each as the two pictures it is. `random` gives the chance: a number from 0
+// up to 1.
+export function openSequence({ pictures, shuffle, after = null, were = [], shown = [], pairs = [], random = Math.random }) {
   // The pictures in an order of chance, each order as likely as any other.
   function mixed(items) {
     const result = [...items];
@@ -47,14 +49,29 @@ export function openSequence({ pictures, shuffle, after = null, were = [], shown
     if (before >= 0) at = pictures.indexOf(were[before]);
   }
 
-  // The round after the one that has ended. Shuffled, it does not open with the picture
-  // that ended the last one, which would then be shown twice running: that picture
-  // changes places with the one that would end the new round.
+  // The pictures of the round that is on that were on screen together: each the picture
+  // that was showing and the one that came beside it, out of its turn. Of those that are
+  // given, those that are still two pictures, one right after the other in what was
+  // shown: where one of two has gone, the other was on screen by itself.
+  let together = pairs.filter(([first, second]) => {
+    const place = round.indexOf(first);
+    return place !== -1 && place < at && round[place + 1] === second;
+  }).map((pair) => [...pair]);
+
+  // The round after the one that has ended. Shuffled, it does not open with a picture
+  // that ended the last one (the last picture, or the two that were on screen together
+  // last), which would then be shown twice running: that picture changes places with
+  // the last of the new round that is none of those. (In a deck of so few pictures that
+  // there is no other, it opens the round all the same.)
   function nextRound() {
     if (!shuffle) return [...pictures];
     const next = mixed(pictures);
-    const last = next.length - 1;
-    if (last > 0 && next[0] === round[last]) [next[0], next[last]] = [next[last], next[0]];
+    const last = round.length - 1;
+    const ended = together.some(([, second]) => second === round[last]) ? [round[last - 1], round[last]] : [round[last]];
+    if (ended.includes(next[0])) {
+      const other = next.findLastIndex((picture) => !ended.includes(picture));
+      if (other > 0) [next[0], next[other]] = [next[other], next[0]];
+    }
     return next;
   }
 
@@ -65,6 +82,7 @@ export function openSequence({ pictures, shuffle, after = null, were = [], shown
       at += 1;
       if (at === round.length) {
         round = nextRound();
+        together = [];
         at = 0;
       }
       return round[at];
@@ -76,10 +94,14 @@ export function openSequence({ pictures, shuffle, after = null, were = [], shown
     take(picture) {
       const place = round.indexOf(picture, at + 1);
       if (place === -1) throw new Error(`${picture} is not among the pictures still to come in the round`);
+      together.push([round[at], picture]);
       round.splice(place, 1);
       at += 1;
       round.splice(at, 0, picture);
     },
+    // The pictures of the round that is on that were on screen together, each as the two
+    // it is: what is kept of them, and what another sequence goes on with.
+    pairs: () => together.map((pair) => [...pair]),
     // The pictures that were shown in the round that is on, the one shown last at the
     // end: what another sequence, of pictures that have changed or after Digital Deck
     // was started anew, is given to go on with the round.

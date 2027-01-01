@@ -9,8 +9,8 @@ test('without shuffling the pictures come in their order, round after round', ()
 });
 
 test('a sequence only goes on: going back to a picture is not its to do (see playing.js, which remembers what was on screen)', () => {
-  // (What is still to come can be told, and one of those taken out of its turn: that is going on too.)
-  assert.deepEqual(Object.keys(openSequence({ pictures: ['a', 'b', 'c'], shuffle: false })).sort(), ['ahead', 'next', 'shown', 'take']);
+  // (What is still to come can be told, and one of those taken out of its turn, which is then told with the one it came beside: that is going on too.)
+  assert.deepEqual(Object.keys(openSequence({ pictures: ['a', 'b', 'c'], shuffle: false })).sort(), ['ahead', 'next', 'pairs', 'shown', 'take']);
 });
 
 test('shuffled, every round shows each picture once', () => {
@@ -180,4 +180,47 @@ test('shuffled, a picture that came out of its turn does not come again in that 
   // What is given to the pictures is not the order itself.
   sequence.ahead().push('z');
   assert.deepEqual(sequence.ahead(), []);
+});
+
+// ---- The pictures of a round that were on screen together ----
+
+test('a picture that came out of its turn came beside the one that was showing: the two are told together, for the round that is on', () => {
+  const sequence = openSequence({ pictures: ['a', 'b', 'c', 'd', 'e'], shuffle: false });
+  assert.deepEqual(sequence.pairs(), []);
+  sequence.next();
+  sequence.take('b');
+  sequence.next();
+  sequence.next();
+  sequence.take('e');
+  assert.deepEqual(sequence.pairs(), [['a', 'b'], ['d', 'e']]);
+  assert.deepEqual(sequence.shown(), ['a', 'b', 'c', 'd', 'e']);
+  // A new round has none yet. (And what is told is not the sequence's own list.)
+  sequence.pairs().push(['x', 'y']);
+  sequence.next();
+  assert.deepEqual(sequence.pairs(), []);
+});
+
+test('a sequence that goes on with a round is given the pairs of it, and keeps those that are still two pictures, one right after the other', () => {
+  const given = { pictures: ['a', 'b', 'c', 'd', 'e', 'f'], shuffle: true, after: 'd', shown: ['a', 'b', 'c', 'd'], pairs: [['a', 'b'], ['c', 'd']], random: () => 0 };
+  assert.deepEqual(openSequence(given).pairs(), [['a', 'b'], ['c', 'd']]);
+  // One of two is no picture any more: the other was on screen by itself, as far as the round knows.
+  assert.deepEqual(openSequence({ ...given, pictures: ['a', 'c', 'd', 'e', 'f'] }).pairs(), [['c', 'd']]);
+  assert.deepEqual(openSequence({ ...given, pictures: ['a', 'b', 'c', 'e', 'f'], after: 'c' }).pairs(), [['a', 'b']]);
+  // In their own order as well.
+  assert.deepEqual(openSequence({ ...given, shuffle: false }).pairs(), [['a', 'b'], ['c', 'd']]);
+  // Two that are not one right after the other in what was shown are no pair of the round.
+  assert.deepEqual(openSequence({ ...given, pairs: [['a', 'c']] }).pairs(), []);
+});
+
+test('shuffled, a new round opens with neither of the two pictures that ended the last one together', () => {
+  for (let times = 0; times < 200; times += 1) {
+    const sequence = openSequence({ pictures: ['a', 'b', 'c', 'd'], shuffle: true });
+    sequence.next();
+    sequence.next();
+    const third = sequence.next();
+    const fourth = sequence.ahead()[0];
+    sequence.take(fourth);
+    const opens = sequence.next();
+    assert.ok(opens !== third && opens !== fourth, `${third} and ${fourth} ended the round, ${opens} opened the next`);
+  }
 });

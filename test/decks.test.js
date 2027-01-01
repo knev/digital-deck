@@ -109,13 +109,13 @@ test('what a deck has shown is kept in a file beside the settings file, by the n
   assert.equal(existsSync(keptAt(path, 'personal')), false);
   decks.close();
   const [a, b] = [join(root, 'holiday', 'a.jpg'), join(root, 'holiday', 'day 2', 'b.jpg')];
-  assert.deepEqual(written(keptAt(path, 'personal')), { times: { [a]: 1, [b]: 1 }, round: [a, b] });
+  assert.deepEqual(written(keptAt(path, 'personal')), { times: { [a]: 1, [b]: 1 }, round: [a, b], pairs: [] });
   // (A deck that nobody looked at has nothing kept of it that was not kept before.)
   assert.equal(existsSync(keptAt(path, 'work')), false);
 
   const again = computer({ root, path }).decks;
   again.check();
-  assert.deepEqual(again.get('personal').playing.keep(), { times: { [a]: 1, [b]: 1 }, round: [a, b] });
+  assert.deepEqual(again.get('personal').playing.keep(), { times: { [a]: 1, [b]: 1 }, round: [a, b], pairs: [] });
   // The picture that was on screen is on screen again, and the pictures go on from there.
   assert.equal(await ask(again.get('personal')), b);
   assert.equal(again.get('personal').playing.press('next').picture, a);
@@ -127,7 +127,7 @@ test('what a deck has shown is written whole: where it cannot be written, the fi
   await ask(decks.get('personal'));
   decks.close();
   const a = join(root, 'holiday', 'a.jpg');
-  assert.deepEqual(written(keptAt(path, 'personal')), { times: { [a]: 1 }, round: [a] });
+  assert.deepEqual(written(keptAt(path, 'personal')), { times: { [a]: 1 }, round: [a], pairs: [] });
   // Nothing is left beside it: it was written beside the file, and put in its place in one go.
   assert.deepEqual(readdirSync(root).filter((name) => name.includes('playing')), ['settings.playing.personal.json']);
   // (The place beside the file is taken by a folder: what the deck has shown since cannot be written. That is said, and passed over.)
@@ -136,7 +136,7 @@ test('what a deck has shown is written whole: where it cannot be written, the fi
   decks.get('personal').playing.press('next');
   decks.close();
   assert.match(said.mock.calls[0].arguments[0], /What the deck personal has shown could not be kept/);
-  assert.deepEqual(written(keptAt(path, 'personal')), { times: { [a]: 1 }, round: [a] });
+  assert.deepEqual(written(keptAt(path, 'personal')), { times: { [a]: 1 }, round: [a], pairs: [] });
 });
 
 test('while Digital Deck runs, what a deck has shown is written down a while after it changed, not at every picture', async () => {
@@ -149,7 +149,7 @@ test('while Digital Deck runs, what a deck has shown is written down a while aft
 
 test('a file of what a deck has shown that cannot be one is an error that names it: it is not made do with', async () => {
   const { root, path } = await twoDecks();
-  for (const held of ['not json', '[]', '{ "times": {} }', '{ "times": { "/a.jpg": "often" }, "round": [] }', '{ "times": { "/a.jpg": -1 }, "round": [] }', '{ "times": {}, "round": [7] }', '{ "times": [], "round": [] }']) {
+  for (const held of ['not json', '[]', '{ "times": {} }', '{ "times": { "/a.jpg": "often" }, "round": [] }', '{ "times": { "/a.jpg": -1 }, "round": [] }', '{ "times": {}, "round": [7] }', '{ "times": {}, "round": ["/a.jpg", "/b.jpg"], "pairs": "none" }', '{ "times": {}, "round": ["/a.jpg", "/b.jpg"], "pairs": [["/a.jpg"]] }', '{ "times": {}, "round": ["/a.jpg", "/b.jpg", "/c.jpg"], "pairs": [["/a.jpg", "/c.jpg"]] }', '{ "times": {}, "round": ["/a.jpg", "/b.jpg"], "pairs": [["/b.jpg", "/a.jpg"]] }', '{ "times": {}, "round": ["/a.jpg", "/b.jpg", "/c.jpg"], "pairs": [["/a.jpg", "/b.jpg"], ["/b.jpg", "/c.jpg"]] }', '{ "times": {}, "round": ["/a.jpg"], "pairs": [["/a.jpg", "/z.jpg"]] }', '{ "times": [], "round": [] }']) {
     writeFileSync(keptAt(path, 'personal'), held);
     const naming = ofTheFile(new RegExp(`${keptAt(path, 'personal').replaceAll('.', '\\.')}.*deck personal`));
     assert.throws(() => computer({ root, path }).decks.check(), naming, held);
@@ -192,7 +192,7 @@ test('where the folders of a server are mapped under a folder, every deck has it
   // What a deck has shown is kept by those paths too.
   assert.equal(await ask(decks.get('personal')), '/TorrentSync/Fotos/a.jpg');
   decks.close();
-  assert.deepEqual(written(join(root, 'settings.playing.personal.json')), { times: { '/TorrentSync/Fotos/a.jpg': 1 }, round: ['/TorrentSync/Fotos/a.jpg'] });
+  assert.deepEqual(written(join(root, 'settings.playing.personal.json')), { times: { '/TorrentSync/Fotos/a.jpg': 1 }, round: ['/TorrentSync/Fotos/a.jpg'], pairs: [] });
 });
 
 test('each deck counts by itself what is set of it', async () => {

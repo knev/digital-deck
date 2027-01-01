@@ -21,8 +21,9 @@ import { invalid } from './validation.js';
 // The controls there are.
 export const CONTROLS = ['previous', 'next', 'pause', 'play'];
 
-// `kept` is what was kept of the deck when it was played before (see `keep`); null when
-// nothing was. `now` tells the time, in milliseconds, and `random` gives the chance for
+// `kept` is what was kept of the deck when it was played before (see `keep`: how often
+// its pictures came up, what was shown in the round, and which of those together); null
+// when nothing was. `now` tells the time, in milliseconds, and `random` gives the chance for
 // the order (a number from 0 up to 1). `remember` is how many pictures that were on
 // screen are remembered, to go back to. `onScreen` is told each picture that comes on
 // screen, and `toKeep` that what there is to keep is another now. `sizeOf` gives the size
@@ -43,6 +44,9 @@ export function openPlaying({ kept = null, now = Date.now, random = Math.random,
   // What was shown in the round that is on, until there is a sequence to say so; and the
   // picture that the order brought last, which the order goes on from.
   const roundKept = kept === null ? [] : [...kept.round];
+  // (Those of them that were on screen together; none where that was not kept, as before
+  // there were two side by side.)
+  const pairsKept = (kept?.pairs ?? []).map((pair) => [...pair]);
   let head = roundKept.at(-1) ?? null;
   // How often each picture came up.
   const times = new Map(kept === null ? [] : Object.entries(kept.times));
@@ -50,7 +54,8 @@ export function openPlaying({ kept = null, now = Date.now, random = Math.random,
   // that were side by side. And which of the steps is on screen now (none while there
   // are none). Going back is going down this list, and going on from there is coming up
   // it again, before the order brings another picture.
-  let history = roundKept.map((file) => [file]);
+  const secondsKept = new Map(pairsKept);
+  let history = roundKept.filter((file) => !pairsKept.some(([, second]) => second === file)).map((file) => (secondsKept.has(file) ? [file, secondsKept.get(file)] : [file]));
   let at = history.length - 1;
   // When the picture that is on screen came there, or was let go again.
   let since = now();
@@ -88,7 +93,9 @@ export function openPlaying({ kept = null, now = Date.now, random = Math.random,
     if (pairing === null) return null;
     const size = sizeOf(first);
     if (!size || fillsAlone(pairing.how, pairing.stage, size)) return null;
-    const ahead = sequence.ahead();
+    // (Not a picture that was on screen just now: the round before may have ended with it.)
+    const justNow = on() ?? [];
+    const ahead = sequence.ahead().filter((file) => !justNow.includes(file));
     return partnerOf(pairing.how, pairing.stage, size, shuffle ? ahead : ahead.slice(0, 1), sizeOf)?.file ?? null;
   }
 
@@ -195,7 +202,7 @@ export function openPlaying({ kept = null, now = Date.now, random = Math.random,
         const here = still.findIndex(({ place }) => place >= at);
         history = still.map(({ step }) => step);
         at = was === null ? -1 : here === -1 ? history.length : here;
-        sequence = openSequence({ pictures: files, shuffle: mixed, after: head, were: pictures, shown: sequence === null ? roundKept : sequence.shown(), random });
+        sequence = openSequence({ pictures: files, shuffle: mixed, after: head, were: pictures, shown: sequence === null ? roundKept : sequence.shown(), pairs: sequence === null ? pairsKept : sequence.pairs(), random });
         // (The order goes on from where it is now: the picture it went on from may be one
         // that has left the deck, which the next deck that is given would not know.)
         head = sequence.shown().at(-1) ?? null;
@@ -255,7 +262,8 @@ export function openPlaying({ kept = null, now = Date.now, random = Math.random,
     },
 
     // What is worth keeping of the deck when Digital Deck stops: how often each picture
-    // came up, and what was shown in the round that is on, in the order it was.
-    keep: () => ({ times: Object.fromEntries(times), round: sequence === null ? [...roundKept] : sequence.shown() }),
+    // came up, what was shown in the round that is on, in the order it was, and which of
+    // those were on screen together.
+    keep: () => ({ times: Object.fromEntries(times), round: sequence === null ? [...roundKept] : sequence.shown(), pairs: sequence === null ? pairsKept.map((pair) => [...pair]) : sequence.pairs() }),
   };
 }

@@ -123,7 +123,7 @@ test('when Digital Deck is told to stop, it writes down what its decks have show
   assert.equal(existsSync(kept), false);
   first.child.kill('SIGTERM');
   assert.equal(await first.exited, 0);
-  assert.deepEqual(JSON.parse(readFileSync(kept, 'utf8')), { times: { [join(pictures, 'a.jpg')]: 1, [join(pictures, 'b.jpg')]: 1 }, round: [join(pictures, 'a.jpg'), join(pictures, 'b.jpg')] });
+  assert.deepEqual(JSON.parse(readFileSync(kept, 'utf8')), { times: { [join(pictures, 'a.jpg')]: 1, [join(pictures, 'b.jpg')]: 1 }, round: [join(pictures, 'a.jpg'), join(pictures, 'b.jpg')], pairs: [] });
 
   const second = start(settingsPath);
   assert.match((await (await fetch(`${await second.up}/personal/api/playing`)).json()).picture, /path=b\.jpg$/);
@@ -144,7 +144,7 @@ test('told to stop twice in a row, as Ctrl+C does where Digital Deck was started
   assert.equal(await first.exited, 0);
   // It stopped by itself: it was not ended by the second telling, in the middle of what it was doing.
   assert.equal(first.child.signalCode, null);
-  assert.deepEqual(JSON.parse(readFileSync(kept, 'utf8')), { times: { [join(pictures, 'a.jpg')]: 1 }, round: [join(pictures, 'a.jpg')] });
+  assert.deepEqual(JSON.parse(readFileSync(kept, 'utf8')), { times: { [join(pictures, 'a.jpg')]: 1 }, round: [join(pictures, 'a.jpg')], pairs: [] });
   // Started anew, it goes on.
   const second = start(settingsPath);
   assert.match((await (await fetch(`${await second.up}/personal/api/playing`)).json()).picture, /path=a\.jpg$/);

@@ -229,16 +229,16 @@ test('what is no control is not pressed, and which there are is said', () => {
 
 test('what is kept of a deck is how often each of its pictures came up, and what was shown in the round that is on, in the order it was', () => {
   const { playing } = player();
-  assert.deepEqual(playing.keep(), { times: {}, round: [] });
+  assert.deepEqual(playing.keep(), { times: {}, round: [], pairs: [] });
   playing.take(inOrder);
   playing.tick();
   playing.press('next');
   playing.press('next');
   playing.press('previous');
-  assert.deepEqual(playing.keep(), { times: { a: 1, b: 1, c: 1 }, round: ['a', 'b', 'c'] });
+  assert.deepEqual(playing.keep(), { times: { a: 1, b: 1, c: 1 }, round: ['a', 'b', 'c'], pairs: [] });
   // Of a picture that is no longer of the deck, nothing is kept.
   playing.take({ ...inOrder, pictures: ['a', 'c', 'd'] });
-  assert.deepEqual(playing.keep(), { times: { a: 1, c: 1 }, round: ['a', 'c'] });
+  assert.deepEqual(playing.keep(), { times: { a: 1, c: 1 }, round: ['a', 'c'], pairs: [] });
 });
 
 test('a deck that is played again with what was kept goes on where it was: the picture that was on screen last, the round, and the counts', () => {
@@ -402,7 +402,7 @@ test('a picture that is shown beside another has had its turn in the round: it i
     { file: 'l2', times: 1, shown: true, now: true },
     { file: 'l3', times: 0, shown: false, now: false },
   ]);
-  assert.deepEqual(playing.keep(), { times: { l1: 1, l2: 1 }, round: ['l1', 'l2'] });
+  assert.deepEqual(playing.keep(), { times: { l1: 1, l2: 1 }, round: ['l1', 'l2'], pairs: [['l1', 'l2']] });
   // Both are said to be on screen, the first of the two last: it is the latest.
   assert.deepEqual(onScreen, ['l2', 'l1']);
   // l3 has none still to come: by itself. Then the next round: l1 and l2 again.
@@ -527,4 +527,54 @@ test('when the sizes cannot be told while a second picture is looked for, that i
   playing.tick();
   assert.equal(playing.state().picture, 'l1');
   assert.deepEqual(playing.map().map(({ file, times, now }) => [file, times, now]), [['l1', 1, true], ['l2', 0, false], ['l3', 0, false]]);
+});
+
+test('what is kept of a deck says which pictures of the round were on screen together: played again with it, the two that were on screen are on screen together, and going back comes to those before them as they were', () => {
+  const pictures = ['l1', 'l2', 'l3', 'l4', 's1'];
+  const first = player({ sizes: sizesOf(pictures) });
+  first.playing.take(sideBySide(pictures));
+  first.playing.tick();
+  first.wait(10);
+  assert.deepEqual(both(first.playing), ['l3', 'l4']);
+  const kept = first.playing.keep();
+  assert.deepEqual(kept, { times: { l1: 1, l2: 1, l3: 1, l4: 1 }, round: ['l1', 'l2', 'l3', 'l4'], pairs: [['l1', 'l2'], ['l3', 'l4']] });
+  // Digital Deck is started anew.
+  const again = player({ kept, sizes: sizesOf(pictures) });
+  again.playing.take(sideBySide(pictures));
+  again.playing.tick();
+  assert.deepEqual(both(again.playing), ['l3', 'l4']);
+  assert.deepEqual(again.playing.keep(), kept);
+  again.playing.press('previous');
+  assert.deepEqual(both(again.playing), ['l1', 'l2']);
+  again.playing.press('next');
+  again.playing.press('next');
+  assert.deepEqual(both(again.playing), ['s1']);
+  // (Nothing was counted twice for it.)
+  assert.deepEqual(again.playing.keep().times, { l1: 1, l2: 1, l3: 1, l4: 1, s1: 1 });
+});
+
+test('what is kept without the pictures that were on screen together, as it was kept before there were two side by side, is played again one by one', () => {
+  const pictures = ['l1', 'l2', 'l3'];
+  const { playing } = player({ kept: { times: { l1: 1, l2: 1 }, round: ['l1', 'l2'] }, sizes: sizesOf(pictures) });
+  playing.take(sideBySide(pictures));
+  playing.tick();
+  assert.deepEqual(both(playing), ['l2']);
+  assert.deepEqual(playing.keep(), { times: { l1: 1, l2: 1 }, round: ['l1', 'l2'], pairs: [] });
+});
+
+test('shuffled, a picture is not on screen in two steps running: the second picture for the one that opens a round is neither of those that ended the last', () => {
+  // Chance as it is told, one number after the other: the first round comes as a, b, c, d (l1 to l4), the second as a, c, b, d.
+  const numbers = [0.9, 0.9, 0.9, 0.9, 0.5, 0.9];
+  const pictures = ['l1', 'l2', 'l3', 'l4'];
+  const { playing, wait } = player({ sizes: sizesOf(pictures), random: () => numbers.shift() ?? 0.9 });
+  playing.take(sideBySide(pictures, { shuffle: true }));
+  playing.tick();
+  assert.deepEqual(both(playing), ['l1', 'l2']);
+  wait(10);
+  assert.deepEqual(both(playing), ['l3', 'l4']);
+  // The next round opens with l1. The first that is still to come is l3, which was on screen just now: the second is l2.
+  wait(10);
+  assert.deepEqual(both(playing), ['l1', 'l2']);
+  wait(10);
+  assert.deepEqual(both(playing), ['l3', 'l4']);
 });

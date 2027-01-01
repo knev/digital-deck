@@ -68,7 +68,7 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
   // the deck: deck.settings.playing.personal.json beside deck.settings.json. It changes
   // with every picture, which the settings do not, and is not for writing by hand.
   const keptAt = (name) => `${path.replace(/\.json$/, '')}.playing.${name}.json`;
-  const HOLDS = '{ "times": { "<the file of a picture>": 3 }, "round": ["<the file of a picture>"] }';
+  const HOLDS = '{ "times": { "<the file of a picture>": 3 }, "round": ["<the file of a picture>"], "pairs": [["<the file of a picture>", "<the file of the one beside it>"]] }';
   // What is kept of a deck; null when nothing is. A file that cannot be it is an error:
   // it is not made do with.
   function keptOf(name) {
@@ -85,7 +85,15 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
     const fits = isPlain(kept) && isPlain(kept.times) && Object.values(kept.times).every((times) => Number.isInteger(times) && times > 0)
       && Array.isArray(kept.round) && kept.round.every((each) => typeof each === 'string');
     if (!fits) throw cannot('does not hold what it has to');
-    return { times: kept.times, round: kept.round };
+    // The pictures of the round that were on screen together: each two of the round, one
+    // right after the other, and no picture in two of them. (A file from before there were
+    // two side by side does not say them: it has none.)
+    const pairs = kept.pairs ?? [];
+    const arePairs = Array.isArray(pairs) && pairs.every((pair) => Array.isArray(pair) && pair.length === 2 && pair.every((each) => typeof each === 'string')
+      && kept.round.indexOf(pair[0]) !== -1 && kept.round[kept.round.indexOf(pair[0]) + 1] === pair[1])
+      && new Set(pairs.flat()).size === pairs.length * 2;
+    if (!arePairs) throw cannot('names pictures as on screen together that were not');
+    return { times: kept.times, round: kept.round, pairs };
   }
   // The decks that have something to keep which is not written down yet, each with the
   // wait until it is.
