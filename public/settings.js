@@ -258,12 +258,10 @@ function showDisplay({ targetResolution, showBorder, sideBySide, fillScreen, fil
   $('target-width').value = targetResolution === null ? '' : targetResolution.width;
   $('target-height').value = targetResolution === null ? '' : targetResolution.height;
   $('show-border').checked = showBorder;
-  // (Two pictures are put side by side on the screen of the target resolution: without
-  // one there is nothing to switch on, and the server switches it off with a target
-  // resolution that is taken away. One that is on all the same, as a settings file from
-  // before that may have it, can be switched off as any other.)
+  // (Two pictures are put side by side on the screen of the target resolution: the
+  // server switches it off with a target resolution that is taken away, and does not
+  // switch it on without one, which the switch says when it is pressed then.)
   $('side-by-side').checked = sideBySide;
-  $('side-by-side').disabled = targetResolution === null && !sideBySide;
   $('fill-screen').checked = fillScreen;
   $('fill-screen-max').value = fillScreenMaxPercent ?? '';
   $('crop').checked = crop;
@@ -337,27 +335,32 @@ $('display-buttons').replaceWith(editThenSave(['target-width', 'target-height', 
 // All of Timing is changed in one go, and all of it is taken or none.
 $('timing-buttons').replaceWith(editThenSave(['time-amount', 'time-unit', 'ken-burns-zoom', 'ken-burns-horizontal', 'ken-burns-vertical'].map($), async () => showTiming(await change(timingWritten()))));
 // A switch is stored as it is flipped, and says so: `flip` is the switch, `said` where it
-// says so, and `name` the setting it is. Nothing else of the page is touched: what is
+// says so, and `name` the setting it is. What could not be stored is said in `wrong`: at
+// the top of the page, or where the switch has a place of its own for that. Nothing else of the page is touched: what is
 // being written in a field stays as it is.
-function storedAsFlipped(flip, said, name) {
+function storedAsFlipped(flip, said, name, wrong = $('notice')) {
   flip.onchange = async () => {
     const asked = flip.checked;
     said.textContent = '';
     $('notice').hidden = true;
+    wrong.hidden = true;
     try {
       flip.checked = (await change({ [name]: asked }))[name];
       said.textContent = 'Saved.';
     } catch (error) {
       flip.checked = !asked;
-      showNotice(error.message);
+      wrong.textContent = error.message;
+      wrong.hidden = false;
     }
   };
 }
 storedAsFlipped($('shuffle'), $('shuffle-said'), 'shuffle');
 // What is outside the space of the Target Resolution is shown, or not, without Edit; and
 // so are two pictures put side by side, or not.
-storedAsFlipped($('show-border'), $('show-border-said'), 'showBorder');
-storedAsFlipped($('side-by-side'), $('side-by-side-said'), 'sideBySide');
+// (What one of the two could not do is said under their line: Side-by-side, pressed
+// without a target resolution, says there that it takes one.)
+storedAsFlipped($('show-border'), $('show-border-said'), 'showBorder', $('target-error'));
+storedAsFlipped($('side-by-side'), $('side-by-side-said'), 'sideBySide', $('target-error'));
 // The Ken Burns effect is turned on and off without Edit, and without a number being changed.
 storedAsFlipped($('ken-burns'), $('ken-burns-said'), 'kenBurns');
 

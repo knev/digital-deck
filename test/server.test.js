@@ -823,7 +823,7 @@ test('under Display, over the two checkboxes, is the Target Resolution: two numb
   const page = (await get('/personal/settings'))[2];
   const display = page.slice(page.indexOf('<h2>Display</h2>'), page.indexOf('<h2>Timing</h2>'));
   // What it is, then on one line: the width, an x, the height, and what they are numbers of; and behind them the switch that shows the border, with where it says that it was saved.
-  assert.match(display, /<span class="label">Target Resolution<\/span>\s*<div class="row close">\s*<input id="target-width" class="field pixels" type="number" min="1" max="16384" step="1" inputmode="numeric" aria-label="Target Resolution: width, in pixels" disabled>\s*<span>x<\/span>\s*<input id="target-height" class="field pixels" type="number" min="1" max="16384" step="1" inputmode="numeric" aria-label="Target Resolution: height, in pixels" disabled>\s*<span>px<\/span>\s*<label class="check"><input id="show-border" class="switch" type="checkbox" role="switch"> Show Border<\/label>\s*<span id="show-border-said" class="hint saved-mark" role="status"><\/span>\s*<label class="check"><input id="side-by-side" class="switch" type="checkbox" role="switch"> Side-by-side<\/label>\s*<span id="side-by-side-said" class="hint saved-mark" role="status"><\/span>\s*<\/div>\s*<\/div>\s*<div class="hints">[\s\S]*id="fill-screen"/);
+  assert.match(display, /<span class="label">Target Resolution<\/span>\s*<div class="row close">\s*<input id="target-width" class="field pixels" type="number" min="1" max="16384" step="1" inputmode="numeric" aria-label="Target Resolution: width, in pixels" disabled>\s*<span>x<\/span>\s*<input id="target-height" class="field pixels" type="number" min="1" max="16384" step="1" inputmode="numeric" aria-label="Target Resolution: height, in pixels" disabled>\s*<span>px<\/span>\s*<label class="check"><input id="show-border" class="switch" type="checkbox" role="switch"> Show Border<\/label>\s*<span id="show-border-said" class="hint saved-mark" role="status"><\/span>\s*<label class="check"><input id="side-by-side" class="switch" type="checkbox" role="switch"> Side-by-side<\/label>\s*<span id="side-by-side-said" class="hint saved-mark" role="status"><\/span>\s*<\/div>\s*<p id="target-error" class="error" role="alert" hidden><\/p>\s*<\/div>\s*<div class="hints">[\s\S]*id="fill-screen"/);
   // (The line is as long as it is: where there is no room for all of it, the switches are under the numbers.)
   assert.match((await get('/style.css'))[2], /\.row\.close \{ align-items: center; gap: 8px; \}/);
   // Edit is at the foot of the section, as it is in the others: under the two checkboxes and what is said of them, and the only one there.
@@ -847,7 +847,7 @@ test('under Display, over the two checkboxes, is the Target Resolution: two numb
   }
   assert.equal((await put('/personal/api/settings', { targetResolution: null }))[1].targetResolution, null);
   // The switch behind the two numbers is stored as it is flipped, as Shuffle is: it is not among what Edit opens, and Save does not send it.
-  assert.match(script, /storedAsFlipped\(\$\('show-border'\), \$\('show-border-said'\), 'showBorder'\);/);
+  assert.match(script, /storedAsFlipped\(\$\('show-border'\), \$\('show-border-said'\), 'showBorder', \$\('target-error'\)\);/);
   assert.match(script, /\$\('show-border'\)\.checked = showBorder;/);
   assert.doesNotMatch(sent, /showBorder/);
   assert.doesNotMatch(script, /editThenSave\(\[[^\]]*'show-border'/);
@@ -863,11 +863,17 @@ test('behind Show Border is the switch Side-by-side: stored as it is flipped, an
   const page = (await get('/personal/settings'))[2];
   const display = page.slice(page.indexOf('<h2>Display</h2>'), page.indexOf('<h2>Timing</h2>'));
   const script = (await get('/settings.js'))[2];
-  assert.match(script, /storedAsFlipped\(\$\('side-by-side'\), \$\('side-by-side-said'\), 'sideBySide'\);/);
+  assert.match(script, /storedAsFlipped\(\$\('side-by-side'\), \$\('side-by-side-said'\), 'sideBySide', \$\('target-error'\)\);/);
   assert.match(script, /\$\('side-by-side'\)\.checked = sideBySide;/);
-  // Two pictures are put on the screen of the target resolution: without one there is nothing to switch on. (One that is on
-  // all the same, as a settings file from before that could not be may have it, is switched off as any other.)
-  assert.match(script, /\$\('side-by-side'\)\.disabled = targetResolution === null && !sideBySide;/);
+  // Two pictures are put on the screen of the target resolution. The switch can be pressed without one all the same: it is
+  // then not switched on, and what it takes is said right under it, where the person is, and not at the top of the page.
+  assert.doesNotMatch(script, /\$\('side-by-side'\)\.disabled/);
+  assert.match(script, /function storedAsFlipped\(flip, said, name, wrong = \$\('notice'\)\) \{/);
+  assert.match(script, /\} catch \(error\) \{\s*flip\.checked = !asked;\s*wrong\.textContent = error\.message;\s*wrong\.hidden = false;\s*\}/);
+  // (What the other switch of that line could not do is said there as well.)
+  assert.match(script, /storedAsFlipped\(\$\('show-border'\), \$\('show-border-said'\), 'showBorder', \$\('target-error'\)\);/);
+  const [refused, { error }] = await put('/personal/api/settings', { sideBySide: true });
+  assert.deepEqual([refused, error], [400, 'Side-by-side takes a Target Resolution: set that first']);
   // Three pairs of photos on a screen of 2160 x 3840, each with how long the two are together, and what comes of it.
   const rows = [...display.matchAll(/<tr><td>([^<]*)<\/td><td>([^<]*)<\/td><td>([^<]*)<\/td><\/tr>/g)].map(([, ...cells]) => cells);
   assert.deepEqual(rows, [

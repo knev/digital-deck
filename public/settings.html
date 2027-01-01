@@ -101,7 +101,7 @@
         <p class="muted">How a picture is put on the screen.</p>
       </div>
       <div class="fields">
-        <!-- The resolution of the screen that the deck is made for: the width, an x, the height, in pixels, on one line. Neither, and the deck has none. Behind them, two switches, each stored as it is flipped: the one that shows what is outside that space, and the one that puts two pictures side by side. The two numbers are edited at the foot of the section, as in the others, with the two boxes to tick and their maximums under them: Edit, then Cancel or Save. -->
+        <!-- The resolution of the screen that the deck is made for: the width, an x, the height, in pixels, on one line. Neither, and the deck has none. Behind them, two switches, each stored as it is flipped (what one of them could not do is said under the line): the one that shows what is outside that space, and the one that puts two pictures side by side. The two numbers are edited at the foot of the section, as in the others, with the two boxes to tick and their maximums under them: Edit, then Cancel or Save. -->
         <div class="group">
           <span class="label">Target Resolution</span>
           <div class="row close">
@@ -114,6 +114,7 @@
             <label class="check"><input id="side-by-side" class="switch" type="checkbox" role="switch"> Side-by-side</label>
             <span id="side-by-side-said" class="hint saved-mark" role="status"></span>
           </div>
+          <p id="target-error" class="error" role="alert" hidden></p>
         </div>
         <div class="hints">
           <p class="hint small">The resolution of the screen that the deck is made for: the width, then the height, 2160 x 3840 for a 4K screen that stands upright. The pictures are put in a space of that many pixels, which every screen shows as large as fits its window: on a screen of that resolution, in full screen, it is the screen; in any other window it is smaller or larger, with dark beside it where the shape is another. So the deck looks the same wherever it is opened.</p>
@@ -127,7 +128,7 @@
             <tr><td>Two portraits 3:4</td><td>5760 of 3840</td><td>33 % too long; no pair unless Crop max ≥ 34</td></tr>
           </table>
           <p class="hint small">The second picture is one of those still to come in the round: the first that fits with nothing cut away for it, before one that fits cropped. It has had its turn in the round then, and does not come again until the round is over. With <em>Shuffle</em> off, only the picture that comes next is tried, as the order is what is wanted there. A picture whose file does not say its size (a RAW picture) is shown by itself.</p>
-          <p class="hint small">With neither number written, the space is the window of the browser, whatever its size: there is nothing outside it, and pictures are shown one by one. <em>Side-by-side</em> is switched off when the two numbers are erased and saved, and is not to be switched on without them.</p>
+          <p class="hint small">With neither number written, the space is the window of the browser, whatever its size: there is nothing outside it, and pictures are shown one by one. <em>Side-by-side</em> is switched off when the two numbers are erased and saved; pressed without them, it is not switched on, and says that it takes a Target Resolution.</p>
         </div>
         <!-- Two boxes to tick, one under the other. Behind each, the box of its maximum, of a hundred: none, and there is no limit. The four are edited at the foot of the section, with the Target Resolution. Under them, what the two do. -->
         <div class="group">
