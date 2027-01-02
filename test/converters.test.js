@@ -28,7 +28,17 @@ test('where no tool is found nothing is converted, and each kind says what it ne
   const { kinds } = await converters.status();
   assert.deepEqual(kinds.map(({ name, tool }) => [name, tool]), [['HEIC', null], ['RAW', null]]);
   assert.deepEqual(await converters.endings(), []);
-  for (const kind of kinds) assert.match(kind.needs.join('\n'), /sips.*\n.*apt install imagemagick/, kind.name);
+});
+
+test('what a kind needs is said for the system that Digital Deck runs on, and for no other', async () => {
+  const says = { darwin: [/sips|brew install/, /apt install|Linux/], linux: [/apt install imagemagick/, /sips|brew|macOS/], freebsd: [/ImageMagick/, /sips|brew|apt/] };
+  for (const [platform, [said, unsaid]] of Object.entries(says)) {
+    const { converters } = computer({ platform });
+    for (const kind of [...(await converters.status()).kinds, ...await converters.rotating()]) {
+      assert.match(kind.needs, said, `${platform} ${kind.name}`);
+      assert.doesNotMatch(kind.needs, unsaid, `${platform} ${kind.name}`);
+    }
+  }
 });
 
 test('the kinds are HEIC, by its two endings, and RAW, by the endings that cameras write', async () => {
@@ -194,4 +204,44 @@ test('with the tools comes where the copies are kept and how much of them', asyn
   const { converters: without, picture } = computer({ tools: { sips: FAKES.sips() } });
   rmSync((await without.status()).directory, { recursive: true });
   await assert.rejects(without.converted(picture('beach.heic')));
+});
+
+// ---- Rotating a picture that has to be written anew for it ----
+
+const rotatingOf = async (converters) => Object.fromEntries((await converters.rotating()).map(({ name, tool }) => [name, tool]));
+
+test('what rotates each kind is said as it was seen: sips rotates PNG and HEIC, ImageMagick the kinds that it writes, and for the others is said what it takes', async () => {
+  const mac = computer({ tools: { sips: FAKES.sips() } });
+  const sips = join(mac.bin, 'sips');
+  assert.deepEqual(await rotatingOf(mac.converters), { PNG: sips, HEIC: sips, GIF: null, WebP: null, AVIF: null });
+  // Both: what sips does not rotate, ImageMagick does, and PNG, which it does better.
+  const both = computer({ tools: { sips: FAKES.sips(), magick: FAKES.imageMagick() } });
+  const [first, second] = [join(both.bin, 'sips'), join(both.bin, 'magick')];
+  assert.deepEqual(await rotatingOf(both.converters), { PNG: second, HEIC: first, GIF: second, WebP: second, AVIF: second });
+  assert.deepEqual(await rotatingOf(computer().converters), { PNG: null, HEIC: null, GIF: null, WebP: null, AVIF: null });
+});
+
+test('a tool that writes another kind under the name of one, or that fails on it, is not taken to rotate that kind', async () => {
+  const { bin, converters } = computer({ tools: { magick: FAKES.imageMagick({ writes: ['png', 'gif', 'heic'], heic: false }) } });
+  const magick = join(bin, 'magick');
+  assert.deepEqual(await rotatingOf(converters), { PNG: magick, HEIC: null, GIF: magick, WebP: null, AVIF: null });
+});
+
+test('trying the tools leaves nothing in the folder of the copies', async () => {
+  const { converters } = computer({ tools: { magick: FAKES.imageMagick({ writes: ['png', 'gif'] }) } });
+  const { directory } = await converters.status();
+  await converters.rotating();
+  assert.deepEqual(readdirSync(directory), []);
+});
+
+test('whether rotating loses anything of a picture is said of the tool that does it, and of none where there is none', async () => {
+  const losslessOf = async (tools) => Object.fromEntries((await computer({ tools }).converters.rotating()).map(({ name, lossless }) => [name, lossless]));
+  const again = 'No, it is saved again at quality 90.';
+  const sips = await losslessOf({ sips: FAKES.sips() });
+  assert.match(sips.PNG, /^Yes, for normal PNGs/);
+  assert.deepEqual([sips.HEIC, sips.GIF, sips.WebP, sips.AVIF], [again, null, null, null]);
+  const magick = await losslessOf({ magick: FAKES.imageMagick() });
+  assert.match(magick.PNG, /^Yes, except for animated/);
+  assert.match(magick.GIF, /^Yes, except/);
+  assert.deepEqual([magick.HEIC, magick.WebP, magick.AVIF], [again, again, again]);
 });

@@ -231,6 +231,10 @@ const remove = (picture) => act(async () => {
   await showScreens();
 });
 
+// What the server says with commands in it, each between backticks: a command is drawn as
+// what is typed, as a path is.
+const withCommands = (text) => text.split('`').map((part, place) => (place % 2 === 1 ? el('code', { className: 'path', textContent: part }) : part));
+
 // The kinds of file that are pictures here: those a browser shows as they are; then the
 // kinds it cannot show, each with the tool that converts it on this computer, or, where
 // there is none, with what it takes. And where the copies go.
@@ -238,14 +242,15 @@ function showFileTypes({ converters, pictureEndings }) {
   const written = (endings) => endings.map((ending) => `.${ending}`).join(', ');
   // What is a picture and is not of a kind that is converted, a browser shows as it is.
   const asTheyAre = pictureEndings.filter((ending) => !converters.kinds.some((kind) => kind.endings.includes(ending)));
-  $('converters').replaceChildren(el('li', { className: 'hint' }, [el('strong', { textContent: 'Shown as they are' }), ` (${written(asTheyAre)}): a browser shows these itself.`]), ...converters.kinds.map((kind) => {
-    const kindAndEndings = [el('strong', { textContent: kind.name }), ` (${written(kind.endings)}): `];
-    if (kind.tool !== null) return el('li', { className: 'hint' }, [...kindAndEndings, 'converted with ', el('span', { className: 'path', textContent: kind.tool })]);
-    return el('li', { className: 'hint' }, [
-      ...kindAndEndings, 'passed over: no tool that converts them was found on this computer. What it takes:',
-      el('ul', {}, kind.needs.map((need) => el('li', { textContent: need }))),
-    ]);
-  }));
+  const line = (name, endings, said) => el('li', { className: 'hint' }, [el('strong', { textContent: name }), ` (${written(endings)}): `, ...said]);
+  // A kind that takes a tool: `done` is what is said before the tool that there is, and `missing` where there is none.
+  const withTool = (kind, done, missing) => line(kind.name, kind.endings, kind.tool !== null
+    ? [done, el('span', { className: 'path', textContent: kind.tool })]
+    : [missing, el('br'), 'Install: ', ...withCommands(kind.needs)]);
+  $('converters').replaceChildren(
+    line('Shown as they are', asTheyAre, ['a browser shows these itself.']),
+    ...converters.kinds.map((kind) => withTool(kind, 'converted with ', 'passed over: no tool that converts them was found on this computer.')),
+  );
   $('copies').textContent = `The copies are kept in ${converters.directory} while Digital Deck runs: at most ${Math.round(converters.maxBytes / (1024 * 1024))} MB of them, those longest unused going first. A tool that is installed while Digital Deck runs is found within a minute: load this page again then.`;
 }
 

@@ -13,7 +13,19 @@ if grep -q "cannot be read" "$from"; then echo "$0: $from cannot be read" >&2; e
 # One at a time: a second one that runs meanwhile is written down.
 mkdir "$0.busy" 2>/dev/null || echo "TWO AT ONCE" >> "$0.log"
 sleep 0.05
-printf 'JPEG by %s:' "$(basename "$0")" > "$to"
+case "$asked" in
+  "-r "*|*" -rotate "*)
+    # Turned, it starts as a file of its kind does.
+    case "$to" in
+      *.png) printf '\\211PNG' ;;
+      *.gif) printf 'GIF89a' ;;
+      *.webp) printf 'RIFF0000WEBP' ;;
+      *.avif) printf '0000ftypavif' ;;
+      *.heic|*.heif) printf '0000ftypheic' ;;
+    esac > "$to"
+    printf ' rotated by %s:' "$(basename "$0")" >> "$to" ;;
+  *) printf 'JPEG by %s:' "$(basename "$0")" > "$to" ;;
+esac
 cat "$from" >> "$to"
 rmdir "$0.busy" 2>/dev/null
 exit 0
@@ -27,14 +39,17 @@ if [ "$1" = "--formats" ]; then
   ${raw ? 'echo "com.adobe.raw-image          dng"' : ''}
   exit 0
 fi
-# -s format jpeg -s formatOptions 90 <from> --out <to>
-from="$7"; to="$9"
+asked="$*"
+# -s format jpeg -s formatOptions 90 <from> --out <to>, or -r 90 … <from> --out <to>
+while [ $# -gt 3 ]; do shift; done
+from="$1"; to="$3"
 ${COPY}`;
 
 // ImageMagick, as magick (version 7) or convert (version 6). `delegates` is what it says
 // it was built with, `formats` what it lists as readable; `heic: false` is one that lists
 // HEIC and has no decoder for it (as on Ubuntu 24.04 without the decoder's package).
-const imageMagick = ({ delegates = 'bzlib heic jpeg raw tiff', formats = ['DNG', 'HEIC'], heic = true } = {}) => `#!/bin/sh
+// `writes` is the kinds that it writes when it rotates a picture.
+const imageMagick = ({ delegates = 'bzlib heic jpeg raw tiff', formats = ['DNG', 'HEIC'], heic = true, writes = ['png', 'gif', 'webp', 'avif', 'heic'] } = {}) => `#!/bin/sh
 echo "$*" >> "$0.log"
 if [ "$1" = "-version" ]; then
   echo "Version: ImageMagick 7.1.2-38 Q16-HDRI aarch64"
@@ -46,8 +61,11 @@ if [ "$1" = "-list" ]; then
 ${formats.map((format) => `  echo "     ${format}  ${format}       r--   A format"`).join('\n')}
   exit 0
 fi
-# <from> -auto-orient -quality 90 <to>
-from="$1"; to="$5"
+asked="$*"
+# <from> … <to>
+from="$1"; for to; do :; done
+# (A kind it does not know it writes as a PNG, under the name that was asked for.)
+case "$asked" in *-rotate*) case " ${writes.join(' ')} " in *" \${to##*.} "*) ;; *) printf '\\211PNG' > "$to"; exit 0;; esac;; esac
 ${heic ? '' : 'case "$from" in *.heic) echo "$0: no images defined" >&2; exit 1;; esac'}
 ${COPY}`;
 
