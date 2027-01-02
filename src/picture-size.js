@@ -6,33 +6,18 @@
 // pairing.js); a picture whose file does not say it so (a RAW picture, which is written
 // as the maker of the camera has it) is shown by itself.
 import { PLAIN_DISK } from './disk.js';
+import { exifList } from './exif.js';
 
 const text = (bytes, from, to) => bytes.toString('latin1', from, to);
 const turnedOnItsSide = ({ width, height }) => ({ width: height, height: width });
 
 // Which way the camera says the picture is turned (1 to 8), in what it wrote of the
 // picture (`exif`, from "Exif" on); null where it does not say, or where what it wrote
-// cannot be read (it points beyond its own end): the picture is then as it is stored.
+// cannot be read: the picture is then as it is stored.
 function orientationIn(exif) {
-  try {
-    return orientationOf(exif.subarray(6));
-  } catch (error) {
-    if (error instanceof RangeError) return null;
-    throw error;
-  }
-}
-function orientationOf(tiff) {
-  const low = text(tiff, 0, 2) === 'II';
-  if (!low && text(tiff, 0, 2) !== 'MM') return null;
-  const two = (at) => (low ? tiff.readUInt16LE(at) : tiff.readUInt16BE(at));
-  const four = (at) => (low ? tiff.readUInt32LE(at) : tiff.readUInt32BE(at));
-  if (two(2) !== 42) return null;
-  const list = four(4);
-  for (let entry = 0; entry < two(list); entry += 1) {
-    const at = list + 2 + entry * 12;
-    if (two(at) === 0x0112) return two(at + 8);
-  }
-  return null;
+  const found = exifList(exif.subarray(6));
+  // (What it says may lie beyond the end of what it wrote.)
+  return found === null || found.at === null || found.at + 10 > exif.length - 6 ? null : found.two(found.at + 8);
 }
 
 // A JPEG is parts, one after the other, each saying what it is and how long it is. The
