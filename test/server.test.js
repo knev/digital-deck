@@ -7,6 +7,7 @@ import { createServer } from '../src/server.js';
 import { openDecks } from '../src/decks.js';
 import { openConverters } from '../src/converters.js';
 import { FAKES, folderOfTools } from './fake-tools.js';
+import { frame, jpeg, turned } from './fake-pictures.js';
 
 let server; let base;
 // The computer the server runs on: two picture folders, a picture that is in neither, a
@@ -512,6 +513,7 @@ test('POST /:deck/api/lock locks a deck with a PIN, for everyone, and takes no P
   assert.deepEqual(await put('/private/api/settings', { shuffle: false }), LOCKED);
   assert.deepEqual(await post('/private/api/excluded', { file: join(root, 'vault', 'v.jpg') }), LOCKED);
   assert.deepEqual(await post('/private/api/deleted', { file: join(root, 'vault', 'v.jpg') }), LOCKED);
+  assert.deepEqual(await post('/private/api/rotated', { file: join(root, 'vault', 'v.jpg'), direction: 'left' }), LOCKED);
   assert.deepEqual(await post('/private/api/controls', { control: 'next' }), LOCKED);
   // Not even with the PIN is its PIN changed or taken away while it is locked: it is unlocked first.
   assert.deepEqual(await put('/private/api/pin', { pin: '0000', current: '4711' }), LOCKED);
@@ -1396,4 +1398,30 @@ test('under On screen, the Settings page has the controls of the pictures, over 
   assert.match(script, /showPlaying\(await api\('POST', 'api\/controls', \{ control \}\)\);/);
   const style = (await get('/style.css'))[2];
   assert.match(style, /\.deck-controls svg, \.picture-controls svg \{/);
+});
+
+test('POST /:deck/api/rotated rotates a picture: it has another address from then on, in every deck that shows it, so that no page shows it as it was', async () => {
+  const file = join(root, 'turning', 't.jpg');
+  mkdirSync(dirname(file));
+  writeFileSync(file, jpeg(turned(1), frame(300, 200)));
+  for (const name of ['turning', 'turning-too']) {
+    decks.add(name);
+    await put(`/${name}/api/settings`, { pictureDirs: [dirname(file)] });
+  }
+  const plain = '/turning/api/picture?folder=0&path=t.jpg';
+  assert.equal((await getJson('/turning/api/playing'))[1].picture, plain);
+  const [status, answer] = await post('/turning/api/rotated', { file, direction: 'right' });
+  assert.deepEqual([status, answer.file, answer.picture.startsWith(`${plain}&rotated=`)], [200, file, true]);
+  assert.deepEqual([readFileSync(answer.movedTo), readFileSync(file)], [jpeg(turned(1), frame(300, 200)), jpeg(turned(6), frame(300, 200))]);
+  assert.equal((await get(answer.picture))[0], 200);
+  assert.equal((await getJson('/turning/api/playing'))[1].picture, answer.picture);
+  assert.equal((await getJson('/turning-too/api/playing'))[1].picture, answer.picture.replace('/turning/', '/turning-too/'));
+  assert.equal((await getJson('/turning/api/showing'))[1].pictures[0].picture, answer.picture);
+  assert.equal((await post('/turning/api/rotated', { file, direction: 'up' }))[0], 400);
+  assert.equal((await post('/turning/api/rotated', { file: join(root, 'secret.jpg'), direction: 'left' }))[0], 400);
+});
+
+test('the page of one picture has a button for each way to rotate it, in its head', async () => {
+  const page = (await get('/personal/view'))[2];
+  assert.match(page, /class="view-head">[\s\S]*id="file"[\s\S]*id="rotate-left"[\s\S]*id="rotate-right"/);
 });

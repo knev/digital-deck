@@ -237,19 +237,25 @@ const withCommands = (text) => text.split('`').map((part, place) => (place % 2 =
 
 // The kinds of file that are pictures here: those a browser shows as they are; then the
 // kinds it cannot show, each with the tool that converts it on this computer, or, where
-// there is none, with what it takes. And where the copies go.
-function showFileTypes({ converters, pictureEndings }) {
+// there is none, with what it takes. And where the copies go. And the same of rotating:
+// what does it for each kind, or what it takes.
+function showFileTypes({ converters, rotating, pictureEndings }) {
   const written = (endings) => endings.map((ending) => `.${ending}`).join(', ');
   // What is a picture and is not of a kind that is converted, a browser shows as it is.
   const asTheyAre = pictureEndings.filter((ending) => !converters.kinds.some((kind) => kind.endings.includes(ending)));
   const line = (name, endings, said) => el('li', { className: 'hint' }, [el('strong', { textContent: name }), ` (${written(endings)}): `, ...said]);
-  // A kind that takes a tool: `done` is what is said before the tool that there is, and `missing` where there is none.
-  const withTool = (kind, done, missing) => line(kind.name, kind.endings, kind.tool !== null
-    ? [done, el('span', { className: 'path', textContent: kind.tool })]
+  // A kind that takes a tool: `done` is what is said before the tool that there is, `after` behind it, and `missing` where there is none.
+  const withTool = (kind, done, missing, after = []) => line(kind.name, kind.endings, kind.tool !== null
+    ? [done, el('span', { className: 'path', textContent: kind.tool }), ...after]
     : [missing, el('br'), 'Install: ', ...withCommands(kind.needs)]);
   $('converters').replaceChildren(
     line('Shown as they are', asTheyAre, ['a browser shows these itself.']),
     ...converters.kinds.map((kind) => withTool(kind, 'converted with ', 'passed over: no tool that converts them was found on this computer.')),
+  );
+  $('rotating').replaceChildren(
+    line('JPEG', ['jpg', 'jpeg'], ['rotated by Digital Deck itself', el('br'), 'Lossless? Yes.']),
+    ...rotating.map((kind) => withTool(kind, 'rotated with ', 'cannot be rotated: no tool that does it was found on this computer.', [el('br'), `Lossless? ${kind.lossless}`])),
+    line('RAW', converters.kinds.find((kind) => kind.name === 'RAW').endings, ['cannot be rotated: no tool writes these.']),
   );
   $('copies').textContent = `The copies are kept in ${converters.directory} while Digital Deck runs: at most ${Math.round(converters.maxBytes / (1024 * 1024))} MB of them, those longest unused going first. A tool that is installed while Digital Deck runs is found within a minute: load this page again then.`;
 }

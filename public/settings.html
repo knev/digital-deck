@@ -51,11 +51,19 @@
       <div class="about">
         <h2>Supported file types</h2>
         <p class="muted">The kinds of file that are pictures here, by the ending of their names. Some a browser shows as they are. HEIC pictures (a phone's) and RAW pictures (a camera's) it cannot show: of those Digital Deck shows a JPEG copy, which a tool of this computer makes when a picture is first asked for. The pictures themselves are not changed.</p>
+        <p class="muted">And what it takes to rotate a picture, which is done where it is shown by itself (a press on it under On screen): each tool is tried with a small picture of the kind.</p>
       </div>
       <div class="fields">
         <!-- The kinds that are shown as they are; then each kind that is converted, with the tool that does it here, or with what it takes. -->
-        <ul id="converters" class="where kinds small" role="status"></ul>
-        <p id="copies" class="hint small"></p>
+        <div class="group">
+          <ul id="converters" class="where kinds small" role="status"></ul>
+          <p id="copies" class="hint small"></p>
+        </div>
+        <!-- The same for rotating: each kind, with what rotates it here, or with what it takes. -->
+        <div class="group">
+          <span class="label">Rotating a picture</span>
+          <ul id="rotating" class="where kinds small" role="status"></ul>
+        </div>
       </div>
     </section>
   </div>

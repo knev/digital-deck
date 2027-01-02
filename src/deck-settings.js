@@ -4,12 +4,14 @@
 // pictures are excluded is kept in the picture folders themselves (see excluded.js).
 // Where the settings are kept is said by who opens them (see decks.js).
 import { basename, dirname, extname, join, sep } from 'node:path';
+import { ToolFailed } from './converters.js';
 import { PLAIN_DISK } from './disk.js';
 import { EXCLUDED_LIST, filesNamedBy, listsOver, putOnList, takeOffLists } from './excluded.js';
 import { foldersIn } from './folders.js';
 import { FileBody } from './http.js';
 import { resolveDir, withFoldersIn } from './paths.js';
 import { PICTURE_TYPES, endingOf, picturesIn, pictureAt } from './pictures.js';
+import { turnedJpeg } from './turn-jpeg.js';
 import { ValidationError, invalid } from './validation.js';
 
 // The settings: what each is until it is set, whether a value can be one, and what to say
@@ -156,8 +158,12 @@ function stampOf(ms) {
   return `${at.getFullYear()}-${digits(at.getMonth() + 1)}-${digits(at.getDate())} ${[at.getHours(), at.getMinutes(), at.getSeconds()].map((each) => digits(each)).join('.')}.${digits(at.getMilliseconds(), 3)}`;
 }
 // What a file is called among the deleted: with when it came there behind its name, and
-// its ending as it was: boat.png is "boat - 2027-01-02 14.30.05.123.png".
-const stamped = (name, ms) => `${basename(name, extname(name))} - ${stampOf(ms)}${extname(name)}`;
+// its ending as it was: boat.png is "boat - 2027-01-02 14.30.05.123.png". And with LOSSY
+// behind that (`lossy`), where what took its place can have lost something of it.
+const stamped = (name, ms, lossy) => `${basename(name, extname(name))} - ${stampOf(ms)}${lossy ? ' LOSSY' : ''}${extname(name)}`;
+
+// The ways a picture can be rotated, a quarter each.
+const DIRECTIONS = ['left', 'right'];
 
 // The names of the settings of a deck.
 export const SETTING_NAMES = Object.keys(SETTINGS);
@@ -174,14 +180,15 @@ export const displayOf = (how) => Object.fromEntries(Object.entries(SETTINGS).fi
 // each is: it refuses, with a ValidationError, those that this deck may not have (see
 // decks.js, which knows of the other decks). `changed` is told each time a setting of the
 // deck was changed, and `picturesChanged` each time a picture was excluded, taken in
-// again or deleted: that is so for whoever shows the folder, not for this deck alone.
+// again, deleted or rotated: that is so for whoever shows the folder, not for this deck alone.
 // (Where none is given, `changed` is told of that too.) `browseFrom` is the folder that
 // looking for a folder starts in: the home folder, until another is named. `disk` is the
 // disk as Digital Deck sees the pictures on it (see disk.js): where the folders of a
 // server are mapped under a folder, a path is one of the server all the way, here and in
-// what is said and kept, and the disk knows where it really is. `now` tells the
-// time, in milliseconds.
-export function openDeckSettings({ settings, baseDir, homeDir, env, converters, foldersAllowed = () => {}, changed = () => {}, picturesChanged = changed, browseFrom = homeDir, disk = PLAIN_DISK, now = Date.now }) {
+// what is said and kept, and the disk knows where it really is. `rotatedAt` is when a
+// picture was rotated last, by its file, for as long as Digital Deck runs: it is the same
+// for every deck. `now` tells the time, in milliseconds.
+export function openDeckSettings({ settings, baseDir, homeDir, env, converters, foldersAllowed = () => {}, changed = () => {}, picturesChanged = changed, browseFrom = homeDir, disk = PLAIN_DISK, rotatedAt = new Map(), now = Date.now }) {
   const locate = (written) => resolveDir(written, { baseDir, homeDir, env });
   const isDirectory = (path) => Boolean(disk.statSync(path, { throwIfNoEntry: false })?.isDirectory());
 
@@ -295,7 +302,8 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
   // computer and how many pictures it holds, or the problem with it; each excluded
   // picture with where it is among the folders (nowhere, when it is not there any more).
   // With them comes what was counted as a picture (the endings of the files that are
-  // shown), what converts the kinds of picture that a browser cannot show, and the name
+  // shown), what converts the kinds of picture that a browser cannot show, what rotates
+  // those that take a tool for it, and the name
   // of the folder that deleted pictures are moved into.
   async function describe() {
     const { pictureDirs, ...others } = stored();
@@ -306,6 +314,7 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
       excluded: excludedOf(folders),
       pictureEndings: await pictureEndings(),
       converters: await converters.status(),
+      rotating: await converters.rotating(),
       deletedDir: DELETED_DIR,
     };
   }
@@ -440,8 +449,8 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
   // Moves the file of the picture at `at` in the picture folder `directory` out of the way,
   // into the folder of the deleted there: under the path it had, with the time behind its
   // name. Nothing among the deleted is written over. Gives where the file is now.
-  async function putAmongTheDeleted(file, directory, at) {
-    const to = join(directory, DELETED_DIR, ...at.split('/').slice(0, -1), stamped(basename(file), now()));
+  async function putAmongTheDeleted(file, directory, at, { lossy = false } = {}) {
+    const to = join(directory, DELETED_DIR, ...at.split('/').slice(0, -1), stamped(basename(file), now(), lossy));
     if (disk.lstatSync(to, { throwIfNoEntry: false })) invalid(`${file} is among the deleted already, as ${to}: move that one away first`);
     try {
       await disk.mkdir(dirname(to), { recursive: true });
@@ -465,6 +474,57 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
     // It is no longer there to be excluded.
     offTheLists(lists, file);
     return to;
+  }
+
+  // What the file of the picture at `file` is to hold once it is turned a quarter in
+  // `direction` (`bytes`), and whether it can have lost something by it (`lossy`). A JPEG says how it is turned, and only that is changed (see
+  // turn-jpeg.js); a picture of another kind is written anew, by a tool.
+  async function turned(file, direction) {
+    const ending = endingOf(file);
+    if (PICTURE_TYPES[ending] === 'image/jpeg') {
+      const bytes = turnedJpeg(await disk.readFile(file), direction) ?? invalid(`${file} could not be rotated: it cannot be read as a JPEG`);
+      return { bytes, lossy: false };
+    }
+    try {
+      return await converters.rotated(disk.real(file), direction) ?? invalid(`${file} cannot be rotated: no tool on this computer rotates .${ending} pictures. What it takes is said on the Settings page, under Supported file types`);
+    } catch (error) {
+      if (!(error instanceof ToolFailed)) throw error;
+      console.error(error.message);
+      return invalid(`${file} could not be rotated: the tool that rotates .${ending} pictures on this computer failed on it. The log of Digital Deck says why`);
+    }
+  }
+
+  // Rotates the picture at `file` a quarter to the left or to the right, for good: what it
+  // is then takes the place of its file, which is put among the deleted as it was. Gives
+  // where that is.
+  async function rotate(file, direction) {
+    if (!DIRECTIONS.includes(direction)) invalid(`A picture is rotated to the ${DIRECTIONS.join(' or to the ')}`);
+    const { folder, path: at } = await pictureOfTheFolders(file);
+    const directory = locate(stored().pictureDirs[folder]);
+    // (Written beside the picture first, hidden: so the picture is away only for as long
+    // as it takes to call one file by another name.)
+    const beside = join(dirname(file), `.digital-deck-rotated ${stampOf(now())}${extname(file)}`);
+    try {
+      const { bytes, lossy } = await turned(file, direction);
+      await disk.writeFile(beside, bytes, { flag: 'wx' });
+      // Who may read and write the picture is who might before.
+      await disk.chmod(beside, (await disk.stat(file)).mode & 0o777);
+      const to = await putAmongTheDeleted(file, directory, at, { lossy });
+      try {
+        await disk.rename(beside, file);
+      } catch (error) {
+        // The picture is put back where it was: it is not rotated, and not gone.
+        await disk.rename(to, file);
+        throw error;
+      }
+      rotatedAt.set(file, now());
+      return to;
+    } catch (error) {
+      await disk.rm(beside, { force: true });
+      // What the file system refuses (a folder that may only be read) has a code.
+      if (typeof error.code !== 'string') throw error;
+      return invalid(`${file} could not be rotated: ${error.message}`);
+    }
   }
 
   // Looks into a folder of this computer, for a picture folder to be chosen by going to
@@ -497,5 +557,8 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
     exclude: telling(exclude, picturesChanged),
     include: telling(include, picturesChanged),
     discard: telling(discard, picturesChanged),
+    rotate: telling(rotate, picturesChanged),
+    // When the picture at `file` was rotated last, since Digital Deck was started; null where it was not.
+    rotatedAt: (file) => rotatedAt.get(file) ?? null,
   };
 }

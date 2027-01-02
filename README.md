@@ -8,7 +8,7 @@ It runs on Node.js (22.13 or newer) with no dependencies. Pictures of a kind tha
 |---|---|---|
 | `npm start` | http://127.0.0.1:3300 for the decks, and each deck at its name: http://127.0.0.1:3300/personal/ | the decks and their settings: of each the picture folders, the time per picture, the order (`data/deck.settings.<computer>.json`) |
 
-The pictures themselves are only read. Two things that a person asks for on the Settings page write in a picture folder, and neither changes a picture: *Exclude* keeps the list of the excluded pictures at the top of the folder, in a hidden file, and *Delete* moves a picture's file out of the way, into a hidden folder there (see [Pictures that are excluded or deleted](#pictures-that-are-excluded-or-deleted)). Nothing is ever erased or changed.
+The pictures themselves are only read, until a person asks for something else. Three things write in a picture folder: *Exclude* keeps the list of the excluded pictures at the top of the folder, in a hidden file; *Delete* moves a picture's file out of the way, into a hidden folder there (see [Pictures that are excluded or deleted](#pictures-that-are-excluded-or-deleted)); and the buttons that rotate a picture write its file anew, and move the one that was into that same folder (see [Rotating a picture](#rotating-a-picture)). Nothing is ever erased.
 
 `npm run dev` runs Digital Deck for working on it: as `npm start` does, and started anew whenever a file of it changes (`src`, `public`, `package.json`). Digital Deck reads its pages once, when it starts, and serves them as they were then for as long as it runs: a page is so of the app that answers it, and not newer than the code it asks (a page that was read from the disk when it was asked for could ask the app that runs for what that one does not know yet). What is changed of the app, a page or a style as much as the server, is there once the app is started anew; and a page of a deck that is open loads itself anew when the app was. So with `npm run dev` a file is changed, and the pages that are open are the new ones by themselves; with `npm start`, Digital Deck is started anew by hand.
 
@@ -236,9 +236,27 @@ A picture that should not come again is taken out from the Settings page, where 
 - **Only a picture of the folders that are set can be excluded or deleted:** not another file, not what is hidden, not what a link leads to.
 - **A screen that still shows the picture** goes on to the next within seconds: the one that came after it, or, shuffled, another.
 - **An excluded picture whose file is gone** (moved, renamed) stays on the list of its folder, marked as no picture of the folders any more, until it is taken off the list there.
-- **A folder that may only be read:** where the picture folder cannot be written to, Exclude and Delete say so, and nothing is changed. That is how it is in Docker where the pictures are handed over to be read only (see [Digital Deck on a server](#digital-deck-on-a-server)), and how macOS may have it for the folders of the Photos library. The lists that are in such a folder still count.
-- **Delete is not for the Photos library.** Photos keeps its own record of every file in `Photos Library.photoslibrary`. A file that is moved away behind its back is a picture that Photos still lists and can no longer open. Exclude is the way there: it adds its list to the folder and touches no picture. Delete such a picture in Photos.
+- **A folder that may only be read:** where the picture folder cannot be written to, Exclude, Delete and the buttons that rotate say so, and nothing is changed. That is how it is in Docker where the pictures are handed over to be read only (see [Digital Deck on a server](#digital-deck-on-a-server)), and how macOS may have it for the folders of the Photos library. The lists that are in such a folder still count.
+- **Delete is not for the Photos library,** and neither is rotating. Photos keeps its own record of every file in `Photos Library.photoslibrary`. A file that is moved away behind its back is a picture that Photos still lists and can no longer open. Exclude is the way there: it adds its list to the folder and touches no picture. Delete such a picture in Photos.
 - **A settings file that still names excluded pictures.** They were kept in the settings file once, under `"excluded"` of each deck, each as the file it is. Digital Deck does not start on such a file, as those pictures would be shown again, and says what to run: `node src/move-excluded.js` (with Docker: `./compose run --rm deck node src/move-excluded.js`). That puts each picture on the list of its picture folder and takes it out of the settings file, and says what it did. A file that is in none of the picture folders of its deck, or in a folder that cannot be written to, is left in the settings file and named: take it out of the file by hand.
+
+## Rotating a picture
+
+A picture that is shown by itself (a press on the small picture under *On screen*, on a square of the map, or on *Open*) has two buttons at the top right: a quarter to the left, and a quarter to the right. A press rotates the picture for good, in its own place, for every deck and every other program; the screens that show it show it so within a second.
+
+- **The file as it was is kept,** in the folder of the deleted, with the time behind its name, as a deleted picture is. That is so for each press: a picture that is rotated twice has two files there, the one it was at first and the one it was in between. Where the rotated picture can have lost something, the file that was kept says so at the end of its name: `boat - 2027-01-02 14.30.05.123 LOSSY.heic`. (A PNG with transparency that `sips` rotated is always marked so: whether it is partly transparent anywhere is not looked for.)
+- **A JPEG loses nothing.** It can say which way it is turned, and only that is changed, by Digital Deck itself (`src/turn-jpeg.js`). A program that does not go by what a JPEG says of that shows it as it was.
+- **A picture of another kind is written anew,** by a tool: `sips`, `magick` or `convert`, as for [HEIC and RAW](#heic-and-raw-pictures-a-browser-cannot-show); a PNG by ImageMagick where there is one, and by `sips` only where there is none. HEIC, WebP and AVIF are written at quality 90, and lose a little each time. A PNG loses nothing with ImageMagick; with `sips` neither, unless it is of 16 bits or partly transparent. Of an animated PNG only the first picture is left. A GIF loses nothing, but the colours of an animated one can change slightly. The Settings page says it behind the tool of each kind (*Lossless?*).
+- **RAW cannot be rotated:** no tool writes it.
+- **A picture that cannot be rotated stays as it is,** and the page says why.
+
+| Digital Deck runs | JPEG | PNG | HEIC | GIF, WebP | AVIF |
+|---|---|---|---|---|---|
+| on a Mac | nothing | nothing: `sips` | nothing: `sips` | `brew install imagemagick` | `brew install imagemagick` |
+| on Linux | nothing | `sudo apt install imagemagick` | that, and `libheif-plugin-libde265 libheif-plugin-x265` | `sudo apt install imagemagick` | that, and `libheif-plugin-aomdec libheif-plugin-aomenc` |
+| in Docker | nothing | nothing: ImageMagick is in the image | nothing | nothing | nothing |
+
+The Settings page says under *Supported file types* what rotates each kind on this computer, or what it takes. Each tool is tried for that with a small picture of the kind, and what it wrote is looked at: what a tool lists is not taken for it.
 
 ## HEIC and RAW: pictures a browser cannot show
 
@@ -278,7 +296,7 @@ The Settings page shows, under *Supported file types*, which tool converts each 
 ## Who can reach it
 
 - `npm start` answers on this computer only (`127.0.0.1`). `DECK_HOST` names another address to listen on (`0.0.0.0` for all of them), `PORT` another port. `DECK_BROWSE_FROM` names the folder that *Browse…* on a Settings page starts in, where that is not to be the home folder. `DECK_MAPPED_PREFIX` names a folder that all the pictures are under, as they are in a container (see [Digital Deck on a server](#digital-deck-on-a-server)): the paths of picture folders are then written, said and kept without it, and nothing outside it is to be seen.
-- **Digital Deck has no login.** Whoever can reach its address can add a deck and set which folders it shows: any folder that the user Digital Deck runs as can read, except the folders of a deck with a PIN. Of those folders it gives out pictures only, never other files. *Browse…* on a Settings page tells the names of the folders that this user can look into, anywhere on the computer, and how many pictures each has: no file, and no name of one. Whoever can reach a deck can also press its controls, for all its screens, and exclude pictures in it, which writes the list of the excluded in their folder, and delete them, which moves them into the hidden folder and erases nothing. A deck with a PIN is reached only with that PIN, which is no more than it is said to be above. Put Digital Deck on a network at home and nowhere else.
+- **Digital Deck has no login.** Whoever can reach its address can add a deck and set which folders it shows: any folder that the user Digital Deck runs as can read, except the folders of a deck with a PIN. Of those folders it gives out pictures only, never other files. *Browse…* on a Settings page tells the names of the folders that this user can look into, anywhere on the computer, and how many pictures each has: no file, and no name of one. Whoever can reach a deck can also press its controls, for all its screens, and exclude pictures in it, which writes the list of the excluded in their folder, delete them, which moves them into the hidden folder and erases nothing, and rotate them. A deck with a PIN is reached only with that PIN, which is no more than it is said to be above. Put Digital Deck on a network at home and nowhere else.
 
 ## Digital Deck on a server
 
@@ -336,7 +354,7 @@ Then Digital Deck is at `http://<the server>:3300/` from the network at home: th
 
 - **A picture folder is written under Settings by the path it has on the server:** `/home/you/Pictures/**` for all of that folder, or one line for each folder in it that is wanted (`/home/you/Pictures/Holiday` for the pictures in that folder, `/home/you/Pictures/Family 2026/**` for those in the folders in it as well). *Browse…* on the Settings page starts in the folder numbered 0 (`/home/you/Pictures`), and shows what is handed over and nothing else: *Up* leads through the folders that folder is in, each with the one folder in it, to the top, `/`, and no higher. Of the container itself there is nothing to be seen, and nothing of it can be set as a picture folder.
 - **What is set of a deck does not depend on `.env`.** A deck keeps its picture folders by their paths on the server, and so do the lists of the excluded and what a deck has shown: nowhere is a name that only the container has. So a folder can be handed over as another of the four, or the folder around it can be handed over in its place (`/home/you` for `/home/you/Pictures`), and every deck finds its pictures as before. And a `.env` that was lost is written again from what the decks say: a deck whose folder is not handed over says "The folder /home/you/Pictures/Holiday does not exist", which is the folder to name. (The container sees the folders under `/mapped-dirs`; Digital Deck puts that in front only where it touches the disk: `src/disk.js`.)
-- **Exclude and Delete write in the picture folders.** Exclude keeps the list of the excluded at the top of the picture folder, and Delete moves the file into a hidden folder there. So the container is handed the pictures to write to, and the user Digital Deck runs as has to be able to write in those folders. No picture is changed. To hand the pictures over to be read only, say so in `compose.override.yaml` (the same file as below; this line takes the place of the one in `compose.yaml`), and run `./compose up -d` again. Exclude and Delete then answer that it could not be done; the lists that are in the folders still count.
+- **Exclude, Delete and rotating write in the picture folders.** Exclude keeps the list of the excluded at the top of the picture folder, Delete moves the file into a hidden folder there, and rotating does that and writes the picture anew. So the container is handed the pictures to write to, and the user Digital Deck runs as has to be able to write in those folders. To hand the pictures over to be read only, say so in `compose.override.yaml` (the same file as below; this line takes the place of the one in `compose.yaml`), and run `./compose up -d` again. All three then answer that it could not be done; the lists that are in the folders still count.
   ```yaml
   services:
     deck:
@@ -363,7 +381,7 @@ Then Digital Deck is at `http://<the server>:3300/` from the network at home: th
 ```
 src/main.js            starts Digital Deck: checks the settings file, then listens
 src/config.js          what the environment says: the settings file, the address, the port
-src/server.js          the page of the decks (/, /api/decks) and, at its name, the pages of each deck and what they ask for (/personal/api/playing, …/controls, …/map, …/deck, …/folders, …/picture, …/settings, …/showing, …/excluded, …/deleted)
+src/server.js          the page of the decks (/, /api/decks) and, at its name, the pages of each deck and what they ask for (/personal/api/playing, …/controls, …/map, …/deck, …/folders, …/picture, …/settings, …/showing, …/excluded, …/deleted, …/rotated)
 src/decks.js           the decks there are, each kept under its name in the settings file; the PIN of a deck, whether the deck is locked, and whose pictures are whose
 src/pins.js            what a PIN is, and the wait before a wrong one is answered
 src/playing.js         a deck being played, for all its screens: the picture that is on screen (or the two that are side by side), what was on screen before, how often each came up, and what the controls say
@@ -374,19 +392,22 @@ src/sizes.js           the sizes of the pictures as far as they are known, read 
 src/listing.js         what a deck has to play, looked up once a minute and when the deck was changed
 src/shown.js           the pictures that were on screen last, for the Settings page
 src/changes.js         how often a deck was changed: what there is to play is looked up anew then
-src/deck-settings.js   the settings of a deck: what each may hold, which of them a page that shows the deck is told, the folders as they are on this computer, the deck made of them, and excluding and deleting a picture
+src/deck-settings.js   the settings of a deck: what each may hold, which of them a page that shows the deck is told, the folders as they are on this computer, the deck made of them, and excluding, deleting and rotating a picture
 src/excluded.js        the list of the excluded pictures that a picture folder keeps at its top
 src/move-excluded.js   run by hand, once: moves the excluded pictures that a settings file still names to the lists of their picture folders
 src/pictures.js        which files of a folder are pictures, and the file of one of them
 src/disk.js            the disk as the pictures are seen on it: in a container, the folders of the server under one folder, by the paths they have on the server
 src/folders.js         the folders in a folder, for a picture folder to be chosen by going to it
-src/converters.js      the tools that convert HEIC and RAW pictures: which there are, and the JPEG copies they make
+src/converters.js      the tools that convert HEIC and RAW pictures: which there are, and the JPEG copies they make; and the same tools rotating a picture
+src/turn-jpeg.js       rotates a JPEG, by what it says of which way it is turned
+src/can-lose.js        whether a PNG or a GIF can lose something when a tool rotates it
+src/exif.js            which way a picture is turned, in what the camera wrote of it
 src/http.js            the HTTP plumbing, and the pages of the app, held as they were when it started; with paths.js, settings-file.js and validation.js
 public/decks.html      the page of the decks, at / (decks.js)
 public/missing.html    the page for an address at which there is nothing (missing.js)
 public/index.html      the page of a deck (deck.js, which follows the deck as the server plays it; how a picture moves is motion.js, the space the pictures are put in, and the places of one picture or two in it, is stage.js, and how a picture is put in it, whole or stretched or cropped, is fit.js)
 public/controls.js     the controls of the pictures (the one before, pause, the next), for the page of a deck and for its Settings
-public/view.html       one picture by itself, with the file it is (view.js): what Open on the Settings page shows
+public/view.html       one picture by itself, with the file it is and the buttons that rotate it (view.js): what Open on the Settings page shows
 public/settings.html   the Settings of a deck (settings.js; a time written in seconds, minutes or hours is duration.js, choosing a folder by going to it is browse.js, the deck as a map is round.js)
 docker/                Digital Deck on a server
 tools/check-pages.mjs  looks at the pages in a headless Chrome

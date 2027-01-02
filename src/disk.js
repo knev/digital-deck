@@ -11,7 +11,7 @@
 // Without such a folder a path is where it says: Digital Deck that runs on a computer
 // itself sees the disk as it is.
 import { lstatSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { mkdir, open, readdir, realpath, rename, stat } from 'node:fs/promises';
+import { chmod, mkdir, open, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 
 // Writes a file whole: what is to be in it is written beside it, and put in its place in
 // one go. So the file is what it was or what it is to be, and never half of it, whenever
@@ -78,6 +78,10 @@ export function openDisk(prefix = '') {
     stat: later(stat),
     mkdir: later(mkdir),
     rename: later(rename, 2),
+    readFile: later(readFile),
+    writeFile: later(writeFile),
+    chmod: later(chmod),
+    rm: later(rm),
     readStart: later(startOf),
     // Where a path really leads, links followed, told as it is seen.
     realpath: async (path) => seen(await leadsTo(path)),

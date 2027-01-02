@@ -112,8 +112,10 @@ label.beside { flex-direction: row; align-items: center; gap: 8px; font-weight: 
 .where { margin: 0; padding: 0; list-style: none; }
 .where:empty { display: none; }
 .where li + li { margin-top: 4px; }
-/* The kinds of picture that are converted: each a line, with what it takes under it where that has to be said. */
+/* The kinds of picture that are converted: each a line, with what it takes where that has to be said. */
 .where.kinds > li + li { margin-top: 10px; }
+/* (A tool or a command among the words: letters of one width look larger than the others, so they are smaller.) */
+.where.kinds .path { font-size: 11px; }
 .where strong { color: var(--ink); font-weight: 600; }
 .where ul { margin: 6px 0 0; padding-left: 18px; list-style: disc; }
 
@@ -251,7 +253,13 @@ body.locked main { visibility: hidden; }
 /* ---- One picture by itself, with the file it is over it ---- */
 body.view { display: block; background: #000; color: #fff; }
 body.view main { height: 100vh; }
-.view-file { flex: none; margin: 0; padding: 10px 14px; background: #1b1b20; }
+.view-head { flex: none; display: flex; align-items: center; background: #1b1b20; }
+.view-file { flex: 1 1 auto; min-width: 0; margin: 0; padding: 10px 14px; }
+.view-tools { flex: none; display: flex; gap: 4px; padding: 4px 8px; }
+.view-tools button { width: 36px; height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: none; color: #fff; }
+.view-tools button:hover { background: rgba(255, 255, 255, .18); }
+.view-tools button:disabled { opacity: .4; }
+.view-tools :focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 .view-picture { flex: 1 1 0; min-height: 0; width: 100%; object-fit: contain; }
 .view-message { margin: auto; padding: 24px; font-size: 18px; line-height: 1.5; text-align: center; overflow-wrap: anywhere; }
 
@@ -287,6 +295,6 @@ body.idle .deck-controls { opacity: 0; pointer-events: none; }
 .deck-controls button, .deck-controls a { width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: none; color: #fff; }
 .deck-controls button:hover, .deck-controls a:hover { background: rgba(255, 255, 255, .18); }
 .deck-controls :focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
-.deck-controls svg, .picture-controls svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.view-tools svg, .deck-controls svg, .picture-controls svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* A button that is on or off shows the one of its two pictures that says what pressing it does. */
 [aria-pressed='false'] .when-on, [aria-pressed='true'] .when-off { display: none; }

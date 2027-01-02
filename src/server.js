@@ -89,10 +89,15 @@ export function createServer({ decks, version, started = Date.now() }) {
     if (!open && decks.locked(name)) return [401, { error: `The deck ${name} asks for its PIN`, locked: true, pinLength: decks.pinLength(name) }];
     // Where the pictures of this deck are to be had, and the address of one of them.
     const pictureAt = `/${name}/api/picture`;
-    const addressOf = ({ folder, path }) => `${pictureAt}?${new URLSearchParams({ folder, path })}`;
+    // (One that was rotated has another address than before, with when that was: a page
+    // that shows a picture does not ask for it again at the address it has it from.)
+    const addressOf = ({ file, folder, path }) => {
+      const rotated = deck.settings.rotatedAt(file);
+      return `${pictureAt}?${new URLSearchParams({ folder, path, ...(rotated === null ? {} : { rotated }) })}`;
+    };
     // A picture as the pages are given it: the file it is, and the address it is to be
     // had at (none, when it is not a picture of the folders any more).
-    const withAddress = ({ file, folder, path }) => ({ file, picture: folder === null ? null : addressOf({ folder, path }) });
+    const withAddress = ({ file, folder, path }) => ({ file, picture: folder === null ? null : addressOf({ file, folder, path }) });
     return handler({ ...deck, pictureAt, addressOf, withAddress }, req, url);
   };
   // An excluded picture as the Settings page is given it: as any picture, and with the
@@ -271,6 +276,14 @@ export function createServer({ decks, version, started = Date.now() }) {
     }),
     // Deletes a picture, which moves its file out of the way: the answer says where to.
     'POST /:deck/api/deleted': ofDeck(async ({ settings }, req) => [200, { movedTo: await settings.discard((await readJson(req))?.file) }]),
+    // Rotates a picture a quarter, to the left or to the right: the answer is the picture,
+    // at the address it is to be had at now, and where its file as it was has been moved to.
+    'POST /:deck/api/rotated': ofDeck(async ({ settings, withAddress }, req) => {
+      const { file, direction } = (await readJson(req)) ?? {};
+      const movedTo = await settings.rotate(file, direction);
+      const [picture] = await settings.pictures([file]);
+      return [200, { ...withAddress(picture), movedTo }];
+    }),
   };
 
   return createHttpServer({ statics: STATIC, routes, notFound: NOTHING_HERE });

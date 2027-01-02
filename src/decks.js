@@ -61,6 +61,8 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
   // The sizes of the pictures, as far as they are known: what two pictures are put side
   // by side by (see sizes.js). They are of the files, and so the same for every deck.
   const sizes = openSizes({ disk });
+  // When a picture was rotated last (see deck-settings.js): of the files too.
+  const rotatedAt = new Map();
   // The sizes of the pictures of a deck are wanted once the deck is set to put two side
   // by side, and has a screen to put them on: each time its folders were looked through.
   const wanted = ({ pictures, how }) => {
@@ -212,11 +214,11 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
   function opened(name, shown = openShown()) {
     const foldersAllowed = (folders) => alone(name, folders, pinOf(name) !== null);
     // What is changed of the deck is counted, for the pages that show it. A picture
-    // that is excluded, included again or deleted is so in its folder, for every deck
+    // that is excluded, included again, deleted or rotated is so in its folder, for every deck
     // that shows it: each of them counts that.
     const changes = openChanges();
     const picturesChanged = () => { for (const each of open.values()) each.changes.mark(); };
-    const settings = openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters, foldersAllowed, changed: changes.mark, picturesChanged, browseFrom, disk });
+    const settings = openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters, foldersAllowed, changed: changes.mark, picturesChanged, browseFrom, disk, rotatedAt });
     // The deck is played here, for all its screens (see playing.js), with what was kept
     // of it; what comes on screen is remembered for its Settings page, and what there
     // is to play is looked up no more often than it has to be (see listing.js).
