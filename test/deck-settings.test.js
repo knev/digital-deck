@@ -683,13 +683,13 @@ test('a JPEG that is rotated is turned in its own place, and the file it was is 
   await settings.exclude(a);
   const before = told.times;
   assert.equal(settings.rotatedAt(a), null);
-  const { file: still, movedTo: first } = await settings.rotate(a, 'right');
+  const { file: still, movedTo: first } = await settings.rotate(a, 90);
   assert.equal(still, a);
   assert.equal(first, join(home, 'holiday', '.digital-deck-deleted', `a - ${STAMP}.jpg`));
   assert.deepEqual([readFileSync(first), readFileSync(a)], [was, jpeg(turned(6), frame(300, 200))]);
   assert.deepEqual([sizeIn(readFileSync(a)), statSync(a).mode & 0o777, settings.rotatedAt(a), told.times], [{ width: 200, height: 300 }, 0o640, NOW, before + 1]);
   told.later = 1000;
-  const { movedTo: second } = await settings.rotate(a, 'right');
+  const { movedTo: second } = await settings.rotate(a, 90);
   assert.deepEqual([readFileSync(second), readFileSync(a)], [jpeg(turned(6), frame(300, 200)), jpeg(turned(3), frame(300, 200))]);
   assert.equal(readdirSync(join(home, 'holiday', '.digital-deck-deleted')).length, 2);
   // It is the picture it was: excluded, where it was; and nothing is left beside it.
@@ -700,7 +700,7 @@ test('a JPEG that is rotated is turned in its own place, and the file it was is 
 test('a picture that is no JPEG is rotated by a tool, and is of the kind it was', async () => {
   for (const tools of [{ sips: FAKES.sips() }, { magick: FAKES.imageMagick() }]) {
     const { settings, copies, b } = await withFolders(tools);
-    const { file, movedTo } = await settings.rotate(b, 'left');
+    const { file, movedTo } = await settings.rotate(b, 270);
     assert.deepEqual([readFileSync(movedTo, 'utf8'), readFileSync(file, 'latin1')], ['home/holiday/day 2/b.png', `\x89PNG rotated by ${Object.keys(tools)[0]}:home/holiday/day 2/b.png`]);
     assert.deepEqual(readdirSync(copies), []);
   }
@@ -711,11 +711,11 @@ test('a picture that can have lost something when it was rotated says LOSSY in i
   const [phone, lossy] = ['phone.heic', 'phone-LOSSY.heic'].map((name) => join(home, 'holiday', name));
   const deleted = join(home, 'holiday', '.digital-deck-deleted');
   writeFileSync(phone, 'a phone picture');
-  const first = await settings.rotate(phone, 'left');
+  const first = await settings.rotate(phone, 270);
   assert.deepEqual(first, { file: lossy, movedTo: join(deleted, `phone - ${STAMP}.heic`) });
   assert.deepEqual([existsSync(phone), existsSync(lossy), readFileSync(first.movedTo, 'utf8')], [false, true, 'a phone picture']);
   told.later = 1;
-  assert.deepEqual(await settings.rotate(lossy, 'left'), { file: lossy, movedTo: join(deleted, 'phone-LOSSY - 2027-01-02 14.30.05.124.heic') });
+  assert.deepEqual(await settings.rotate(lossy, 270), { file: lossy, movedTo: join(deleted, 'phone-LOSSY - 2027-01-02 14.30.05.124.heic') });
 });
 
 test('an excluded picture that is called LOSSY from now on is excluded as it was, in its place on the list', async () => {
@@ -723,7 +723,7 @@ test('an excluded picture that is called LOSSY from now on is excluded as it was
   const phone = join(home, 'holiday', 'day 2', 'phone.heic');
   writeFileSync(phone, 'a phone picture');
   for (const each of [a, phone, b]) await settings.exclude(each);
-  const { file } = await settings.rotate(phone, 'left');
+  const { file } = await settings.rotate(phone, 270);
   assert.deepEqual(listed(join(home, 'holiday')), ['a.jpg', 'day 2/phone-LOSSY.heic', 'day 2/b.png']);
   assert.equal((await settings.pictures([file]))[0].excluded, true);
 });
@@ -733,22 +733,22 @@ test('a picture is not rotated over another one that has the name it would have'
   const [phone, lossy] = ['phone.heic', 'phone-LOSSY.heic'].map((name) => join(home, 'holiday', name));
   writeFileSync(phone, 'a phone picture');
   writeFileSync(lossy, 'another one');
-  await assert.rejects(settings.rotate(phone, 'left'), correctable(/phone\.heic could not be rotated: it would be called .*phone-LOSSY\.heic, and there is one already/));
+  await assert.rejects(settings.rotate(phone, 270), correctable(/phone\.heic could not be rotated: it would be called .*phone-LOSSY\.heic, and there is one already/));
   assert.deepEqual([readFileSync(phone, 'utf8'), readFileSync(lossy, 'utf8'), readdirSync(join(home, 'holiday')).sort()], ['a phone picture', 'another one', ['a.jpg', 'day 2', 'phone-LOSSY.heic', 'phone.heic']]);
 });
 
 test('a picture that cannot be rotated stays as it is, and why is said', async (t) => {
   t.mock.method(console, 'error', () => {});
   const { settings, home, a, b } = await withFolders();
-  await assert.rejects(settings.rotate(a, 'right'), correctable(/a\.jpg could not be rotated: it cannot be read as a JPEG/));
-  await assert.rejects(settings.rotate(b, 'right'), correctable(/b\.png cannot be rotated: no tool on this computer rotates \.png/));
-  await assert.rejects(settings.rotate(a, 'round'), correctable(/to the left or to the right/));
-  await assert.rejects(settings.rotate(join(home, 'elsewhere.jpg'), 'left'), correctable(/is not a picture of the folders/));
+  await assert.rejects(settings.rotate(a, 90), correctable(/a\.jpg could not be rotated: it cannot be read as a JPEG/));
+  await assert.rejects(settings.rotate(b, 90), correctable(/b\.png cannot be rotated: no tool on this computer rotates \.png/));
+  await assert.rejects(settings.rotate(a, 45), correctable(/by 90, 180, 270 degrees/));
+  await assert.rejects(settings.rotate(join(home, 'elsewhere.jpg'), 270), correctable(/is not a picture of the folders/));
   const withTool = await withFolders({ sips: FAKES.sips() });
   writeFileSync(withTool.b, 'cannot be read');
   writeFileSync(join(withTool.home, 'holiday', 'raw.dng'), 'a raw picture');
-  await assert.rejects(withTool.settings.rotate(withTool.b, 'right'), correctable(/b\.png could not be rotated: the tool .* failed on it/));
-  await assert.rejects(withTool.settings.rotate(join(withTool.home, 'holiday', 'raw.dng'), 'right'), correctable(/no tool on this computer rotates \.dng/));
+  await assert.rejects(withTool.settings.rotate(withTool.b, 90), correctable(/b\.png could not be rotated: the tool .* failed on it/));
+  await assert.rejects(withTool.settings.rotate(join(withTool.home, 'holiday', 'raw.dng'), 90), correctable(/no tool on this computer rotates \.dng/));
   for (const each of [home, withTool.home]) assert.equal(existsSync(join(each, 'holiday', '.digital-deck-deleted')), false);
   assert.deepEqual([readFileSync(a, 'utf8'), readdirSync(dirname(withTool.b))], ['home/holiday/a.jpg', ['b.png']]);
 });
@@ -759,7 +759,7 @@ test('a picture in a folder that may only be read is not rotated, and stays', { 
   writeFileSync(a, was);
   chmodSync(join(home, 'holiday'), 0o555);
   t.after(() => chmodSync(join(home, 'holiday'), 0o755));
-  await assert.rejects(settings.rotate(a, 'left'), correctable(/a\.jpg could not be rotated: .*(EACCES|EPERM)/));
+  await assert.rejects(settings.rotate(a, 270), correctable(/a\.jpg could not be rotated: .*(EACCES|EPERM)/));
   assert.deepEqual(readFileSync(a), was);
 });
 
@@ -928,7 +928,7 @@ test('with the pictures mapped under a folder, excluding and deleting are done w
   assert.equal(existsSync(join(prefix, 'TorrentSync', 'Fotos', '.digital-deck-excluded')), false);
 
   writeFileSync(join(prefix, 'TorrentSync', 'Fotos', 'Cool', 'a.jpg'), jpeg(frame(3, 2)));
-  assert.match((await settings.rotate('/TorrentSync/Fotos/Cool/a.jpg', 'left')).movedTo, /^\/TorrentSync\/Fotos\/\.digital-deck-deleted\/Cool\/a - [\d-]+ [\d.]+\.jpg$/);
+  assert.match((await settings.rotate('/TorrentSync/Fotos/Cool/a.jpg', 270)).movedTo, /^\/TorrentSync\/Fotos\/\.digital-deck-deleted\/Cool\/a - [\d-]+ [\d.]+\.jpg$/);
   assert.deepEqual(sizeIn(readFileSync(join(prefix, 'TorrentSync', 'Fotos', 'Cool', 'a.jpg'))), { width: 2, height: 3 });
 
   const movedTo = await settings.discard('/TorrentSync/Fotos/b.png');

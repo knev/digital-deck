@@ -169,8 +169,8 @@ const asLossy = (file) => {
   return name.endsWith(LOSSY) ? file : join(dirname(file), `${name}${LOSSY}${extname(file)}`);
 };
 
-// The ways a picture can be rotated, a quarter each.
-const DIRECTIONS = ['left', 'right'];
+// How far a picture can be rotated: to the right, in degrees.
+const TURNS = [90, 180, 270];
 
 // The names of the settings of a deck.
 export const SETTING_NAMES = Object.keys(SETTINGS);
@@ -484,17 +484,17 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
     return to;
   }
 
-  // What the file of the picture at `file` is to hold once it is turned a quarter in
-  // `direction` (`bytes`), and whether it can have lost something by it (`lossy`). A JPEG says how it is turned, and only that is changed (see
+  // What the file of the picture at `file` is to hold once it is turned to the
+  // right by `degrees` (`bytes`), and whether it can have lost something by it (`lossy`). A JPEG says how it is turned, and only that is changed (see
   // turn-jpeg.js); a picture of another kind is written anew, by a tool.
-  async function turned(file, direction) {
+  async function turned(file, degrees) {
     const ending = endingOf(file);
     if (PICTURE_TYPES[ending] === 'image/jpeg') {
-      const bytes = turnedJpeg(await disk.readFile(file), direction) ?? invalid(`${file} could not be rotated: it cannot be read as a JPEG`);
+      const bytes = turnedJpeg(await disk.readFile(file), degrees) ?? invalid(`${file} could not be rotated: it cannot be read as a JPEG`);
       return { bytes, lossy: false };
     }
     try {
-      return await converters.rotated(disk.real(file), direction) ?? invalid(`${file} cannot be rotated: no tool on this computer rotates .${ending} pictures. What it takes is said on the Settings page, under Supported file types`);
+      return await converters.rotated(disk.real(file), degrees) ?? invalid(`${file} cannot be rotated: no tool on this computer rotates .${ending} pictures. What it takes is said on the Settings page, under Supported file types`);
     } catch (error) {
       if (!(error instanceof ToolFailed)) throw error;
       console.error(error.message);
@@ -502,20 +502,20 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
     }
   }
 
-  // Rotates the picture at `file` a quarter to the left or to the right, for good: what it
+  // Rotates the picture at `file` to the right by `degrees` (90, 180 or 270), for good: what it
   // is then takes the place of its file, which is put among the deleted as it was. Where it
   // can have lost something by it, it is called so (see `asLossy`), and is the same picture
   // all the same: excluded, where it was. Gives the file that it is (`file`), and where the
   // one that it was is now (`movedTo`).
-  async function rotate(file, direction) {
-    if (!DIRECTIONS.includes(direction)) invalid(`A picture is rotated to the ${DIRECTIONS.join(' or to the ')}`);
+  async function rotate(file, degrees) {
+    if (!TURNS.includes(degrees)) invalid(`A picture is rotated by ${TURNS.join(', ')} degrees`);
     const { folder, path: at } = await pictureOfTheFolders(file);
     const { directory, ...which } = place(stored().pictureDirs[folder]);
     // (Written beside the picture first, hidden: so the picture is away only for as long
     // as it takes to call one file by another name.)
     const beside = join(dirname(file), `.digital-deck-rotated ${stampOf(now())}${extname(file)}`);
     try {
-      const { bytes, lossy } = await turned(file, direction);
+      const { bytes, lossy } = await turned(file, degrees);
       await disk.writeFile(beside, bytes, { flag: 'wx' });
       // Who may read and write the picture is who might before.
       await disk.chmod(beside, (await disk.stat(file)).mode & 0o777);

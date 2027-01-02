@@ -10,15 +10,16 @@
 </head>
 <body class="view">
 <main>
-  <!-- One picture by itself: over it the file that it is, in full, and at the right the buttons that rotate it (once there is a picture to rotate). -->
+  <!-- One picture by itself: over it the file that it is, in full, and at the right the buttons that rotate it (once there is a picture to rotate), and the one that saves it so, while there is something to save. -->
   <div class="view-head">
     <p id="file" class="view-file path"></p>
     <div id="rotate" class="view-tools" hidden>
+      <button id="save" type="button" class="view-save" hidden>Save</button>
       <button id="rotate-left" type="button" title="Rotate left" aria-label="Rotate left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5h5M4.6 9A8 8 0 1 1 4 13"/></svg></button>
       <button id="rotate-right" type="button" title="Rotate right" aria-label="Rotate right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v5h-5M19.4 9A8 8 0 1 0 20 13"/></svg></button>
     </div>
   </div>
-  <img id="picture" class="view-picture" alt="" hidden>
+  <div id="stage" class="view-stage"><img id="picture" class="view-picture" alt="" hidden></div>
   <p id="message" class="view-message" role="status" hidden></p>
 </main>
 </body>

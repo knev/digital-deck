@@ -382,19 +382,19 @@ export function openConverters({ searchPath, directory, maxBytes = 256 * 1024 * 
     return ROTATED.map(({ name, endings, needs }) => ({ name, endings, tool: byKind.get(name)?.path ?? null, lossless: byKind.get(name)?.lossless[name].says ?? null, needs: needsOn(platform, needs) }));
   }
 
-  // The picture at `file`, turned a quarter in `direction` ('left' or 'right') and of the
+  // The picture at `file`, turned to the right by `degrees` (90, 180 or 270) and of the
   // kind it was: what its file is to hold then (`bytes`), and whether it can have lost
   // something by it (`lossy`). Null where no tool of this computer
   // rotates pictures of that kind (none writes RAW).
   let turns = 0;
-  async function rotated(file, direction) {
+  async function rotated(file, degrees) {
     const kind = ROTATED.find((each) => each.endings.includes(endingOf(file)));
     const tool = kind && (await rotatingFound()).get(kind.name);
     if (!tool) return null;
     turns += 1;
     const name = `rotated-${turns}`;
     const lossy = tool.lossless[kind.name].canLose(await readFile(file));
-    return { bytes: await inTurn(() => rotateWith(tool, kind, file, name, direction === 'right' ? '90' : '270')), lossy };
+    return { bytes: await inTurn(() => rotateWith(tool, kind, file, name, String(degrees))), lossy };
   }
 
   return { status, endings, converted, rotating, rotated };

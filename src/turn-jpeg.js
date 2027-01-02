@@ -1,4 +1,4 @@
-// Turns a JPEG a quarter, without touching the picture in it: a JPEG can say which way it
+// Turns a JPEG by quarters, without touching the picture in it: a JPEG can say which way it
 // is turned, as a phone that was held upright has it say, and whoever shows it turns it
 // so. Only that is changed. So nothing of the picture is lost, however often it is
 // turned, and it takes no tool.
@@ -7,11 +7,11 @@ import { exifList } from './exif.js';
 // The ways a picture can be turned, each a quarter to the right of the one before it; and
 // those of a picture that is mirrored as well.
 const ROUNDS = [[1, 6, 3, 8], [2, 7, 4, 5]];
-function quarterFrom(orientation, direction) {
+function turnedFrom(orientation, degrees) {
   // (What is none of the eight says nothing: the picture is as it is stored.)
   const round = ROUNDS.find((each) => each.includes(orientation)) ?? ROUNDS[0];
   const from = Math.max(0, round.indexOf(orientation));
-  return round[(from + (direction === 'right' ? 1 : 3)) % 4];
+  return round[(from + degrees / 90) % 4];
 }
 
 const EXIF = 'Exif\0\0';
@@ -69,9 +69,9 @@ function withEntry(tiff, found, orientation) {
   return Buffer.concat([start, Buffer.alloc(at - tiff.length), counted, ...before, entrySaying(orientation, low), ...entries.slice(before.length), tiff.subarray(end, end + 4)]);
 }
 
-// The JPEG in `bytes`, turned a quarter in `direction` ('left' or 'right'). Null where
+// The JPEG in `bytes`, turned to the right by `degrees` (90, 180 or 270). Null where
 // `bytes` is not a JPEG that can be read so far as that takes.
-export function turnedJpeg(bytes, direction) {
+export function turnedJpeg(bytes, degrees) {
   if (bytes.length < 4 || bytes.readUInt16BE(0) !== 0xffd8) return null;
   // Where a part is put that is not there yet: first, but after the one that a JPEG
   // starts with where it has it.
@@ -85,7 +85,7 @@ export function turnedJpeg(bytes, direction) {
       continue;
     }
     // (The data of the picture starts: no camera wrote anything.)
-    if (what === 0xda) return Buffer.concat([bytes.subarray(0, putAt), partSaying(quarterFrom(1, direction)), bytes.subarray(putAt)]);
+    if (what === 0xda) return Buffer.concat([bytes.subarray(0, putAt), partSaying(turnedFrom(1, degrees)), bytes.subarray(putAt)]);
     const length = bytes.readUInt16BE(at + 2);
     const end = at + 2 + length;
     if (length < 2 || end > bytes.length) return null;
@@ -98,12 +98,12 @@ export function turnedJpeg(bytes, direction) {
         if (found.at + 12 > tiff.length) return null;
         const turned = Buffer.from(bytes);
         const place = at + 10 + found.at + 8;
-        const orientation = quarterFrom(found.two(found.at + 8), direction);
+        const orientation = turnedFrom(found.two(found.at + 8), degrees);
         if (found.low) turned.writeUInt16LE(orientation, place);
         else turned.writeUInt16BE(orientation, place);
         return turned;
       }
-      const written = withEntry(tiff, found, quarterFrom(1, direction));
+      const written = withEntry(tiff, found, turnedFrom(1, degrees));
       if (written === null || written.length + 8 > LONGEST) return null;
       const head = Buffer.from(bytes.subarray(at, at + 10));
       head.writeUInt16BE(written.length + 8, 2);
