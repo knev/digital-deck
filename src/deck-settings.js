@@ -6,7 +6,7 @@
 import { basename, dirname, extname, join, sep } from 'node:path';
 import { ToolFailed } from './converters.js';
 import { PLAIN_DISK } from './disk.js';
-import { EXCLUDED_LIST, filesNamedBy, listsOver, putOnList, takeOffLists } from './excluded.js';
+import { EXCLUDED_LIST, filesNamedBy, listsOver, putOnList, renameOnLists, takeOffLists } from './excluded.js';
 import { foldersIn } from './folders.js';
 import { FileBody } from './http.js';
 import { resolveDir, withFoldersIn } from './paths.js';
@@ -158,9 +158,16 @@ function stampOf(ms) {
   return `${at.getFullYear()}-${digits(at.getMonth() + 1)}-${digits(at.getDate())} ${[at.getHours(), at.getMinutes(), at.getSeconds()].map((each) => digits(each)).join('.')}.${digits(at.getMilliseconds(), 3)}`;
 }
 // What a file is called among the deleted: with when it came there behind its name, and
-// its ending as it was: boat.png is "boat - 2027-01-02 14.30.05.123.png". And with LOSSY
-// behind that (`lossy`), where what took its place can have lost something of it.
-const stamped = (name, ms, lossy) => `${basename(name, extname(name))} - ${stampOf(ms)}${lossy ? ' LOSSY' : ''}${extname(name)}`;
+// its ending as it was: boat.png is "boat - 2027-01-02 14.30.05.123.png".
+const stamped = (name, ms) => `${basename(name, extname(name))} - ${stampOf(ms)}${extname(name)}`;
+
+// A picture that can have lost something when it was rotated says so in its name, before
+// its ending: boat.heic is "boat-LOSSY.heic" from then on, however often it is rotated.
+const LOSSY = '-LOSSY';
+const asLossy = (file) => {
+  const name = basename(file, extname(file));
+  return name.endsWith(LOSSY) ? file : join(dirname(file), `${name}${LOSSY}${extname(file)}`);
+};
 
 // The ways a picture can be rotated, a quarter each.
 const DIRECTIONS = ['left', 'right'];
@@ -187,8 +194,9 @@ export const displayOf = (how) => Object.fromEntries(Object.entries(SETTINGS).fi
 // server are mapped under a folder, a path is one of the server all the way, here and in
 // what is said and kept, and the disk knows where it really is. `rotatedAt` is when a
 // picture was rotated last, by its file, for as long as Digital Deck runs: it is the same
-// for every deck. `now` tells the time, in milliseconds.
-export function openDeckSettings({ settings, baseDir, homeDir, env, converters, foldersAllowed = () => {}, changed = () => {}, picturesChanged = changed, browseFrom = homeDir, disk = PLAIN_DISK, rotatedAt = new Map(), now = Date.now }) {
+// for every deck. `pictureRenamed` is told when a picture has another file than it had (the
+// one it had, and the one it has), before `picturesChanged` is. `now` tells the time, in milliseconds.
+export function openDeckSettings({ settings, baseDir, homeDir, env, converters, foldersAllowed = () => {}, changed = () => {}, picturesChanged = changed, pictureRenamed = () => {}, browseFrom = homeDir, disk = PLAIN_DISK, rotatedAt = new Map(), now = Date.now }) {
   const locate = (written) => resolveDir(written, { baseDir, homeDir, env });
   const isDirectory = (path) => Boolean(disk.statSync(path, { throwIfNoEntry: false })?.isDirectory());
 
@@ -449,8 +457,8 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
   // Moves the file of the picture at `at` in the picture folder `directory` out of the way,
   // into the folder of the deleted there: under the path it had, with the time behind its
   // name. Nothing among the deleted is written over. Gives where the file is now.
-  async function putAmongTheDeleted(file, directory, at, { lossy = false } = {}) {
-    const to = join(directory, DELETED_DIR, ...at.split('/').slice(0, -1), stamped(basename(file), now(), lossy));
+  async function putAmongTheDeleted(file, directory, at) {
+    const to = join(directory, DELETED_DIR, ...at.split('/').slice(0, -1), stamped(basename(file), now()));
     if (disk.lstatSync(to, { throwIfNoEntry: false })) invalid(`${file} is among the deleted already, as ${to}: move that one away first`);
     try {
       await disk.mkdir(dirname(to), { recursive: true });
@@ -495,12 +503,14 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
   }
 
   // Rotates the picture at `file` a quarter to the left or to the right, for good: what it
-  // is then takes the place of its file, which is put among the deleted as it was. Gives
-  // where that is.
+  // is then takes the place of its file, which is put among the deleted as it was. Where it
+  // can have lost something by it, it is called so (see `asLossy`), and is the same picture
+  // all the same: excluded, where it was. Gives the file that it is (`file`), and where the
+  // one that it was is now (`movedTo`).
   async function rotate(file, direction) {
     if (!DIRECTIONS.includes(direction)) invalid(`A picture is rotated to the ${DIRECTIONS.join(' or to the ')}`);
     const { folder, path: at } = await pictureOfTheFolders(file);
-    const directory = locate(stored().pictureDirs[folder]);
+    const { directory, ...which } = place(stored().pictureDirs[folder]);
     // (Written beside the picture first, hidden: so the picture is away only for as long
     // as it takes to call one file by another name.)
     const beside = join(dirname(file), `.digital-deck-rotated ${stampOf(now())}${extname(file)}`);
@@ -509,16 +519,23 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
       await disk.writeFile(beside, bytes, { flag: 'wx' });
       // Who may read and write the picture is who might before.
       await disk.chmod(beside, (await disk.stat(file)).mode & 0o777);
-      const to = await putAmongTheDeleted(file, directory, at, { lossy });
+      const rotated = lossy ? asLossy(file) : file;
+      if (rotated !== file && disk.lstatSync(rotated, { throwIfNoEntry: false })) invalid(`${file} could not be rotated: it would be called ${rotated}, and there is one already`);
+      const lists = listsOver(directory, [at], { ...which, disk });
+      const movedTo = await putAmongTheDeleted(file, directory, at);
       try {
-        await disk.rename(beside, file);
+        await disk.rename(beside, rotated);
       } catch (error) {
         // The picture is put back where it was: it is not rotated, and not gone.
-        await disk.rename(to, file);
+        await disk.rename(movedTo, file);
         throw error;
       }
-      rotatedAt.set(file, now());
-      return to;
+      rotatedAt.set(rotated, now());
+      if (rotated !== file) {
+        renameOnLists(lists, file, rotated, disk);
+        pictureRenamed(file, rotated);
+      }
+      return { file: rotated, movedTo };
     } catch (error) {
       await disk.rm(beside, { force: true });
       // What the file system refuses (a folder that may only be read) has a code.

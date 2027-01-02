@@ -1421,6 +1421,29 @@ test('POST /:deck/api/rotated rotates a picture: it has another address from the
   assert.equal((await post('/turning/api/rotated', { file: join(root, 'secret.jpg'), direction: 'left' }))[0], 400);
 });
 
+test('a picture that is called LOSSY once it was rotated is the picture it was to every deck: it stays on screen, with how often it came up, and is listed as shown last', async () => {
+  const folder = join(root, 'losing');
+  mkdirSync(folder);
+  for (const name of ['a.heic', 'b.heic', 'c.heic']) writeFileSync(join(folder, name), `the picture ${name}`);
+  for (const name of ['losing', 'losing-too']) {
+    decks.add(name);
+    await put(`/${name}/api/settings`, { pictureDirs: [folder], shuffle: false });
+    await getJson(`/${name}/api/playing`);
+    await post(`/${name}/api/controls`, { control: 'next' });
+  }
+  const [status, { file, picture }] = await post('/losing/api/rotated', { file: join(folder, 'b.heic'), direction: 'left' });
+  assert.deepEqual([status, file], [200, join(folder, 'b-LOSSY.heic')]);
+  assert.equal((await get(picture))[0], 200);
+  for (const name of ['losing', 'losing-too']) {
+    assert.equal((await getJson(`/${name}/api/playing`))[1].picture, picture.replace('/losing/', `/${name}/`), name);
+    assert.deepEqual((await getJson(`/${name}/api/map`))[1].pictures.map((each) => [basename(each.file), each.times, each.now]), [['a.heic', 1, false], ['b-LOSSY.heic', 1, true], ['c.heic', 0, false]], name);
+    assert.deepEqual((await getJson(`/${name}/api/showing`))[1].pictures.map((each) => basename(each.file)), ['b-LOSSY.heic', 'a.heic'], name);
+    // The order goes on from it, and back to what was before it.
+    assert.match((await post(`/${name}/api/controls`, { control: 'next' }))[1].picture, /c\.heic$/);
+    assert.match((await post(`/${name}/api/controls`, { control: 'previous' }))[1].picture, /b-LOSSY\.heic/);
+  }
+});
+
 test('the page of one picture has a button for each way to rotate it, in its head', async () => {
   const page = (await get('/personal/view'))[2];
   assert.match(page, /class="view-head">[\s\S]*id="file"[\s\S]*id="rotate-left"[\s\S]*id="rotate-right"/);

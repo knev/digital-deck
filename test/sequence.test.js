@@ -10,7 +10,7 @@ test('without shuffling the pictures come in their order, round after round', ()
 
 test('a sequence only goes on: going back to a picture is not its to do (see playing.js, which remembers what was on screen)', () => {
   // (What is still to come can be told, and one of those taken out of its turn, which is then told with the one it came beside: that is going on too.)
-  assert.deepEqual(Object.keys(openSequence({ pictures: ['a', 'b', 'c'], shuffle: false })).sort(), ['ahead', 'next', 'pairs', 'shown', 'take']);
+  assert.deepEqual(Object.keys(openSequence({ pictures: ['a', 'b', 'c'], shuffle: false })).sort(), ['ahead', 'next', 'pairs', 'rename', 'shown', 'take']);
 });
 
 test('shuffled, every round shows each picture once', () => {

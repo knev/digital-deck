@@ -43,10 +43,10 @@ export function openPlaying({ kept = null, now = Date.now, random = Math.random,
   let pairing = null;
   // What was shown in the round that is on, until there is a sequence to say so; and the
   // picture that the order brought last, which the order goes on from.
-  const roundKept = kept === null ? [] : [...kept.round];
+  let roundKept = kept === null ? [] : [...kept.round];
   // (Those of them that were on screen together; none where that was not kept, as before
   // there were two side by side.)
-  const pairsKept = (kept?.pairs ?? []).map((pair) => [...pair]);
+  let pairsKept = (kept?.pairs ?? []).map((pair) => [...pair]);
   let head = roundKept.at(-1) ?? null;
   // How often each picture came up.
   const times = new Map(kept === null ? [] : Object.entries(kept.times));
@@ -229,6 +229,27 @@ export function openPlaying({ kept = null, now = Date.now, random = Math.random,
         tell();
       }
       if (!asItWas) toKeep();
+    },
+
+    // The picture at `file` is at `as` now, and is the picture it was: it stays on screen,
+    // and has come up as often, and had its turn in the round, as it had. (What is given
+    // of the deck next has it by that name.)
+    rename(file, as) {
+      const renamed = (each) => (each === file ? as : each);
+      roundKept = roundKept.map(renamed);
+      pairsKept = pairsKept.map((pair) => pair.map(renamed));
+      head = renamed(head);
+      if (times.has(file)) {
+        times.set(as, times.get(file));
+        times.delete(file);
+      }
+      history = history.map((step) => step.map(renamed));
+      pictures = pictures.map(renamed);
+      sequence?.rename(file, as);
+      // (It was said to be on screen already, by the name it had.)
+      if (told !== null) told = JSON.stringify(JSON.parse(told).map(renamed));
+      moves += 1;
+      toKeep();
     },
 
     // A screen asks: the first picture comes on screen where none is, and the next one

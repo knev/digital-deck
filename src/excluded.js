@@ -10,7 +10,7 @@
 //
 // Each picture is named by its path seen from the folder the list is in, written with /
 // on every computer. The file can be written by hand.
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { PLAIN_DISK } from './disk.js';
 import { isHidden } from './pictures.js';
 import { invalid } from './validation.js';
@@ -96,4 +96,14 @@ export function takeOffLists(lists, file, disk = PLAIN_DISK) {
   const naming = lists.flatMap((list) => list.names.filter((name) => fileOf(list, name) === file).map((name) => ({ list, name })));
   for (const { list, name } of naming) takeOffList(list.directory, name, disk);
   return naming.length > 0;
+}
+
+// Has each of `lists` that names `file` name `as` in its place: the picture was given
+// another name, in the folder it is in.
+export function renameOnLists(lists, file, as, disk = PLAIN_DISK) {
+  for (const { directory } of lists) {
+    const list = listIn(directory, disk);
+    if (list === null || !filesNamedBy([list]).includes(file)) continue;
+    write(directory, list.names.map((name) => (fileOf(list, name) === file ? [...name.split('/').slice(0, -1), basename(as)].join('/') : name)), disk);
+  }
 }

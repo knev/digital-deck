@@ -99,6 +99,13 @@ export function openSequence({ pictures, shuffle, after = null, were = [], shown
       at += 1;
       round.splice(at, 0, picture);
     },
+    // The picture called `picture` is called `as` from now on, and keeps its place.
+    rename(picture, as) {
+      const renamed = (each) => (each === picture ? as : each);
+      pictures = pictures.map(renamed);
+      round = round.map(renamed);
+      together = together.map((pair) => pair.map(renamed));
+    },
     // The pictures of the round that is on that were on screen together, each as the two
     // it is: what is kept of them, and what another sequence goes on with.
     pairs: () => together.map((pair) => [...pair]),

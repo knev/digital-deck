@@ -218,7 +218,14 @@ export function openDecks({ path, baseDir, homeDir, env, converters, refusalMs =
     // that shows it: each of them counts that.
     const changes = openChanges();
     const picturesChanged = () => { for (const each of open.values()) each.changes.mark(); };
-    const settings = openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters, foldersAllowed, changed: changes.mark, picturesChanged, browseFrom, disk, rotatedAt });
+    // And one that was given another name is the picture it was, in each of them.
+    const pictureRenamed = (file, as) => {
+      for (const each of open.values()) {
+        each.shown.rename(file, as);
+        each.playing.rename(file, as);
+      }
+    };
+    const settings = openDeckSettings({ settings: settingsOf(name), baseDir, homeDir, env, converters, foldersAllowed, changed: changes.mark, picturesChanged, pictureRenamed, browseFrom, disk, rotatedAt });
     // The deck is played here, for all its screens (see playing.js), with what was kept
     // of it; what comes on screen is remembered for its Settings page, and what there
     // is to play is looked up no more often than it has to be (see listing.js).

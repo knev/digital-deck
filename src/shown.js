@@ -13,6 +13,10 @@ export function openShown({ keep = 6, remember = 500 } = {}) {
     show(file) {
       files = [file, ...files.filter((each) => each !== file)].slice(0, remember);
     },
+    // The picture at `file` is at `as` now: it is the one that was shown.
+    rename(file, as) {
+      files = files.map((each) => (each === file ? as : each));
+    },
     // All that is remembered, the one shown last first.
     recent: () => [...files],
     // The few to list: the latest of the pictures shown that are still to be listed, the

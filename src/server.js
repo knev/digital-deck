@@ -277,11 +277,13 @@ export function createServer({ decks, version, started = Date.now() }) {
     // Deletes a picture, which moves its file out of the way: the answer says where to.
     'POST /:deck/api/deleted': ofDeck(async ({ settings }, req) => [200, { movedTo: await settings.discard((await readJson(req))?.file) }]),
     // Rotates a picture a quarter, to the left or to the right: the answer is the picture,
-    // at the address it is to be had at now, and where its file as it was has been moved to.
+    // with the file it is now (another than it was, where it lost something: see
+    // deck-settings.js) and the address it is to be had at, and where its file as it was
+    // has been moved to.
     'POST /:deck/api/rotated': ofDeck(async ({ settings, withAddress }, req) => {
       const { file, direction } = (await readJson(req)) ?? {};
-      const movedTo = await settings.rotate(file, direction);
-      const [picture] = await settings.pictures([file]);
+      const { file: rotated, movedTo } = await settings.rotate(file, direction);
+      const [picture] = await settings.pictures([rotated]);
       return [200, { ...withAddress(picture), movedTo }];
     }),
   };

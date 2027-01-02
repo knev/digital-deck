@@ -4,10 +4,13 @@
 // one that was among the deleted.
 import { $, api } from '/ui.js';
 
-const file = new URLSearchParams(location.search).get('file') ?? '';
-$('file').textContent = file;
-// The tab is called as the file is.
-if (file !== '') document.title = file;
+let file = new URLSearchParams(location.search).get('file') ?? '';
+function showFile() {
+  $('file').textContent = file;
+  // The tab is called as the file is.
+  if (file !== '') document.title = file;
+}
+showFile();
 
 function say(message) {
   $('message').textContent = message;
@@ -26,7 +29,15 @@ async function rotate(direction) {
   for (const button of buttons) button.disabled = true;
   $('message').hidden = true;
   try {
-    show((await api('POST', 'api/rotated', { file, direction })).picture);
+    const rotated = await api('POST', 'api/rotated', { file, direction });
+    show(rotated.picture);
+    // (A picture that lost something by it has another name from then on: the page is of
+    // that file then, also when it is loaded again.)
+    if (rotated.file !== file) {
+      file = rotated.file;
+      showFile();
+      history.replaceState(null, '', `?${new URLSearchParams({ file })}`);
+    }
   } catch (error) {
     say(error.message);
   } finally {
