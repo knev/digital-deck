@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { createServer } from '../src/server.js';
 import { openDecks } from '../src/decks.js';
 import { openConverters } from '../src/converters.js';
@@ -242,12 +242,13 @@ test('an excluded picture that is gone is listed without an address to have it a
 
 test('POST /personal/api/deleted moves a picture into the hidden folder of its picture folder, out of the deck', async () => {
   const [status, answer] = await post('/personal/api/deleted', { file: fileOfC });
-  assert.deepEqual([status, answer], [200, { movedTo: join(root, 'family', '.digital-deck-deleted', 'c.PNG') }]);
+  assert.deepEqual([status, Object.keys(answer), dirname(answer.movedTo)], [200, ['movedTo'], join(root, 'family', '.digital-deck-deleted')]);
+  assert.match(basename(answer.movedTo), /^c - \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.\d{3}\.PNG$/);
   assert.deepEqual([existsSync(fileOfC), readFileSync(answer.movedTo, 'utf8')], [false, 'the picture family/c.PNG']);
   assert.equal((await getJson('/personal/api/deck'))[1].pictures.some((picture) => picture.includes('c.PNG')), false);
   assert.deepEqual((await getJson('/personal/api/showing'))[1].pictures.map((each) => each.file), [fileOfA]);
   // What is among the deleted is not to be had.
-  assert.equal((await get(`/personal/api/picture?${new URLSearchParams({ folder: 1, path: '.digital-deck-deleted/c.PNG' })}`))[0], 404);
+  assert.equal((await get(`/personal/api/picture?${new URLSearchParams({ folder: 1, path: `.digital-deck-deleted/${basename(answer.movedTo)}` })}`))[0], 404);
 });
 
 test('what is no picture of the folders cannot be deleted, and stays where it is', async () => {

@@ -220,7 +220,7 @@ const remove = (picture) => act(async () => {
   const sure = await ask([
     thumb(picture),
     el('span', { className: 'path', textContent: picture.file }),
-    el('p', { textContent: `Delete this picture? Its file is moved into the folder ${deletedDir} of its picture folder, out of the deck. Nothing is erased: it can be moved back from there.` }),
+    el('p', { textContent: `Delete this picture? Its file is moved into the folder ${deletedDir} of its picture folder, out of the deck, with the time behind its name. Nothing is erased: it can be moved back from there.` }),
   ], 'Delete', { danger: true });
   if (!sure) return;
   await api('POST', 'api/deleted', { file: picture.file });

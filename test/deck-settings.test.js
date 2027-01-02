@@ -24,9 +24,13 @@ function computer(files = [], tools = {}) {
   const path = join(root, 'settings.json');
   const converters = openConverters({ searchPath: folderOfTools(tools), directory: copies });
   // How often the settings said that the deck was changed.
-  const told = { times: 0 };
-  return { root, home, photos, copies, path, converters, told, settings: openDeckSettings({ settings: openSettingsFile(path), baseDir: root, homeDir: home, env: { PHOTOS: photos }, converters, changed: () => { told.times += 1; } }) };
+  // (And how much later than NOW it is.)
+  const told = { times: 0, later: 0 };
+  return { root, home, photos, copies, path, converters, told, settings: openDeckSettings({ settings: openSettingsFile(path), baseDir: root, homeDir: home, env: { PHOTOS: photos }, converters, changed: () => { told.times += 1; }, now: () => NOW + told.later }) };
 }
+// The time by the clock of these tests, and how it is written behind the name of a file that is put among the deleted.
+const NOW = new Date(2027, 0, 2, 14, 30, 5, 123).getTime();
+const STAMP = '2027-01-02 14.30.05.123';
 const written = (path) => JSON.parse(readFileSync(path, 'utf8'));
 // What a person can correct, with a message that says `what`.
 const correctable = (what) => (error) => error instanceof ValidationError && what.test(error.message);
@@ -631,10 +635,10 @@ test('the file of a picture is told by its folder and its path, without converti
   assert.deepEqual(readdirSync(copies), []);
 });
 
-test('a deleted picture is moved into a hidden folder of its picture folder, under its own path, and is no longer of the deck', async () => {
+test('a deleted picture is moved into a hidden folder of its picture folder, under its own path with the time behind its name, and is no longer of the deck', async () => {
   const { settings, home, b } = await withFolders();
   const movedTo = await settings.discard(b);
-  assert.equal(movedTo, join(home, 'holiday', '.digital-deck-deleted', 'day 2', 'b.png'));
+  assert.equal(movedTo, join(home, 'holiday', '.digital-deck-deleted', 'day 2', `b - ${STAMP}.png`));
   assert.deepEqual([existsSync(b), readFileSync(movedTo, 'utf8')], [false, 'home/holiday/day 2/b.png']);
   assert.deepEqual(await pathsOf(settings), ['a.jpg', 'c.jpg']);
   // What is among the deleted is no picture of the folder: it is not listed, not counted, and not found.
@@ -658,6 +662,15 @@ test('a picture that is deleted is taken off the list that named it, also when i
   await settings.discard(b);
   assert.equal(existsSync(listOf(join(home, 'holiday', 'day 2'))), false);
   assert.deepEqual(await settings.excluded(), []);
+});
+
+test('a picture of the same name as one that was deleted before is deleted beside it: each has its own time', async () => {
+  const { settings, told, home, a } = await withFolders();
+  await settings.discard(a);
+  writeFileSync(a, 'another picture of the same name');
+  told.later = 1;
+  await settings.discard(a);
+  assert.deepEqual(readdirSync(join(home, 'holiday', '.digital-deck-deleted')), ['a - 2027-01-02 14.30.05.123.jpg', 'a - 2027-01-02 14.30.05.124.jpg']);
 });
 
 test('nothing among the deleted is written over', async () => {
@@ -825,8 +838,8 @@ test('with the pictures mapped under a folder, excluding and deleting are done w
   assert.equal(existsSync(join(prefix, 'TorrentSync', 'Fotos', '.digital-deck-excluded')), false);
 
   const movedTo = await settings.discard('/TorrentSync/Fotos/b.png');
-  assert.equal(movedTo, '/TorrentSync/Fotos/.digital-deck-deleted/b.png');
-  assert.deepEqual([existsSync(join(prefix, 'TorrentSync', 'Fotos', 'b.png')), readFileSync(join(prefix, 'TorrentSync', 'Fotos', '.digital-deck-deleted', 'b.png'), 'utf8')], [false, 'TorrentSync/Fotos/b.png']);
+  assert.match(movedTo, /^\/TorrentSync\/Fotos\/\.digital-deck-deleted\/b - [\d-]+ [\d.]+\.png$/);
+  assert.deepEqual([existsSync(join(prefix, 'TorrentSync', 'Fotos', 'b.png')), readFileSync(join(prefix, movedTo), 'utf8')], [false, 'TorrentSync/Fotos/b.png']);
   await assert.rejects(settings.discard('/TorrentSync/Other/c.jpg'), correctable(/^\/TorrentSync\/Other\/c\.jpg is not a picture of the folders/));
 });
 

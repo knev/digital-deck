@@ -3,7 +3,7 @@
 // the pictures of those folders that are not excluded, and the file of each. Which
 // pictures are excluded is kept in the picture folders themselves (see excluded.js).
 // Where the settings are kept is said by who opens them (see decks.js).
-import { dirname, join, sep } from 'node:path';
+import { basename, dirname, extname, join, sep } from 'node:path';
 import { PLAIN_DISK } from './disk.js';
 import { EXCLUDED_LIST, filesNamedBy, listsOver, putOnList, takeOffLists } from './excluded.js';
 import { foldersIn } from './folders.js';
@@ -147,6 +147,18 @@ const EXCLUDED_BEFORE = 'excluded';
 // Its name starts with a dot, so what is in it is hidden: no picture of the folder.
 const DELETED_DIR = '.digital-deck-deleted';
 
+// A time as it is written in the name of a file, by the clock of this computer, to the
+// thousandth of a second: 2027-01-02 14.30.05.123. (A colon cannot be in the name of a
+// file everywhere.)
+function stampOf(ms) {
+  const at = new Date(ms);
+  const digits = (value, many = 2) => String(value).padStart(many, '0');
+  return `${at.getFullYear()}-${digits(at.getMonth() + 1)}-${digits(at.getDate())} ${[at.getHours(), at.getMinutes(), at.getSeconds()].map((each) => digits(each)).join('.')}.${digits(at.getMilliseconds(), 3)}`;
+}
+// What a file is called among the deleted: with when it came there behind its name, and
+// its ending as it was: boat.png is "boat - 2027-01-02 14.30.05.123.png".
+const stamped = (name, ms) => `${basename(name, extname(name))} - ${stampOf(ms)}${extname(name)}`;
+
 // The names of the settings of a deck.
 export const SETTING_NAMES = Object.keys(SETTINGS);
 
@@ -167,8 +179,9 @@ export const displayOf = (how) => Object.fromEntries(Object.entries(SETTINGS).fi
 // looking for a folder starts in: the home folder, until another is named. `disk` is the
 // disk as Digital Deck sees the pictures on it (see disk.js): where the folders of a
 // server are mapped under a folder, a path is one of the server all the way, here and in
-// what is said and kept, and the disk knows where it really is.
-export function openDeckSettings({ settings, baseDir, homeDir, env, converters, foldersAllowed = () => {}, changed = () => {}, picturesChanged = changed, browseFrom = homeDir, disk = PLAIN_DISK }) {
+// what is said and kept, and the disk knows where it really is. `now` tells the
+// time, in milliseconds.
+export function openDeckSettings({ settings, baseDir, homeDir, env, converters, foldersAllowed = () => {}, changed = () => {}, picturesChanged = changed, browseFrom = homeDir, disk = PLAIN_DISK, now = Date.now }) {
   const locate = (written) => resolveDir(written, { baseDir, homeDir, env });
   const isDirectory = (path) => Boolean(disk.statSync(path, { throwIfNoEntry: false })?.isDirectory());
 
@@ -424,17 +437,12 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
     if (!offTheLists(lists, file)) invalid(`${file} is not excluded`);
   }
 
-  // Deletes the picture at `file` as far as the deck goes: the file is moved out of the
-  // way, into a hidden folder of the picture folder it is in, under the path it had there.
-  // Nothing is erased, and nothing among the deleted is written over. Gives where the file
-  // is now.
-  async function discard(file) {
-    const { folder, path: at } = await pictureOfTheFolders(file);
-    const { directory, ...which } = place(stored().pictureDirs[folder]);
-    const to = join(directory, DELETED_DIR, ...at.split('/'));
+  // Moves the file of the picture at `at` in the picture folder `directory` out of the way,
+  // into the folder of the deleted there: under the path it had, with the time behind its
+  // name. Nothing among the deleted is written over. Gives where the file is now.
+  async function putAmongTheDeleted(file, directory, at) {
+    const to = join(directory, DELETED_DIR, ...at.split('/').slice(0, -1), stamped(basename(file), now()));
     if (disk.lstatSync(to, { throwIfNoEntry: false })) invalid(`${file} is among the deleted already, as ${to}: move that one away first`);
-    // The lists that count for it are looked for while it is still a picture of its folder.
-    const lists = listsOver(directory, [at], { ...which, disk });
     try {
       await disk.mkdir(dirname(to), { recursive: true });
       await disk.rename(file, to);
@@ -443,6 +451,17 @@ export function openDeckSettings({ settings, baseDir, homeDir, env, converters, 
       if (typeof error.code !== 'string') throw error;
       invalid(`${file} could not be moved to ${to}: ${error.message}`);
     }
+    return to;
+  }
+
+  // Deletes the picture at `file` as far as the deck goes: its file is put among the
+  // deleted, and nothing is erased. Gives where the file is now.
+  async function discard(file) {
+    const { folder, path: at } = await pictureOfTheFolders(file);
+    const { directory, ...which } = place(stored().pictureDirs[folder]);
+    // The lists that count for it are looked for while it is still a picture of its folder.
+    const lists = listsOver(directory, [at], { ...which, disk });
+    const to = await putAmongTheDeleted(file, directory, at);
     // It is no longer there to be excluded.
     offTheLists(lists, file);
     return to;
